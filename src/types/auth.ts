@@ -165,6 +165,17 @@ export type MfaRecoveryCodeInput = z.infer<typeof mfaRecoveryCodeSchema>
 export const mfaDisableSchema = z.object({ password: z.string().min(1, 'Enter your password') })
 export type MfaDisableInput = z.infer<typeof mfaDisableSchema>
 
+/** The API only ever sees currentPassword/newPassword — confirm-matching is a client-only
+ * check, never sent to the backend. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: z.string().min(8, 'Use at least 8 characters'),
+    confirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
+
 export interface InviteInfo {
   token: string
   name: string

@@ -156,7 +156,7 @@ function BillStatus({ status, pending }: { status: BillView['status']; pending?:
         discount awaiting approval
       </Badge>
     )
-  const c = { unpaid: ['red', 'unpaid'], paid: ['teal', 'paid'], cancelled: ['gray', 'cancelled'] }[status]
+  const c = { unpaid: ['red', 'unpaid'], partlyPaid: ['orange', 'partly paid'], paid: ['teal', 'paid'], cancelled: ['gray', 'cancelled'] }[status]
   return (
     <Badge size="xs" color={c[0]} variant="light">
       {c[1]}

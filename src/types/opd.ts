@@ -401,7 +401,8 @@ export interface BillLine {
   priceNote: string
 }
 
-export type BillStatus = 'unpaid' | 'paid' | 'cancelled'
+/** P1 §3.1: 'partlyPaid' added alongside outstanding/pay-later (step 2). */
+export type BillStatus = 'unpaid' | 'partlyPaid' | 'paid' | 'cancelled'
 
 export interface DiscountRequest {
   percent: number
@@ -413,6 +414,20 @@ export interface DiscountRequest {
   decidedBy?: string
   decidedByName?: string
   decidedAt?: IsoDateTime
+}
+
+/** P1 §5.1/§5.2 — a bill is "cleared" (consultation may start, orders go to lab) once it's
+ *  fully paid, or its unpaid part is approved as outstanding / pay later. */
+export type BillClearance = 'none' | 'paid' | 'creditApproved'
+export type CreditApprovalKind = 'outstanding' | 'payLater'
+
+export interface CreditApproval {
+  amountPaise: Paise
+  reason: string
+  approvedBy: string
+  approvedByName: string
+  at: IsoDateTime
+  kind: CreditApprovalKind
 }
 
 export interface Bill {
@@ -430,8 +445,16 @@ export interface Bill {
   discount: DiscountRequest | null
   /** What the patient must pay = patientGross − approved discount. */
   patientNetPaise: Paise
+  /** Cached sum of this bill's `BillAllocation` rows (P1 §3.1, T10) — derived:
+   *  balancePaise = patientNetPaise + adjustmentPaise − paidPaise. */
   paidPaise: Paise
   status: BillStatus
+  /** P1 §5.1/§5.2, not yet set by any screen (step 2). */
+  clearance?: BillClearance
+  creditApproval?: CreditApproval | null
+  /** P1 §3.1, §5.5/§5.6 — net of approved debit (+) and credit (−) notes on the patient
+   *  share, not yet set by any screen (step 5). */
+  adjustmentPaise?: Paise
   cancelReason?: string
   cancelledBy?: string
   cancelledAt?: IsoDateTime
@@ -446,18 +469,94 @@ export interface PaymentLine {
   reference?: string
 }
 
+/** P1 §2, §3.2 — a payment, a bill-cancellation refund, or (from step 3) an advance
+ *  deposit/refund, which belongs to a patient rather than a bill. */
+export type ReceiptKind = 'payment' | 'advance' | 'refund' | 'advanceRefund'
+
 export interface Receipt {
   id: string
   clinicId: string
   receiptNo: string
-  billId: string
+  /** Null for an advance deposit/refund (P1 §3.2, step 3) — those belong to a patient, not a bill. */
+  billId: string | null
+  /** Not yet set by any screen (step 3); old payment/refund receipts can derive it from `billId`. */
+  patientId?: string | null
   lines: PaymentLine[]
   totalPaise: Paise
-  /** Negative receipt = refund on bill cancellation. */
-  kind: 'payment' | 'refund'
+  /** Negative receipt = refund (on bill cancellation) or advance refund. */
+  kind: ReceiptKind
+  /** The part of this receipt that went to the patient's advance (P1 §3.2) — not yet set by
+   *  any screen (step 3). */
+  advancePaise?: Paise
   receivedBy: string
   receivedByName: string
   at: IsoDateTime
+}
+
+/** P1 §2, §3.3 (new table, step 1) — links money to a bill: from a receipt (a payment or a
+ *  refund) or from the patient's advance. A negative amount is money taken back off a bill
+ *  (it goes back to the patient's advance). No screen creates or reads these directly yet;
+ *  they exist so the ledger concept (and the reports that read this table) can be modeled. */
+export const ALLOCATION_SOURCES = ['receipt', 'advance'] as const
+export type AllocationSource = (typeof ALLOCATION_SOURCES)[number]
+
+export interface BillAllocation {
+  id: string
+  clinicId: string
+  patientId: string
+  billId: string
+  /** Signed: positive applies money to the bill, negative takes it back off (to advance). */
+  amountPaise: Paise
+  source: AllocationSource
+  receiptId: string | null
+  noteId: string | null
+  reason: string
+  createdBy: string
+  createdByName: string
+  createdAt: IsoDateTime
+}
+
+/** P1 §2, §3.4, §5.5/§5.6 (new table, step 1) — an approved change to a bill made after it
+ *  was created: a credit note removes a service or gives a discount; a debit note adds a
+ *  missed charge. No screen creates or reads these yet (step 5). */
+export const NOTE_KINDS = ['credit', 'debit'] as const
+export type NoteKind = (typeof NOTE_KINDS)[number]
+export const NOTE_STATUSES = ['pending', 'approved', 'rejected'] as const
+export type NoteStatus = (typeof NOTE_STATUSES)[number]
+
+export interface BillNoteLine {
+  billLineId?: string
+  serviceId: string
+  name: string
+  qty: number
+  amountPaise: Paise
+  /** Part the panel pays/absorbs (0 for cash patients; stored now, used in P2). */
+  panelPaise: Paise
+  patientPaise: Paise
+}
+
+export interface BillNote {
+  id: string
+  clinicId: string
+  patientId: string
+  billId: string
+  noteNo: string
+  kind: NoteKind
+  lines: BillNoteLine[]
+  /** Credit notes only: a flat discount amount rather than specific lines. */
+  discountPaise: Paise | null
+  /** Total effect on the patient share (what bill.adjustmentPaise moves by on approval). */
+  patientPaise: Paise
+  /** Total effect on the panel share — stored now, used in P2. */
+  panelPaise: Paise
+  reason: string
+  status: NoteStatus
+  requestedBy: string
+  requestedByName: string
+  decidedBy: string | null
+  decidedByName: string | null
+  decidedAt: IsoDateTime | null
+  createdAt: IsoDateTime
 }
 
 export interface BillDraftLine {

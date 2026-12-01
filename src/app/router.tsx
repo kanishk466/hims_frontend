@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import type { Permission } from '@/auth/permissions'
 import { RequirePermission } from '@/auth/RequirePermission'
+import { ChangePasswordPage } from '@/features/account/ChangePasswordPage'
 import { InvitePage } from '@/features/invite/InvitePage'
 import { DemoLoginPage } from '@/features/login/DemoLoginPage'
 import { LoginPage } from '@/features/login/LoginPage'
@@ -74,6 +75,8 @@ const formRoutes: RouteObject[] = [
   guarded('/opd/patients/:id/edit', 'opd.registration.edit', <EditPatientPage />),
   guarded('/opd/checkin/register', 'opd.registration.create', <CheckInRegisterPage />),
   guarded('/opd/emergency/identify/:tempId', 'opd.emergency.edit', <IdentifyEmergencyPatientPage />),
+  // Self-service — any signed-in user, no permission to guard it by.
+  { path: '/account/change-password', element: <ChangePasswordPage /> },
 ]
 
 /** Prints open without the app shell; the toolbar hides on paper. */

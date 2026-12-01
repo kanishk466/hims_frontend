@@ -1,6 +1,6 @@
 import { Avatar, Burger, Group, Kbd, Menu, Text, UnstyledButton } from '@mantine/core'
 import { spotlight } from '@mantine/spotlight'
-import { IconChecklist, IconChevronDown, IconEyeOff, IconLogout, IconMapRoute, IconSearch, IconShieldLock, IconSwitchHorizontal } from '@tabler/icons-react'
+import { IconChecklist, IconChevronDown, IconEyeOff, IconKey, IconLogout, IconMapRoute, IconSearch, IconShieldLock, IconSwitchHorizontal } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogout, useSession, useStopPreview } from '@/auth/queries'
@@ -126,6 +126,9 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
             )}
             <Menu.Item leftSection={<IconShieldLock size={16} />} onClick={() => setMfaOpen(true)}>
               Two-factor authentication
+            </Menu.Item>
+            <Menu.Item leftSection={<IconKey size={16} />} onClick={() => navigate('/account/change-password')}>
+              Change password
             </Menu.Item>
             <Menu.Divider />
             <Menu.Item leftSection={<IconSwitchHorizontal size={16} />} onClick={() => leave('/login/demo')}>

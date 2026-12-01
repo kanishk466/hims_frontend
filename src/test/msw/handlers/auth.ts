@@ -18,7 +18,7 @@ import { computeSetupProgress } from '@/api/_setup'
 import { ApiError } from '@/api/client'
 import { requirePermission, validate } from '@/api/_server'
 import { acceptInviteSchema, resetPasswordSchema, signInSchema, type AuditEntry, type User } from '@/types/auth'
-import { authenticateFromRequest, respond, url } from './common.js'
+import { authenticateFromRequest, bearerToken, respond, url } from './common.js'
 
 const WRONG = 'Wrong username or password.'
 export const MAX_FAILED_ATTEMPTS = 5
@@ -231,6 +231,35 @@ export const authHandlers: HttpHandler[] = [
       writeAudit(ctx.db, ctx.user, { action: 'logout', entity: 'session', summary: `${ctx.user.name} logged out` })
     }, 204),
   ),
+
+  /** Same rules as the real backend's AuthService#changePassword: 400+fieldError (not 401) for
+   * a wrong current password, 400+fieldError for a new password equal to the current one, ends
+   * every other session but keeps this one, writes an audit entry. No `confirm` in the request —
+   * that's a frontend-only form check. */
+  http.post(url('/auth/change-password'), async ({ request }) => {
+    const body = (await request.json()) as { currentPassword: string; newPassword: string }
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      const cred = ctx.db.credentials.find((c) => c.userId === ctx.user.id)
+      if (!cred) throw new ApiError(401, 'unauthenticated', 'Your session has ended. Please log in again.')
+
+      if (cred.passwordHash !== hashPassword(ctx.user.id, body.currentPassword)) {
+        throw new ApiError(400, 'bad_current_password', 'Your current password is incorrect.', { currentPassword: 'Your current password is incorrect.' })
+      }
+      if (cred.passwordHash === hashPassword(ctx.user.id, body.newPassword)) {
+        throw new ApiError(400, 'same_password', "Choose a password you haven't used before.", { newPassword: "Choose a password you haven't used before." })
+      }
+
+      cred.passwordHash = hashPassword(ctx.user.id, body.newPassword)
+      cred.passwordChangedAt = new Date().toISOString()
+      cred.failedAttempts = 0
+      delete cred.lockedUntil
+
+      const token = bearerToken(request)!
+      ctx.db.sessions = ctx.db.sessions.filter((s) => s.token === token || s.userId !== ctx.user.id)
+      writeAudit(ctx.db, ctx.user, { action: 'reset', entity: 'session', entityId: ctx.user.id, summary: `${ctx.user.name} changed their password` })
+    }, 204)
+  }),
 
   http.get(url('/auth/session'), ({ request }) =>
     respond(() => {

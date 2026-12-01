@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { getMfaStatus, getSession, listDemoUsers, login, loginWithPassword, logout, mfaConfirm, mfaEnroll, mfaRecover, mfaSelfConfirm, mfaSelfDisable, mfaSelfEnroll, mfaVerify, requestPasswordReset, resetPassword, startPreview } from '@/api/auth'
+import { changePassword, getMfaStatus, getSession, listDemoUsers, login, loginWithPassword, logout, mfaConfirm, mfaEnroll, mfaRecover, mfaSelfConfirm, mfaSelfDisable, mfaSelfEnroll, mfaVerify, requestPasswordReset, resetPassword, startPreview } from '@/api/auth'
 import { isApiError } from '@/api/client'
 import type { LoginResult } from '@/types/auth'
 import { hasSessionToken } from '@/types/auth'
@@ -129,6 +129,10 @@ export function useMfaSelfDisable() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: mfaSelfDisable, onSuccess: () => qc.invalidateQueries({ queryKey: mfaStatusKey }) })
 }
+
+/** Self-service: the signed-in user changes their own password. The current session stays
+ * valid (the backend keeps it alive on purpose), so there's nothing to invalidate here. */
+export const useChangePassword = () => useMutation({ mutationFn: changePassword })
 
 export function useLogout() {
   const clear = useSessionStore((s) => s.clear)

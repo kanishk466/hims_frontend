@@ -7,13 +7,13 @@
 import type { AuditEntry, Role, User } from '@/types/auth'
 import type { Clinic } from '@/types/clinic'
 import type { Department, Doctor, DoctorSchedule, Drug, Leave, Panel, Service, Tariff } from '@/types/masters'
-import type { Appointment, Bill, ClinicalNote, Order, Patient, Receipt, RxTemplate, Visit, Vitals } from '@/types/opd'
+import type { Appointment, Bill, BillAllocation, BillNote, ClinicalNote, Order, Patient, Receipt, RxTemplate, Visit, Vitals } from '@/types/opd'
 import type { ValueListItem } from '@/types/valueLists'
 import type { CashClosing, DayClose } from '@/types/dayEnd'
 import type { Credential } from './password'
 import { buildSeed } from './seed'
 
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 export const DB_STORAGE_KEY = `hms-mock-db-v${DB_VERSION}`
 
 export interface MockSession {
@@ -57,6 +57,10 @@ export interface DbShape {
   orders: Order[]
   bills: Bill[]
   receipts: Receipt[]
+  /** P1 patient ledger (docs/specs/P1-patient-ledger.md) — not yet written or read by any
+   *  screen; exists so the ledger concept (and the reports that read it) can be modeled. */
+  billAllocations: BillAllocation[]
+  billNotes: BillNote[]
   cashClosings: CashClosing[]
   dayCloses: DayClose[]
   rxTemplates: RxTemplate[]

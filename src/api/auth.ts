@@ -1,4 +1,4 @@
-import type { DemoUser, InviteInfo, LoginResult, MfaConfirmResult, MfaEnrollmentInfo, MfaSelfConfirmResult, MfaStatus, SessionInfo, AcceptInviteInput, ResetPasswordInput, ResetRequestResult, SignInInput } from '@/types/auth'
+import type { DemoUser, InviteInfo, LoginResult, MfaConfirmResult, MfaEnrollmentInfo, MfaSelfConfirmResult, MfaStatus, SessionInfo, AcceptInviteInput, ChangePasswordInput, ResetPasswordInput, ResetRequestResult, SignInInput } from '@/types/auth'
 import { request } from './client'
 
 /** Users shown on the demo login screen: the six demo cards first, then everyone else. Public. */
@@ -73,6 +73,12 @@ export function mfaSelfDisable(password: string): Promise<void> {
 
 export function logout(): Promise<void> {
   return request('/auth/logout', { method: 'POST' })
+}
+
+/** Requires a session. Ends every other session for this user, keeps the current one.
+ * `confirm` is a form-only field (matched client-side) and is never sent. */
+export function changePassword(input: ChangePasswordInput): Promise<void> {
+  return request('/auth/change-password', { method: 'POST', body: { currentPassword: input.currentPassword, newPassword: input.newPassword } })
 }
 
 /* ---------- Invites ---------- */

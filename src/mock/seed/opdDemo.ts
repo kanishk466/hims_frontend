@@ -11,7 +11,7 @@ import { splitLines } from '@/lib/opd/billSplit'
 import { sessionsOn, slotTimes } from '@/lib/opd/slots'
 import { bmi } from '@/lib/opd/vitals'
 import { lookupPrice } from '@/lib/pricing'
-import type { Appointment, Bill, ClinicalNote, NoteContent, Order, Patient, Receipt, Visit, Vitals } from '@/types/opd'
+import type { Appointment, Bill, BillAllocation, ClinicalNote, NoteContent, Order, Patient, Receipt, Visit, Vitals } from '@/types/opd'
 import { EMPTY_NOTE } from '@/types/opd'
 import type { DbShape } from '../db'
 import { nextBillNo, nextReceiptNo, nextTempUhid, nextToken, nextUhid, nextVisitNo } from '../numbers'
@@ -276,6 +276,24 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
         }
         db.receipts.push(rc)
         b.paidPaise = b.patientNetPaise
+        // P1 §3.3 backfill: every payment receipt gets a matching allocation, the same way
+        // the real migration backfills existing rows — bill_allocations is the thing reports
+        // read, not the receipt itself.
+        const alloc: BillAllocation = {
+          id: `alloc-${rc.id}`,
+          clinicId,
+          patientId: v.patientId,
+          billId: b.id,
+          amountPaise: rc.totalPaise,
+          source: 'receipt',
+          receiptId: rc.id,
+          noteId: null,
+          reason: `Receipt ${rc.receiptNo}`,
+          createdBy: rc.receivedBy,
+          createdByName: rc.receivedByName,
+          createdAt: at,
+        }
+        db.billAllocations.push(alloc)
       }
       b.status = 'paid'
       if (serviceIds.includes(cons)) v.consultPaid = true
@@ -492,7 +510,24 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
       consBill.cancelReason = ['WRONGPT', 'WRONGSVC', 'DUP', 'DRNA'][Math.floor(r() * 4)]
       consBill.cancelledBy = userName('user-admin')
       consBill.cancelledAt = refundAt
-      db.receipts.push({ id: `rcp-ref-${consBill.id}`, clinicId, receiptNo: nextReceiptNo(db, clinicId, date), billId: consBill.id, lines: [{ mode: 'cash', amountPaise: -consBill.paidPaise, reference: 'Refund' }], totalPaise: -consBill.paidPaise, kind: 'refund', receivedBy: cashier, receivedByName: userName(cashier), at: refundAt })
+      const refundRc: Receipt = { id: `rcp-ref-${consBill.id}`, clinicId, receiptNo: nextReceiptNo(db, clinicId, date), billId: consBill.id, lines: [{ mode: 'cash', amountPaise: -consBill.paidPaise, reference: 'Refund' }], totalPaise: -consBill.paidPaise, kind: 'refund', receivedBy: cashier, receivedByName: userName(cashier), at: refundAt }
+      db.receipts.push(refundRc)
+      // Mirrors the payment-side backfill above.
+      const refundAlloc: BillAllocation = {
+        id: `alloc-${refundRc.id}`,
+        clinicId,
+        patientId: v.patientId,
+        billId: consBill.id,
+        amountPaise: refundRc.totalPaise,
+        source: 'receipt',
+        receiptId: refundRc.id,
+        noteId: null,
+        reason: `Refund ${refundRc.receiptNo} (bill cancelled)`,
+        createdBy: cashier,
+        createdByName: userName(cashier),
+        createdAt: refundAt,
+      }
+      db.billAllocations.push(refundAlloc)
     }
     if (!pl.bulk || dayjs(today).diff(dayjs(date), 'day') <= 14) vitalsFor(v, p, at.add(Math.max(1, wait - 3), 'minute').toISOString())
     const completed = v.completedAt!

@@ -1,0 +1,620 @@
+[
+  {
+    "code": "admin.audit.view",
+    "module": "admin",
+    "screen": "audit",
+    "action": "view"
+  },
+  {
+    "code": "admin.roles.cancel",
+    "module": "admin",
+    "screen": "roles",
+    "action": "cancel"
+  },
+  {
+    "code": "admin.roles.create",
+    "module": "admin",
+    "screen": "roles",
+    "action": "create"
+  },
+  {
+    "code": "admin.roles.edit",
+    "module": "admin",
+    "screen": "roles",
+    "action": "edit"
+  },
+  {
+    "code": "admin.roles.view",
+    "module": "admin",
+    "screen": "roles",
+    "action": "view"
+  },
+  {
+    "code": "admin.setup.edit",
+    "module": "admin",
+    "screen": "setup",
+    "action": "edit"
+  },
+  {
+    "code": "admin.setup.view",
+    "module": "admin",
+    "screen": "setup",
+    "action": "view"
+  },
+  {
+    "code": "admin.users.cancel",
+    "module": "admin",
+    "screen": "users",
+    "action": "cancel"
+  },
+  {
+    "code": "admin.users.create",
+    "module": "admin",
+    "screen": "users",
+    "action": "create"
+  },
+  {
+    "code": "admin.users.edit",
+    "module": "admin",
+    "screen": "users",
+    "action": "edit"
+  },
+  {
+    "code": "admin.users.view",
+    "module": "admin",
+    "screen": "users",
+    "action": "view"
+  },
+  {
+    "code": "home.dashboard.view",
+    "module": "home",
+    "screen": "dashboard",
+    "action": "view"
+  },
+  {
+    "code": "masters.departments.cancel",
+    "module": "masters",
+    "screen": "departments",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.departments.create",
+    "module": "masters",
+    "screen": "departments",
+    "action": "create"
+  },
+  {
+    "code": "masters.departments.edit",
+    "module": "masters",
+    "screen": "departments",
+    "action": "edit"
+  },
+  {
+    "code": "masters.departments.view",
+    "module": "masters",
+    "screen": "departments",
+    "action": "view"
+  },
+  {
+    "code": "masters.doctors.cancel",
+    "module": "masters",
+    "screen": "doctors",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.doctors.create",
+    "module": "masters",
+    "screen": "doctors",
+    "action": "create"
+  },
+  {
+    "code": "masters.doctors.edit",
+    "module": "masters",
+    "screen": "doctors",
+    "action": "edit"
+  },
+  {
+    "code": "masters.doctors.view",
+    "module": "masters",
+    "screen": "doctors",
+    "action": "view"
+  },
+  {
+    "code": "masters.drugs.cancel",
+    "module": "masters",
+    "screen": "drugs",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.drugs.create",
+    "module": "masters",
+    "screen": "drugs",
+    "action": "create"
+  },
+  {
+    "code": "masters.drugs.edit",
+    "module": "masters",
+    "screen": "drugs",
+    "action": "edit"
+  },
+  {
+    "code": "masters.drugs.view",
+    "module": "masters",
+    "screen": "drugs",
+    "action": "view"
+  },
+  {
+    "code": "masters.panels.cancel",
+    "module": "masters",
+    "screen": "panels",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.panels.create",
+    "module": "masters",
+    "screen": "panels",
+    "action": "create"
+  },
+  {
+    "code": "masters.panels.edit",
+    "module": "masters",
+    "screen": "panels",
+    "action": "edit"
+  },
+  {
+    "code": "masters.panels.view",
+    "module": "masters",
+    "screen": "panels",
+    "action": "view"
+  },
+  {
+    "code": "masters.schedules.cancel",
+    "module": "masters",
+    "screen": "schedules",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.schedules.create",
+    "module": "masters",
+    "screen": "schedules",
+    "action": "create"
+  },
+  {
+    "code": "masters.schedules.edit",
+    "module": "masters",
+    "screen": "schedules",
+    "action": "edit"
+  },
+  {
+    "code": "masters.schedules.view",
+    "module": "masters",
+    "screen": "schedules",
+    "action": "view"
+  },
+  {
+    "code": "masters.services.cancel",
+    "module": "masters",
+    "screen": "services",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.services.create",
+    "module": "masters",
+    "screen": "services",
+    "action": "create"
+  },
+  {
+    "code": "masters.services.edit",
+    "module": "masters",
+    "screen": "services",
+    "action": "edit"
+  },
+  {
+    "code": "masters.services.view",
+    "module": "masters",
+    "screen": "services",
+    "action": "view"
+  },
+  {
+    "code": "masters.tariffs.approve",
+    "module": "masters",
+    "screen": "tariffs",
+    "action": "approve"
+  },
+  {
+    "code": "masters.tariffs.cancel",
+    "module": "masters",
+    "screen": "tariffs",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.tariffs.create",
+    "module": "masters",
+    "screen": "tariffs",
+    "action": "create"
+  },
+  {
+    "code": "masters.tariffs.edit",
+    "module": "masters",
+    "screen": "tariffs",
+    "action": "edit"
+  },
+  {
+    "code": "masters.tariffs.view",
+    "module": "masters",
+    "screen": "tariffs",
+    "action": "view"
+  },
+  {
+    "code": "masters.valueLists.cancel",
+    "module": "masters",
+    "screen": "valueLists",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.valueLists.create",
+    "module": "masters",
+    "screen": "valueLists",
+    "action": "create"
+  },
+  {
+    "code": "masters.valueLists.edit",
+    "module": "masters",
+    "screen": "valueLists",
+    "action": "edit"
+  },
+  {
+    "code": "masters.valueLists.view",
+    "module": "masters",
+    "screen": "valueLists",
+    "action": "view"
+  },
+  {
+    "code": "opd.appointments.cancel",
+    "module": "opd",
+    "screen": "appointments",
+    "action": "cancel"
+  },
+  {
+    "code": "opd.appointments.create",
+    "module": "opd",
+    "screen": "appointments",
+    "action": "create"
+  },
+  {
+    "code": "opd.appointments.edit",
+    "module": "opd",
+    "screen": "appointments",
+    "action": "edit"
+  },
+  {
+    "code": "opd.appointments.view",
+    "module": "opd",
+    "screen": "appointments",
+    "action": "view"
+  },
+  {
+    "code": "opd.billing.approve",
+    "module": "opd",
+    "screen": "billing",
+    "action": "approve"
+  },
+  {
+    "code": "opd.billing.cancel",
+    "module": "opd",
+    "screen": "billing",
+    "action": "cancel"
+  },
+  {
+    "code": "opd.billing.create",
+    "module": "opd",
+    "screen": "billing",
+    "action": "create"
+  },
+  {
+    "code": "opd.billing.print",
+    "module": "opd",
+    "screen": "billing",
+    "action": "print"
+  },
+  {
+    "code": "opd.billing.view",
+    "module": "opd",
+    "screen": "billing",
+    "action": "view"
+  },
+  {
+    "code": "opd.checkin.cancel",
+    "module": "opd",
+    "screen": "checkin",
+    "action": "cancel"
+  },
+  {
+    "code": "opd.checkin.create",
+    "module": "opd",
+    "screen": "checkin",
+    "action": "create"
+  },
+  {
+    "code": "opd.checkin.print",
+    "module": "opd",
+    "screen": "checkin",
+    "action": "print"
+  },
+  {
+    "code": "opd.checkin.view",
+    "module": "opd",
+    "screen": "checkin",
+    "action": "view"
+  },
+  {
+    "code": "opd.dayEnd.approve",
+    "module": "opd",
+    "screen": "dayEnd",
+    "action": "approve"
+  },
+  {
+    "code": "opd.dayEnd.create",
+    "module": "opd",
+    "screen": "dayEnd",
+    "action": "create"
+  },
+  {
+    "code": "opd.dayEnd.print",
+    "module": "opd",
+    "screen": "dayEnd",
+    "action": "print"
+  },
+  {
+    "code": "opd.dayEnd.view",
+    "module": "opd",
+    "screen": "dayEnd",
+    "action": "view"
+  },
+  {
+    "code": "opd.emergency.create",
+    "module": "opd",
+    "screen": "emergency",
+    "action": "create"
+  },
+  {
+    "code": "opd.emergency.edit",
+    "module": "opd",
+    "screen": "emergency",
+    "action": "edit"
+  },
+  {
+    "code": "opd.emergency.view",
+    "module": "opd",
+    "screen": "emergency",
+    "action": "view"
+  },
+  {
+    "code": "opd.orders.cancel",
+    "module": "opd",
+    "screen": "orders",
+    "action": "cancel"
+  },
+  {
+    "code": "opd.orders.create",
+    "module": "opd",
+    "screen": "orders",
+    "action": "create"
+  },
+  {
+    "code": "opd.orders.view",
+    "module": "opd",
+    "screen": "orders",
+    "action": "view"
+  },
+  {
+    "code": "opd.prescription.create",
+    "module": "opd",
+    "screen": "prescription",
+    "action": "create"
+  },
+  {
+    "code": "opd.prescription.edit",
+    "module": "opd",
+    "screen": "prescription",
+    "action": "edit"
+  },
+  {
+    "code": "opd.prescription.print",
+    "module": "opd",
+    "screen": "prescription",
+    "action": "print"
+  },
+  {
+    "code": "opd.prescription.view",
+    "module": "opd",
+    "screen": "prescription",
+    "action": "view"
+  },
+  {
+    "code": "opd.queue.edit",
+    "module": "opd",
+    "screen": "queue",
+    "action": "edit"
+  },
+  {
+    "code": "opd.queue.view",
+    "module": "opd",
+    "screen": "queue",
+    "action": "view"
+  },
+  {
+    "code": "opd.registration.create",
+    "module": "opd",
+    "screen": "registration",
+    "action": "create"
+  },
+  {
+    "code": "opd.registration.edit",
+    "module": "opd",
+    "screen": "registration",
+    "action": "edit"
+  },
+  {
+    "code": "opd.registration.print",
+    "module": "opd",
+    "screen": "registration",
+    "action": "print"
+  },
+  {
+    "code": "opd.registration.view",
+    "module": "opd",
+    "screen": "registration",
+    "action": "view"
+  },
+  {
+    "code": "opd.tvDisplay.view",
+    "module": "opd",
+    "screen": "tvDisplay",
+    "action": "view"
+  },
+  {
+    "code": "opd.vitals.create",
+    "module": "opd",
+    "screen": "vitals",
+    "action": "create"
+  },
+  {
+    "code": "opd.vitals.edit",
+    "module": "opd",
+    "screen": "vitals",
+    "action": "edit"
+  },
+  {
+    "code": "opd.vitals.view",
+    "module": "opd",
+    "screen": "vitals",
+    "action": "view"
+  },
+  {
+    "code": "opd.workbench.create",
+    "module": "opd",
+    "screen": "workbench",
+    "action": "create"
+  },
+  {
+    "code": "opd.workbench.edit",
+    "module": "opd",
+    "screen": "workbench",
+    "action": "edit"
+  },
+  {
+    "code": "opd.workbench.view",
+    "module": "opd",
+    "screen": "workbench",
+    "action": "view"
+  },
+  {
+    "code": "platform.clinics.create",
+    "module": "platform",
+    "screen": "clinics",
+    "action": "create"
+  },
+  {
+    "code": "platform.clinics.edit",
+    "module": "platform",
+    "screen": "clinics",
+    "action": "edit"
+  },
+  {
+    "code": "platform.clinics.view",
+    "module": "platform",
+    "screen": "clinics",
+    "action": "view"
+  },
+  {
+    "code": "reports.appointments.print",
+    "module": "reports",
+    "screen": "appointments",
+    "action": "print"
+  },
+  {
+    "code": "reports.appointments.view",
+    "module": "reports",
+    "screen": "appointments",
+    "action": "view"
+  },
+  {
+    "code": "reports.collection.print",
+    "module": "reports",
+    "screen": "collection",
+    "action": "print"
+  },
+  {
+    "code": "reports.collection.view",
+    "module": "reports",
+    "screen": "collection",
+    "action": "view"
+  },
+  {
+    "code": "reports.diagnoses.print",
+    "module": "reports",
+    "screen": "diagnoses",
+    "action": "print"
+  },
+  {
+    "code": "reports.diagnoses.view",
+    "module": "reports",
+    "screen": "diagnoses",
+    "action": "view"
+  },
+  {
+    "code": "reports.discounts.print",
+    "module": "reports",
+    "screen": "discounts",
+    "action": "print"
+  },
+  {
+    "code": "reports.discounts.view",
+    "module": "reports",
+    "screen": "discounts",
+    "action": "view"
+  },
+  {
+    "code": "reports.doctorRevenue.print",
+    "module": "reports",
+    "screen": "doctorRevenue",
+    "action": "print"
+  },
+  {
+    "code": "reports.doctorRevenue.view",
+    "module": "reports",
+    "screen": "doctorRevenue",
+    "action": "view"
+  },
+  {
+    "code": "reports.footfall.print",
+    "module": "reports",
+    "screen": "footfall",
+    "action": "print"
+  },
+  {
+    "code": "reports.footfall.view",
+    "module": "reports",
+    "screen": "footfall",
+    "action": "view"
+  },
+  {
+    "code": "reports.mdDashboard.view",
+    "module": "reports",
+    "screen": "mdDashboard",
+    "action": "view"
+  },
+  {
+    "code": "reports.waitingTime.print",
+    "module": "reports",
+    "screen": "waitingTime",
+    "action": "print"
+  },
+  {
+    "code": "reports.waitingTime.view",
+    "module": "reports",
+    "screen": "waitingTime",
+    "action": "view"
+  }
+]

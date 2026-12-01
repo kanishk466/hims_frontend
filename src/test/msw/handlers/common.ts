@@ -15,7 +15,7 @@ import { db, commit } from '@/mock/db'
 export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api/v1'
 export const url = (path: string) => `${API_BASE}${path}`
 
-function bearerToken(request: Request): string | undefined {
+export function bearerToken(request: Request): string | undefined {
   const header = request.headers.get('authorization')
   return header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : undefined
 }

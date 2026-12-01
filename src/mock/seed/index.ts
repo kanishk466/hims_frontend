@@ -55,6 +55,8 @@ export function buildSeed(now = new Date()): DbShape {
     orders: [],
     bills: [],
     receipts: [],
+    billAllocations: [],
+    billNotes: [],
     rxTemplates: [],
     cashClosings: [],
     dayCloses: [],

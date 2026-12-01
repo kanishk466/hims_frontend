@@ -119,7 +119,9 @@ function footfall(ctx: RequestContext, q: ReportQuery): ReportResult {
 function collection(ctx: RequestContext, q: ReportQuery): ReportResult {
   const s = scope(ctx, q)
   const bills = new Map(ctx.db.bills.filter((b) => b.clinicId === s.clinicId).map((b) => [b.id, b]))
-  const receipts = ctx.db.receipts.filter((r) => r.clinicId === s.clinicId && inRange(dateOf(r.at), q) && s.billOk(bills.get(r.billId)!))
+  // A receipt with no billId (an advance deposit/refund — P1) has no bill to scope by; those
+  // don't exist yet in this mock seed, but guard rather than assume every receipt has one.
+  const receipts = ctx.db.receipts.filter((r) => r.clinicId === s.clinicId && inRange(dateOf(r.at), q) && r.billId !== null && s.billOk(bills.get(r.billId)!))
   const modes = [...new Set(receipts.flatMap((r) => r.lines.map((l) => l.mode)))].sort((a, b) => (a === 'cash' ? -1 : b === 'cash' ? 1 : a.localeCompare(b)))
   const modeLabel = (m: string) => label(ctx.db, s.clinicId, 'paymentMode', m)
   const byCashier = new Map<string, ReportRow>()
