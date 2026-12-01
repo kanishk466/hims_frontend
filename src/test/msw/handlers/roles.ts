@@ -85,6 +85,7 @@ export const rolesHandlers: HttpHandler[] = [
         isSystem: false,
         permissions: normalisePermissions(source ? source.permissions : data.permissions),
         discountLimitPercent: data.discountLimitPercent ?? source?.discountLimitPercent ?? 0,
+        outstandingLimitPaise: source?.outstandingLimitPaise ?? 0,
         active: true,
       }
       ctx.db.roles.push(role)

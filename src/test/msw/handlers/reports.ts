@@ -421,7 +421,448 @@ function diagnoses(ctx: RequestContext, q: ReportQuery): ReportResult {
   })
 }
 
-const BUILDERS: Record<ReportKey, (ctx: RequestContext, q: ReportQuery) => ReportResult> = { footfall, collection, doctorRevenue, appointments: appointments_, waitingTime, discounts, diagnoses }
+/* ---------- 8. OPD bill register (P1 §7) ---------- */
+function billRegister(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const bills = ctx.db.bills.filter((b) => b.clinicId === s.clinicId && inRange(dateOf(b.createdAt), q) && s.billOk(b))
+  const rows: ReportRow[] = bills.map((b) => {
+    const v = s.visitById.get(b.visitId)!
+    const discountPaise = b.discount && ['auto', 'approved'].includes(b.discount.status) ? b.discount.amountPaise : 0
+    const net = b.patientNetPaise + (b.adjustmentPaise ?? 0)
+    const balance = b.status === 'cancelled' ? 0 : net - b.paidPaise
+    return {
+      date: dateOf(b.createdAt),
+      billNo: b.billNo,
+      uhid: patient(b.patientId)?.uhid ?? '',
+      patient: patient(b.patientId)?.name ?? '',
+      doctor: s.doctorName(v.doctorId),
+      gross: b.grossPaise,
+      discount: discountPaise,
+      notes: b.adjustmentPaise ?? 0,
+      net,
+      paid: b.paidPaise,
+      balance,
+      status: b.status,
+    }
+  })
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.billNo).localeCompare(String(a.billNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const byStatus = new Map<string, number>()
+  for (const r of rows) byStatus.set(String(r.status), (byStatus.get(String(r.status)) ?? 0) + 1)
+  return result(ctx, 'billRegister', q, {
+    tiles: [
+      { label: 'Bills', value: rows.length, format: 'int' },
+      { label: 'Gross', value: sum('gross'), format: 'inr' },
+      { label: 'Net', value: sum('net'), format: 'inr' },
+      { label: 'Outstanding', value: sum('balance'), format: 'inr' },
+    ],
+    chartTitle: 'Bills by status',
+    chart: { kind: 'bar', dataKey: 'status', format: 'int', series: [{ name: 'count', label: 'Bills', color: 'teal.6' }], data: [...byStatus.entries()].map(([status, count]) => ({ status, count })) },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'doctor', label: 'Doctor', format: 'text' },
+      { key: 'gross', label: 'Gross', format: 'inr' },
+      { key: 'discount', label: 'Discount', format: 'inr' },
+      { key: 'notes', label: 'Notes', format: 'inr' },
+      { key: 'net', label: 'Net', format: 'inr' },
+      { key: 'paid', label: 'Paid', format: 'inr' },
+      { key: 'balance', label: 'Balance', format: 'inr' },
+      { key: 'status', label: 'Status', format: 'text' },
+    ],
+    rows,
+    totals: { billNo: 'Total', gross: sum('gross'), discount: sum('discount'), notes: sum('notes'), net: sum('net'), paid: sum('paid'), balance: sum('balance') },
+    note: 'By bill date. "Notes" = net effect of approved credit/debit notes. A cancelled bill always shows a zero balance.',
+  })
+}
+
+/* ---------- 9. Bill collection detail (P1 §7) ---------- */
+function billCollectionDetail(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const bills = new Map(ctx.db.bills.filter((b) => b.clinicId === s.clinicId).map((b) => [b.id, b]))
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const allocs = ctx.db.billAllocations.filter((a) => a.clinicId === s.clinicId && inRange(dateOf(a.createdAt), q) && s.billOk(bills.get(a.billId)!))
+  const receiptsById = new Map(ctx.db.receipts.map((r) => [r.id, r]))
+  const rows: ReportRow[] = allocs.map((a) => {
+    const b = bills.get(a.billId)!
+    const v = s.visitById.get(b.visitId)!
+    return {
+      date: dateOf(a.createdAt),
+      billNo: b.billNo,
+      uhid: patient(a.patientId)?.uhid ?? '',
+      patient: patient(a.patientId)?.name ?? '',
+      doctor: s.doctorName(v.doctorId),
+      source: a.source === 'advance' ? 'Advance' : 'Receipt',
+      receiptNo: a.source === 'receipt' && a.receiptId ? (receiptsById.get(a.receiptId)?.receiptNo ?? '') : '',
+      amount: a.amountPaise,
+      reason: a.reason,
+    }
+  })
+  rows.sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.billNo).localeCompare(String(x.billNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const fromReceipts = rows.filter((r) => r.source === 'Receipt').reduce((t, r) => t + (r.amount as number), 0)
+  const fromAdvance = rows.filter((r) => r.source === 'Advance').reduce((t, r) => t + (r.amount as number), 0)
+  return result(ctx, 'billCollectionDetail', q, {
+    tiles: [
+      { label: 'Allocations', value: rows.length, format: 'int' },
+      { label: 'From receipts', value: fromReceipts, format: 'inr' },
+      { label: 'From advance', value: fromAdvance, format: 'inr' },
+      { label: 'Net to bills', value: sum('amount'), format: 'inr' },
+    ],
+    chartTitle: 'Allocated per day',
+    chart: {
+      kind: 'stacked',
+      dataKey: 'day',
+      format: 'inr',
+      series: [
+        { name: 'receipt', label: 'From receipts', color: COLORS[0]! },
+        { name: 'advance', label: 'From advance', color: COLORS[1]! },
+      ],
+      data: days(q).map((d) => ({
+        day: short(d),
+        receipt: rows.filter((r) => r.date === d && r.source === 'Receipt').reduce((t, r) => t + (r.amount as number), 0),
+        advance: rows.filter((r) => r.date === d && r.source === 'Advance').reduce((t, r) => t + (r.amount as number), 0),
+      })),
+    },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'doctor', label: 'Doctor', format: 'text' },
+      { key: 'source', label: 'Source', format: 'text' },
+      { key: 'receiptNo', label: 'Receipt', format: 'text' },
+      { key: 'amount', label: 'Amount', format: 'inr' },
+      { key: 'reason', label: 'Reason', format: 'text' },
+    ],
+    rows,
+    totals: { billNo: 'Total', amount: sum('amount') },
+    note: 'One row per allocation — a negative amount is money taken back off the bill, to advance or cash. By the date the allocation was made.',
+  })
+}
+
+/* ---------- 10. Receipt-wise collection (P1 §7) ---------- */
+function receiptCollection(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const bills = new Map(ctx.db.bills.filter((b) => b.clinicId === s.clinicId).map((b) => [b.id, b]))
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const receiptsInRange = ctx.db.receipts.filter((r) => r.clinicId === s.clinicId && inRange(dateOf(r.at), q))
+  // Bill-tied receipts are scoped by doctor/department through their bill; an advance-only
+  // receipt (deposit/refund) has no such attribution, so it's included regardless (P1 §7
+  // design note — same reasoning as collection's panel-amount caveat).
+  const receiptsFiltered = receiptsInRange.filter((r) => r.billId === null || s.billOk(bills.get(r.billId)!))
+  const kindLabel = (k: string) => (k === 'payment' ? 'Payment' : k === 'advance' ? 'Advance deposit' : k === 'advanceRefund' ? 'Advance refund' : 'Refund')
+  const rows: ReportRow[] = receiptsFiltered.map((r) => {
+    const b = r.billId ? bills.get(r.billId) : undefined
+    const pid = r.patientId ?? b?.patientId ?? ''
+    return {
+      date: dateOf(r.at),
+      receiptNo: r.receiptNo,
+      kind: kindLabel(r.kind),
+      billNo: b?.billNo ?? '',
+      uhid: patient(pid)?.uhid ?? '',
+      patient: patient(pid)?.name ?? '',
+      amount: r.totalPaise,
+      mode: r.lines.map((l) => l.mode).join(', '),
+      receivedBy: r.receivedByName,
+    }
+  })
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.receiptNo).localeCompare(String(a.receiptNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const byKind = new Map<string, number>()
+  for (const r of rows) byKind.set(String(r.kind), (byKind.get(String(r.kind)) ?? 0) + (r.amount as number))
+  return result(ctx, 'receiptCollection', q, {
+    tiles: [
+      { label: 'Receipts', value: rows.length, format: 'int' },
+      { label: 'Net amount', value: sum('amount'), format: 'inr' },
+      { label: 'Payments', value: rows.filter((r) => r.kind === 'Payment').length, format: 'int' },
+      { label: 'Refunds', value: rows.filter((r) => r.kind === 'Refund' || r.kind === 'Advance refund').length, format: 'int' },
+    ],
+    chartTitle: 'Amount by kind',
+    chart: { kind: 'bar', dataKey: 'kind', format: 'inr', series: [{ name: 'amount', label: 'Amount', color: 'teal.6' }], data: [...byKind.entries()].map(([kind, amount]) => ({ kind, amount })) },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'receiptNo', label: 'Receipt', format: 'text' },
+      { key: 'kind', label: 'Kind', format: 'text' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'amount', label: 'Amount', format: 'inr' },
+      { key: 'mode', label: 'Mode', format: 'text' },
+      { key: 'receivedBy', label: 'Received by', format: 'text' },
+    ],
+    rows,
+    totals: { receiptNo: 'Total', amount: sum('amount') },
+    note: 'One row per receipt — payment, advance deposit, refund or advance refund alike. An advance deposit/refund has no doctor or department, so it is always included regardless of those filters. By the date the money moved.',
+  })
+}
+
+/* ---------- 11. Outstanding (P1 §7) ---------- */
+function outstanding(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const asOf = q.to
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const bills = ctx.db.bills.filter((b) => b.clinicId === s.clinicId && b.status !== 'cancelled' && s.billOk(b) && dateOf(b.createdAt) <= asOf)
+  interface Acc {
+    uhid: string
+    patient: string
+    bills: number
+    d0_30: number
+    d31_60: number
+    d61_90: number
+    d90plus: number
+    total: number
+    oldest: string
+  }
+  const byPatient = new Map<string, Acc>()
+  for (const b of bills) {
+    const balance = b.patientNetPaise + (b.adjustmentPaise ?? 0) - b.paidPaise
+    if (balance <= 0) continue
+    const billDate = dateOf(b.createdAt)
+    const ageDays = dayjs(asOf).diff(dayjs(billDate), 'day')
+    const row = byPatient.get(b.patientId) ?? { uhid: patient(b.patientId)?.uhid ?? '', patient: patient(b.patientId)?.name ?? '', bills: 0, d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0, total: 0, oldest: billDate }
+    const bucket: keyof Acc = ageDays <= 30 ? 'd0_30' : ageDays <= 60 ? 'd31_60' : ageDays <= 90 ? 'd61_90' : 'd90plus'
+    ;(row[bucket] as number) += balance
+    row.total += balance
+    row.bills += 1
+    if (billDate < row.oldest) row.oldest = billDate
+    byPatient.set(b.patientId, row)
+  }
+  const rows: ReportRow[] = [...byPatient.values()].sort((a, b) => b.total - a.total).map((r) => ({ ...r }))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  return result(ctx, 'outstanding', q, {
+    tiles: [
+      { label: 'Outstanding', value: sum('total'), format: 'inr' },
+      { label: 'Patients', value: rows.length, format: 'int' },
+      { label: '90+ days', value: sum('d90plus'), format: 'inr' },
+      { label: 'Bills unpaid', value: sum('bills'), format: 'int' },
+    ],
+    chartTitle: 'Outstanding by age',
+    chart: {
+      kind: 'bar',
+      dataKey: 'bucket',
+      format: 'inr',
+      series: [{ name: 'amount', label: 'Outstanding', color: 'teal.6' }],
+      data: [
+        { bucket: '0–30 days', amount: sum('d0_30') },
+        { bucket: '31–60 days', amount: sum('d31_60') },
+        { bucket: '61–90 days', amount: sum('d61_90') },
+        { bucket: '90+ days', amount: sum('d90plus') },
+      ],
+    },
+    columns: [
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'bills', label: 'Unpaid bills', format: 'int' },
+      { key: 'd0_30', label: '0–30 days', format: 'inr' },
+      { key: 'd31_60', label: '31–60 days', format: 'inr' },
+      { key: 'd61_90', label: '61–90 days', format: 'inr' },
+      { key: 'd90plus', label: '90+ days', format: 'inr' },
+      { key: 'total', label: 'Total', format: 'inr' },
+      { key: 'oldest', label: 'Oldest bill', format: 'date' },
+    ],
+    rows,
+    totals: { patient: 'Total', bills: sum('bills'), d0_30: sum('d0_30'), d31_60: sum('d31_60'), d61_90: sum('d61_90'), d90plus: sum('d90plus'), total: sum('total') },
+    note: 'A snapshot as of the range’s "to" date — bills created after it are left out, and age is counted from each bill’s date to it. Balances are each bill’s current recorded figures, not a dated ledger, so a note or payment made after that date is already reflected.',
+  })
+}
+
+/* ---------- 12. Advance utilization (P1 §7) ---------- */
+function advanceUtilization(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const clinicId = requireClinic(ctx)
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  // Advance deposits/refunds and advance-sourced allocations carry no doctor/department, so
+  // this report (unlike every other one) is not scoped by those filters (P1 §7 design note).
+  const receiptsInRange = ctx.db.receipts.filter((r) => r.clinicId === clinicId && inRange(dateOf(r.at), q) && (r.advancePaise ?? 0) !== 0 && r.patientId)
+  const allocsInRange = ctx.db.billAllocations.filter((a) => a.clinicId === clinicId && inRange(dateOf(a.createdAt), q) && a.source === 'advance')
+  const patientIds = [...new Set([...receiptsInRange.map((r) => r.patientId as string), ...allocsInRange.map((a) => a.patientId)])]
+  const allReceiptsFor = (pid: string) => ctx.db.receipts.filter((r) => r.clinicId === clinicId && r.patientId === pid)
+  const allAllocsFor = (pid: string) => ctx.db.billAllocations.filter((a) => a.clinicId === clinicId && a.patientId === pid && a.source === 'advance')
+  const rows: ReportRow[] = patientIds.map((patientId) => {
+    const deposits = receiptsInRange.filter((r) => r.patientId === patientId && (r.advancePaise ?? 0) > 0).reduce((t, r) => t + (r.advancePaise ?? 0), 0)
+    const refunded = receiptsInRange.filter((r) => r.patientId === patientId && (r.advancePaise ?? 0) < 0).reduce((t, r) => t - (r.advancePaise ?? 0), 0)
+    const used = allocsInRange.filter((a) => a.patientId === patientId).reduce((t, a) => t + a.amountPaise, 0)
+    // All-time balance (not range-limited — a balance is inherently a running total to date),
+    // replicating advanceBalanceOf's formula (deposits+refunds − used-from-advance, P1 §3.4).
+    const depositsAll = allReceiptsFor(patientId).reduce((t, r) => t + (r.advancePaise ?? 0), 0)
+    const usedAll = allAllocsFor(patientId).reduce((t, a) => t + a.amountPaise, 0)
+    const balance = depositsAll - usedAll
+    return { uhid: patient(patientId)?.uhid ?? '', patient: patient(patientId)?.name ?? '', deposits, used, refunded, balance }
+  })
+  rows.sort((a, b) => (b.balance as number) - (a.balance as number))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  return result(ctx, 'advanceUtilization', q, {
+    tiles: [
+      { label: 'Deposits', value: sum('deposits'), format: 'inr' },
+      { label: 'Used', value: sum('used'), format: 'inr' },
+      { label: 'Refunded', value: sum('refunded'), format: 'inr' },
+      { label: 'Balance held', value: sum('balance'), format: 'inr' },
+    ],
+    chartTitle: 'Balance by patient (top 10)',
+    chart: { kind: 'bar', dataKey: 'patient', format: 'inr', series: [{ name: 'balance', label: 'Balance', color: 'teal.6' }], data: rows.slice(0, 10).map((r) => ({ patient: String(r.patient), balance: r.balance as number })) },
+    columns: [
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'deposits', label: 'Deposits', format: 'inr' },
+      { key: 'used', label: 'Used', format: 'inr' },
+      { key: 'refunded', label: 'Refunded', format: 'inr' },
+      { key: 'balance', label: 'Balance', format: 'inr' },
+    ],
+    rows,
+    totals: { patient: 'Total', deposits: sum('deposits'), used: sum('used'), refunded: sum('refunded'), balance: sum('balance') },
+    note: 'Deposits, used and refunded are within the chosen range; balance is the patient’s current advance balance, all time. Doctor and department filters don’t apply here — advance money isn’t tied to either.',
+  })
+}
+
+/* ---------- 13. Credit/debit note report (P1 §7) ---------- */
+function creditDebitNotes(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const bills = new Map(ctx.db.bills.filter((b) => b.clinicId === s.clinicId).map((b) => [b.id, b]))
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const notes = ctx.db.billNotes.filter((n) => n.clinicId === s.clinicId && inRange(dateOf(n.createdAt), q) && s.billOk(bills.get(n.billId)!))
+  const rows: ReportRow[] = notes.map((n) => {
+    const b = bills.get(n.billId)!
+    const v = s.visitById.get(b.visitId)!
+    return {
+      date: dateOf(n.createdAt),
+      noteNo: n.noteNo,
+      billNo: b.billNo,
+      uhid: patient(n.patientId)?.uhid ?? '',
+      patient: patient(n.patientId)?.name ?? '',
+      doctor: s.doctorName(v.doctorId),
+      kind: n.kind === 'credit' ? 'Credit' : 'Debit',
+      reason: n.reason,
+      amount: n.patientPaise,
+      status: n.status,
+      requestedBy: n.requestedByName,
+      decidedBy: n.decidedByName ?? '',
+    }
+  })
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.noteNo).localeCompare(String(a.noteNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const credit = rows.filter((r) => r.kind === 'Credit')
+  const debit = rows.filter((r) => r.kind === 'Debit')
+  return result(ctx, 'creditDebitNotes', q, {
+    tiles: [
+      { label: 'Notes', value: rows.length, format: 'int' },
+      { label: 'Credit notes', value: credit.reduce((t, r) => t + (r.amount as number), 0), format: 'inr', hint: `${credit.length} notes` },
+      { label: 'Debit notes', value: debit.reduce((t, r) => t + (r.amount as number), 0), format: 'inr', hint: `${debit.length} notes` },
+      { label: 'Awaiting approval', value: rows.filter((r) => r.status === 'pending').length, format: 'int' },
+    ],
+    chartTitle: 'Notes by kind',
+    chart: {
+      kind: 'bar',
+      dataKey: 'kind',
+      format: 'inr',
+      series: [{ name: 'amount', label: 'Amount', color: 'teal.6' }],
+      data: [
+        { kind: 'Credit', amount: credit.reduce((t, r) => t + (r.amount as number), 0) },
+        { kind: 'Debit', amount: debit.reduce((t, r) => t + (r.amount as number), 0) },
+      ],
+    },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'noteNo', label: 'Note', format: 'text' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'doctor', label: 'Doctor', format: 'text' },
+      { key: 'kind', label: 'Kind', format: 'text' },
+      { key: 'reason', label: 'Reason', format: 'text' },
+      { key: 'amount', label: 'Amount', format: 'inr' },
+      { key: 'status', label: 'Status', format: 'text' },
+      { key: 'requestedBy', label: 'Asked by', format: 'text' },
+      { key: 'decidedBy', label: 'Approved by', format: 'text' },
+    ],
+    rows,
+    totals: { noteNo: 'Total', amount: sum('amount') },
+    note: 'Amount is the note’s effect on the patient share (a credit note reduces it, a debit note adds to it) — always shown as a positive figure here; "kind" says which way. By the date the note was raised, whatever its approval status.',
+  })
+}
+
+/* ---------- 14. Refund details (P1 §7) ---------- */
+function refundDetails(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const bills = new Map(ctx.db.bills.filter((b) => b.clinicId === s.clinicId).map((b) => [b.id, b]))
+  const patient = (id: string) => ctx.db.patients.find((p) => p.id === id)
+  const receiptsInRange = ctx.db.receipts.filter((r) => r.clinicId === s.clinicId && inRange(dateOf(r.at), q))
+  // A bill-cancellation refund is scoped by its bill's doctor/department; an advance refund
+  // has neither, so it's always included regardless of those filters (same reasoning as
+  // receiptCollection and advanceUtilization — P1 §7 design note).
+  const refunds = receiptsInRange.filter((r) => (r.kind === 'refund' && s.billOk(bills.get(r.billId!)!)) || r.kind === 'advanceRefund')
+  const rows: ReportRow[] = refunds.map((r) => {
+    const b = r.billId ? bills.get(r.billId) : undefined
+    const pid = r.patientId ?? b?.patientId ?? ''
+    return {
+      date: dateOf(r.at),
+      receiptNo: r.receiptNo,
+      kind: r.kind === 'refund' ? 'Bill cancellation' : 'Advance refund',
+      billNo: b?.billNo ?? '',
+      uhid: patient(pid)?.uhid ?? '',
+      patient: patient(pid)?.name ?? '',
+      amount: -r.totalPaise,
+      mode: r.lines.map((l) => l.mode).join(', '),
+      receivedBy: r.receivedByName,
+    }
+  })
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.receiptNo).localeCompare(String(a.receiptNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const billCancel = rows.filter((r) => r.kind === 'Bill cancellation').reduce((t, r) => t + (r.amount as number), 0)
+  const advRefund = rows.filter((r) => r.kind === 'Advance refund').reduce((t, r) => t + (r.amount as number), 0)
+  return result(ctx, 'refundDetails', q, {
+    tiles: [
+      { label: 'Refunded', value: sum('amount'), format: 'inr', hint: `${rows.length} receipts` },
+      { label: 'Bill cancellations', value: billCancel, format: 'inr' },
+      { label: 'Advance refunds', value: advRefund, format: 'inr' },
+      { label: 'Receipts', value: rows.length, format: 'int' },
+    ],
+    chartTitle: 'Refunds by kind',
+    chart: {
+      kind: 'bar',
+      dataKey: 'kind',
+      format: 'inr',
+      series: [{ name: 'amount', label: 'Amount', color: 'orange.6' }],
+      data: [
+        { kind: 'Bill cancellation', amount: billCancel },
+        { kind: 'Advance refund', amount: advRefund },
+      ],
+    },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'receiptNo', label: 'Receipt', format: 'text' },
+      { key: 'kind', label: 'Kind', format: 'text' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'amount', label: 'Amount', format: 'inr' },
+      { key: 'mode', label: 'Mode', format: 'text' },
+      { key: 'receivedBy', label: 'Received by', format: 'text' },
+    ],
+    rows,
+    totals: { receiptNo: 'Total', amount: sum('amount') },
+    note: 'Every cash refund — a bill-cancellation refund or a standalone advance refund alike, shown as a positive amount. An advance refund has no doctor or department, so it’s always included regardless of those filters. By the date the money moved.',
+  })
+}
+
+const BUILDERS: Record<ReportKey, (ctx: RequestContext, q: ReportQuery) => ReportResult> = {
+  footfall,
+  collection,
+  doctorRevenue,
+  appointments: appointments_,
+  waitingTime,
+  discounts,
+  diagnoses,
+  billRegister,
+  billCollectionDetail,
+  receiptCollection,
+  outstanding,
+  advanceUtilization,
+  creditDebitNotes,
+  refundDetails,
+}
 
 const REPORT_VIEW_PERMS = REPORTS.map((r) => `reports.${r.key}.view` as Permission)
 

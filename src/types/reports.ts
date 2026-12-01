@@ -1,5 +1,20 @@
 /** OPD reports (OPD Spec → "OPD reports") and the MD dashboard. One shape renders every report. */
-export const REPORT_KEYS = ['footfall', 'collection', 'doctorRevenue', 'appointments', 'waitingTime', 'discounts', 'diagnoses'] as const
+export const REPORT_KEYS = [
+  'footfall',
+  'collection',
+  'doctorRevenue',
+  'appointments',
+  'waitingTime',
+  'discounts',
+  'diagnoses',
+  'billRegister',
+  'billCollectionDetail',
+  'receiptCollection',
+  'outstanding',
+  'advanceUtilization',
+  'creditDebitNotes',
+  'refundDetails',
+] as const
 export type ReportKey = (typeof REPORT_KEYS)[number]
 
 export interface ReportInfo {
@@ -18,6 +33,14 @@ export const REPORTS: ReportInfo[] = [
   { key: 'waitingTime', title: 'Waiting time', description: 'Check-in to consultation, by doctor and hour of the day.', audience: 'Admin, quality · weekly' },
   { key: 'discounts', title: 'Discounts and cancelled bills', description: 'Every discount and cancelled bill, with who asked and who approved.', audience: 'MD, audit · monthly' },
   { key: 'diagnoses', title: 'Top diagnoses', description: 'Most frequent ICD-10 diagnoses.', audience: 'Medical director · monthly' },
+  // P1 §7 (docs/specs/P1-patient-ledger.md, section 9 step 8) — patient-ledger reports.
+  { key: 'billRegister', title: 'OPD bill register', description: 'Every bill: gross, discount, notes, net, paid and balance.', audience: 'Accounts · daily' },
+  { key: 'billCollectionDetail', title: 'Bill collection detail', description: 'Every bill with the receipts and advance allocations that paid it.', audience: 'Accounts · daily' },
+  { key: 'receiptCollection', title: 'Receipt-wise collection', description: 'Every receipt — payment, advance deposit, refund, advance refund — one row each.', audience: 'Accounts · daily' },
+  { key: 'outstanding', title: 'Outstanding', description: 'Patient-wise ageing of unpaid balances: 0–30, 31–60, 61–90, 90+ days.', audience: 'Accounts, MD · weekly' },
+  { key: 'advanceUtilization', title: 'Advance utilization', description: 'Deposits, used, refunded and balance per patient.', audience: 'Accounts · weekly' },
+  { key: 'creditDebitNotes', title: 'Credit/debit note report', description: 'Every credit and debit note, with who asked and who approved.', audience: 'Accounts, MD · monthly' },
+  { key: 'refundDetails', title: 'Refund details', description: 'Every cash refund — bill cancellations and advance refunds alike.', audience: 'Accounts · monthly' },
 ]
 
 export interface ReportQuery {

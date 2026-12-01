@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, todayIST } from '@/lib/dates'
 import { loginAs } from '@/test/utils'
-import type { PatientInput } from '@/types/opd'
+import type { BillView, PatientInput, PaymentResult, Receipt } from '@/types/opd'
 import { bookAppointment, cancelAppointment, getDaySlots } from './appointments'
-import { cancelBill, createBill, decideDiscount, getBillingContext, listBills, takePayment } from './billing'
+import { cancelBill, createBill, decideDiscount, getBill, getBillingContext, listBills, payLater, takePayment } from './billing'
 import { ApiError } from './client'
+import { depositAdvance, getAdvanceBalance, getPatientAccount, refundAdvance } from './ledger'
 import { completeConsultation, getConsultation, orderServices, saveNote } from './emr'
 import { updateIntegrationSettings } from './integrations'
 import { getMessageTemplates, sendMessage, updateMessageTemplates } from './messages'
@@ -12,6 +13,19 @@ import { createPatient, searchPatients, updatePatient, verifyAbha } from './pati
 import { setOverridePin } from './users'
 import { saveVitals } from './vitals'
 import { callNext, callVisit, checkIn, getVisit, listVisits, previewCheckIn, referVisit, tvBoard } from './visits'
+
+/** `takePayment` returns a Receipt unless the whole amount came from advance (P1 §5.4,
+ *  step 3) — none of these tests use `useAdvancePaise`, so every result here is a Receipt. */
+function asReceipt(r: PaymentResult): Receipt {
+  if (!('receiptNo' in r)) throw new Error('Expected a Receipt, got a BillView (nothing physically moved).')
+  return r
+}
+
+/** The other half of the same duality — returned when the whole amount came from advance. */
+function asBillView(r: PaymentResult): BillView {
+  if ('receiptNo' in r) throw new Error('Expected a BillView, got a Receipt (something physically moved).')
+  return r
+}
 
 const today = todayIST()
 const newPatient = (o: Partial<PatientInput> = {}): PatientInput => ({
@@ -99,7 +113,7 @@ describe('a full visit', () => {
     expect(bill.patientNetPaise).toBe(50000)
     await expect(takePayment(bill.id, { lines: [{ mode: 'upi', amountPaise: 50000 }] })).rejects.toMatchObject({ code: 'reference' })
     await expect(takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: 40000 }] })).rejects.toMatchObject({ code: 'amount' })
-    const receipt = await takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: 20000 }, { mode: 'upi', amountPaise: 30000, reference: 'UTR123456' }] })
+    const receipt = asReceipt(await takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: 20000 }, { mode: 'upi', amountPaise: 30000, reference: 'UTR123456' }] }))
     expect(receipt.receiptNo).toMatch(/^RCP\/\d{4}-\d{2}\/\d{6}$/)
 
     await loginAs('nurse')
@@ -195,6 +209,151 @@ describe('supervisor PIN override for discounts', () => {
     await expect(createBill(v.id, { ...draft, supervisorOverride: { username: 'kavita.shah', pin: '0000' } })).rejects.toMatchObject({ code: 'invalid' })
     await expect(createBill(v.id, { ...draft, supervisorOverride: { username: 'amit.joshi', pin: '4321' } })).rejects.toMatchObject({ code: 'invalid' })
     await expect(createBill(v.id, { ...draft, discountPercent: 60, supervisorOverride: { username: 'kavita.shah', pin: '4321' } })).rejects.toMatchObject({ code: 'limit' })
+  })
+})
+
+describe('part payment, outstanding and pay later (P1 §5.1/§5.2)', () => {
+  it('a partial payment needs a reason, and — since every role’s outstanding limit is 0 — a supervisor PIN', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' }) // Accounts: holds opd.billing.approve
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Nitin Salunkhe', mobile: '9844400044' }))
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    await loginAs('cashier')
+    const ctx = await getBillingContext(v.id)
+    const b = await createBill(v.id, { lines: ctx.suggested, discountPercent: 0 })
+    expect(b.patientNetPaise).toBe(50000)
+
+    // Leaving a remainder with no reason at all: rejected.
+    await expect(takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: 30000 }] })).rejects.toMatchObject({ code: 'amount' })
+    // A reason alone isn't enough — the cashier's own limit is ₹0.
+    await expect(
+      takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: 30000 }], keepOutstanding: { reason: 'Will pay the rest tomorrow' } }),
+    ).rejects.toMatchObject({ code: 'limit' })
+    // A valid supervisor PIN clears it.
+    const receipt = asReceipt(
+      await takePayment(b.id, {
+        lines: [{ mode: 'cash', amountPaise: 30000 }],
+        keepOutstanding: { reason: 'Will pay the rest tomorrow' },
+        supervisorOverride: { username: 'kavita.shah', pin: '4321' },
+      }),
+    )
+    expect(receipt.totalPaise).toBe(30000)
+    const partly = await getBill(b.id)
+    expect(partly.status).toBe('partlyPaid')
+    expect(partly.clearance).toBe('creditApproved')
+    expect(partly.creditApproval).toMatchObject({ kind: 'outstanding', amountPaise: 20000, approvedByName: 'Kavita Shah', reason: 'Will pay the rest tomorrow' })
+
+    // Collecting the rest (no reason/PIN needed — nothing is left outstanding) settles the bill.
+    const receipt2 = asReceipt(await takePayment(partly.id, { lines: [{ mode: 'cash', amountPaise: 20000 }] }))
+    expect(receipt2.totalPaise).toBe(20000)
+    const done = await getBill(b.id)
+    expect(done.status).toBe('paid')
+    expect(done.clearance).toBe('paid')
+  })
+
+  it('pay-later defers the whole balance, needs a supervisor PIN, and leaves the bill unpaid but cleared', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' })
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Baban Shelke', mobile: '9844400066' }))
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    await loginAs('cashier')
+    const b = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+
+    await expect(payLater(b.id, { reason: 'Insurance will settle it' })).rejects.toMatchObject({ code: 'limit' })
+    const deferred = await payLater(b.id, { reason: 'Insurance will settle it', supervisorOverride: { username: 'kavita.shah', pin: '4321' } })
+    expect(deferred.status).toBe('unpaid') // nothing was collected
+    expect(deferred.clearance).toBe('creditApproved')
+    expect(deferred.creditApproval).toMatchObject({ kind: 'payLater', amountPaise: 50000, approvedByName: 'Kavita Shah', reason: 'Insurance will settle it' })
+
+    // Nothing is outstanding once the whole balance has actually been collected.
+    await takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: 50000 }] })
+    await expect(
+      payLater(b.id, { reason: 'Again', supervisorOverride: { username: 'kavita.shah', pin: '4321' } }),
+    ).rejects.toMatchObject({ code: 'state' })
+  })
+
+  it('pay-later clears a pay-before-consultation bill, so the doctor can call the patient (P1 §5.2, mirrors backend T4)', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' })
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Smita Kadam', mobile: '9844400077' }))
+    // doc-vikram's clinic collects before consultation (see "a full visit" above).
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-vikram', visitType: 'new', payerId: 'cash', category: 'general' })
+    await loginAs('cashier')
+    const b = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    expect((await getVisit(v.id)).consultPaid).toBe(false)
+
+    await payLater(b.id, { reason: 'Pay after the visit', supervisorOverride: { username: 'kavita.shah', pin: '4321' } })
+    const visit = await getVisit(v.id)
+    expect(visit.consultPaid).toBe(true)
+    expect(visit.status).toBe('billed')
+  })
+})
+
+describe('patient advance (P1 §5.4)', () => {
+  it('deposits, pays a bill entirely from advance (no Receipt), then partly from advance + cash', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Ramesh Powar', mobile: '9844400088' }))
+    await loginAs('cashier')
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(0)
+
+    // T1 step 1 (adapted): deposit ₹700 cash.
+    const deposit = await depositAdvance(p.id, { lines: [{ mode: 'cash', amountPaise: 70000 }] })
+    expect(deposit.kind).toBe('advance')
+    expect(deposit.advancePaise).toBe(70000)
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(70000)
+
+    // T1 step 2 (adapted): a ₹500 consultation bill, paid entirely from advance — no lines at
+    // all, so nothing physically moved and takePayment returns the BillView, not a Receipt.
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    expect(bill.patientNetPaise).toBe(50000)
+    const paidFromAdvance = asBillView(await takePayment(bill.id, { lines: [], useAdvancePaise: 50000 }))
+    expect(paidFromAdvance.status).toBe('paid')
+    expect(paidFromAdvance.clearance).toBe('paid')
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(20000)
+
+    // A second bill (a different doctor — the first visit is still open today): only ₹200 is
+    // left in advance, so the rest (₹300) needs a cash line alongside it.
+    const v2 = await checkIn({ patientId: p.id, doctorId: 'doc-meera', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill2 = await createBill(v2.id, { lines: (await getBillingContext(v2.id)).suggested, discountPercent: 0 })
+    const due2 = bill2.patientNetPaise
+    const receipt2 = asReceipt(await takePayment(bill2.id, { lines: [{ mode: 'cash', amountPaise: due2 - 20000 }], useAdvancePaise: 20000 }))
+    expect(receipt2.totalPaise).toBe(due2 - 20000)
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(0)
+
+    // Using more than the (now zero) advance balance is rejected.
+    const v3 = await checkIn({ patientId: p.id, doctorId: 'doc-vikram', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill3 = await createBill(v3.id, { lines: (await getBillingContext(v3.id)).suggested, discountPercent: 0 })
+    await expect(takePayment(bill3.id, { lines: [], useAdvancePaise: 100 })).rejects.toMatchObject({ code: 'advance' })
+
+    // The account summary agrees: bill3 is still outstanding, nothing left in advance.
+    const account = await getPatientAccount(p.id)
+    expect(account.outstandingPaise).toBe(bill3.patientNetPaise)
+    expect(account.advancePaise).toBe(0)
+  })
+
+  it('an advance refund always needs approval — a cashier alone cannot, a supervisor PIN can, and it is capped at the balance', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' }) // Accounts: holds opd.advance.approve
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Vaishali Pardeshi', mobile: '9844400099' }))
+    await loginAs('cashier')
+    await depositAdvance(p.id, { lines: [{ mode: 'cash', amountPaise: 100000 }] })
+
+    // A cashier alone — no supervisor PIN — cannot refund at all, whatever the amount.
+    await expect(refundAdvance(p.id, { amountPaise: 40000, mode: 'cash', reason: 'Patient asked' })).rejects.toMatchObject({ code: 'forbidden' })
+    // A supervisor's PIN clears it.
+    const refund = await refundAdvance(p.id, { amountPaise: 40000, mode: 'cash', reason: 'Patient asked', supervisorOverride: { username: 'kavita.shah', pin: '4321' } })
+    expect(refund.kind).toBe('advanceRefund')
+    expect(refund.totalPaise).toBe(-40000)
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(60000)
+    // Now over the (lower) remaining balance: still rejected, even with a good PIN.
+    await expect(
+      refundAdvance(p.id, { amountPaise: 90000, mode: 'cash', reason: 'Too much', supervisorOverride: { username: 'kavita.shah', pin: '4321' } }),
+    ).rejects.toMatchObject({ code: 'amount' })
   })
 })
 

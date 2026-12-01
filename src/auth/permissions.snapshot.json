@@ -270,6 +270,24 @@
     "action": "view"
   },
   {
+    "code": "opd.advance.approve",
+    "module": "opd",
+    "screen": "advance",
+    "action": "approve"
+  },
+  {
+    "code": "opd.advance.create",
+    "module": "opd",
+    "screen": "advance",
+    "action": "create"
+  },
+  {
+    "code": "opd.advance.view",
+    "module": "opd",
+    "screen": "advance",
+    "action": "view"
+  },
+  {
     "code": "opd.appointments.cancel",
     "module": "opd",
     "screen": "appointments",
@@ -468,6 +486,12 @@
     "action": "view"
   },
   {
+    "code": "opd.settlement.view",
+    "module": "opd",
+    "screen": "settlement",
+    "action": "view"
+  },
+  {
     "code": "opd.tvDisplay.view",
     "module": "opd",
     "screen": "tvDisplay",
@@ -528,6 +552,18 @@
     "action": "view"
   },
   {
+    "code": "reports.advanceUtilization.print",
+    "module": "reports",
+    "screen": "advanceUtilization",
+    "action": "print"
+  },
+  {
+    "code": "reports.advanceUtilization.view",
+    "module": "reports",
+    "screen": "advanceUtilization",
+    "action": "view"
+  },
+  {
     "code": "reports.appointments.print",
     "module": "reports",
     "screen": "appointments",
@@ -540,6 +576,30 @@
     "action": "view"
   },
   {
+    "code": "reports.billCollectionDetail.print",
+    "module": "reports",
+    "screen": "billCollectionDetail",
+    "action": "print"
+  },
+  {
+    "code": "reports.billCollectionDetail.view",
+    "module": "reports",
+    "screen": "billCollectionDetail",
+    "action": "view"
+  },
+  {
+    "code": "reports.billRegister.print",
+    "module": "reports",
+    "screen": "billRegister",
+    "action": "print"
+  },
+  {
+    "code": "reports.billRegister.view",
+    "module": "reports",
+    "screen": "billRegister",
+    "action": "view"
+  },
+  {
     "code": "reports.collection.print",
     "module": "reports",
     "screen": "collection",
@@ -549,6 +609,18 @@
     "code": "reports.collection.view",
     "module": "reports",
     "screen": "collection",
+    "action": "view"
+  },
+  {
+    "code": "reports.creditDebitNotes.print",
+    "module": "reports",
+    "screen": "creditDebitNotes",
+    "action": "print"
+  },
+  {
+    "code": "reports.creditDebitNotes.view",
+    "module": "reports",
+    "screen": "creditDebitNotes",
     "action": "view"
   },
   {
@@ -603,6 +675,42 @@
     "code": "reports.mdDashboard.view",
     "module": "reports",
     "screen": "mdDashboard",
+    "action": "view"
+  },
+  {
+    "code": "reports.outstanding.print",
+    "module": "reports",
+    "screen": "outstanding",
+    "action": "print"
+  },
+  {
+    "code": "reports.outstanding.view",
+    "module": "reports",
+    "screen": "outstanding",
+    "action": "view"
+  },
+  {
+    "code": "reports.receiptCollection.print",
+    "module": "reports",
+    "screen": "receiptCollection",
+    "action": "print"
+  },
+  {
+    "code": "reports.receiptCollection.view",
+    "module": "reports",
+    "screen": "receiptCollection",
+    "action": "view"
+  },
+  {
+    "code": "reports.refundDetails.print",
+    "module": "reports",
+    "screen": "refundDetails",
+    "action": "print"
+  },
+  {
+    "code": "reports.refundDetails.view",
+    "module": "reports",
+    "screen": "refundDetails",
     "action": "view"
   },
   {

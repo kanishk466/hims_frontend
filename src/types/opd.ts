@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import { mobileSchema, optionalEmail } from '@/lib/validators'
+import { supervisorPinSchema } from './auth'
 import type { IsoDateTime, Paise } from './common'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -477,16 +478,16 @@ export interface Receipt {
   id: string
   clinicId: string
   receiptNo: string
-  /** Null for an advance deposit/refund (P1 §3.2, step 3) — those belong to a patient, not a bill. */
+  /** Null for an advance deposit/refund (P1 §3.2) — those belong to a patient, not a bill. */
   billId: string | null
-  /** Not yet set by any screen (step 3); old payment/refund receipts can derive it from `billId`. */
   patientId?: string | null
   lines: PaymentLine[]
   totalPaise: Paise
   /** Negative receipt = refund (on bill cancellation) or advance refund. */
   kind: ReceiptKind
-  /** The part of this receipt that went to the patient's advance (P1 §3.2) — not yet set by
-   *  any screen (step 3). */
+  /** The part of this receipt that went to the patient's advance (P1 §3.2) — a pure advance
+   *  deposit has `advancePaise === totalPaise`; a `takePayment` with `useAdvancePaise` has no
+   *  `advancePaise` on its receipt (that part never became a receipt line — see §5.1). */
   advancePaise?: Paise
   receivedBy: string
   receivedByName: string
@@ -567,19 +568,59 @@ export interface BillDraftLine {
   orderId?: string
 }
 
+/** P1 §5.1 — a payment may now be less than the bill's balance, leaving the rest outstanding
+ *  (with a reason, and a supervisor PIN once it's above the cashier's own role limit), and
+ *  §5.4 — `useAdvancePaise` applies money already in the patient's advance first, ahead of
+ *  any cash/UPI/card lines; a bill can now be paid entirely from advance, with no payment
+ *  lines at all. */
 export const paymentInputSchema = z
   .object({
-    lines: z
-      .array(
-        z.object({
-          mode: z.string().min(1),
-          amountPaise: z.number().int().positive('Enter an amount'),
-          reference: z.string().trim().optional(),
-        }),
-      )
-      .min(1),
+    lines: z.array(
+      z.object({
+        mode: z.string().min(1),
+        amountPaise: z.number().int().positive('Enter an amount'),
+        reference: z.string().trim().optional(),
+      }),
+    ),
+    useAdvancePaise: z.number().int().nonnegative().optional(),
+    keepOutstanding: z.object({ reason: z.string().trim().min(1, 'Choose a reason') }).optional(),
+    supervisorOverride: supervisorPinSchema.optional(),
   })
+  .refine((v) => v.lines.length > 0 || (v.useAdvancePaise ?? 0) > 0, { message: 'Add at least one payment line, or use advance', path: ['lines'] })
 export type PaymentInput = z.infer<typeof paymentInputSchema>
+
+/** P1 §5.2 — defer the whole bill instead of collecting anything now. */
+export const payLaterInputSchema = z.object({
+  reason: z.string().trim().min(1, 'Choose a reason'),
+  supervisorOverride: supervisorPinSchema.optional(),
+})
+export type PayLaterInput = z.infer<typeof payLaterInputSchema>
+
+/** P1 §5.4 — deposit money into a patient's advance, not tied to any one bill. */
+export const advanceDepositInputSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        mode: z.string().min(1),
+        amountPaise: z.number().int().positive('Enter an amount'),
+        reference: z.string().trim().optional(),
+      }),
+    )
+    .min(1),
+  note: z.string().trim().optional(),
+})
+export type AdvanceDepositInput = z.infer<typeof advanceDepositInputSchema>
+
+/** P1 §5.4 — refund part or all of a patient's advance. Always needs `opd.advance.approve`,
+ *  directly or via a supervisor PIN — unlike outstanding/pay-later there's no self-approve-
+ *  within-limit tier here; every refund needs approval. */
+export const advanceRefundInputSchema = z.object({
+  amountPaise: z.number().int().positive('Enter an amount'),
+  mode: z.string().min(1),
+  reason: z.string().trim().min(1, 'Choose a reason'),
+  supervisorOverride: supervisorPinSchema.optional(),
+})
+export type AdvanceRefundInput = z.infer<typeof advanceRefundInputSchema>
 
 /** Everything the bill and receipt print needs. */
 export interface BillView extends Bill {
@@ -588,6 +629,12 @@ export interface BillView extends Bill {
   payerName: string
   receipts: Receipt[]
 }
+
+/** `takePayment` returns a `Receipt` when money physically moved, or the updated `BillView`
+ *  when nothing did (the whole balance came from the patient's advance, P1 §5.4) — a
+ *  `Receipt` is specifically money that moved (§2), so there is nothing to create. Tell the
+ *  two apart by `receiptNo`, which only a `Receipt` has. */
+export type PaymentResult = Receipt | BillView
 
 /* ---------- ICD-10 ---------- */
 

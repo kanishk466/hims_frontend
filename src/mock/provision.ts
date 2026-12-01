@@ -97,6 +97,7 @@ export function provisionClinic(db: DbShape, input: CreateClinicInput, opts: Pro
       isSystem: true,
       permissions: [...t.permissions],
       discountLimitPercent: t.discountLimitPercent,
+      outstandingLimitPaise: t.outstandingLimitPaise ?? 0,
       active: true,
     })
   }

@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { bookAppointment, cancelAppointment, getDaySlots, listAppointments, rescheduleAppointment } from '@/api/appointments'
-import { cancelBill, createBill, decideDiscount, getBill, getBillingContext, listBills, previewBill, takePayment, type BillDraft } from '@/api/billing'
+import { cancelBill, createBill, decideDiscount, getBill, getBillingContext, listBills, payLater, previewBill, takePayment, type BillDraft } from '@/api/billing'
 import { addAddendum, cancelOrder, completeConsultation, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
 import { confirmTemporaryPatient, getEmergencyContext, mergeTemporaryPatient, recordMlc, registerEmergency } from '@/api/emergency'
+import { depositAdvance, getAdvanceBalance, getPatientAccount, refundAdvance } from '@/api/ledger'
 import { createPatient, getPatient, searchPatients, updatePatient, verifyAbha } from '@/api/patients'
 import { getVitals, saveVitals } from '@/api/vitals'
 import { sendMessage, type SendMessageInput } from '@/api/messages'
@@ -22,10 +23,10 @@ import {
   tvBoard,
   type VisitQuery,
 } from '@/api/visits'
-import type { AppointmentInput, CheckInInput, EmergencyInput, NoteContent, PatientInput, PaymentInput, ReferralInput, VitalsInput } from '@/types/opd'
+import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CheckInInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, VitalsInput } from '@/types/opd'
 
 /** Every OPD change can affect lists on other screens: refresh the OPD queries together. */
-const OPD_KEYS = ['visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports']
+const OPD_KEYS = ['visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account']
 function useOpdRefresh() {
   const qc = useQueryClient()
   return () => {
@@ -84,8 +85,17 @@ export const useBills = (date?: string) => useQuery({ queryKey: ['bills', date],
 export const useBill = (id: string | null | undefined) => useQuery({ queryKey: ['bills', 'one', id], queryFn: () => getBill(id!), enabled: !!id })
 export const useCreateBill = () => useOpdMutation(({ visitId, draft }: { visitId: string; draft: BillDraft }) => createBill(visitId, draft))
 export const useTakePayment = () => useOpdMutation(({ billId, input }: { billId: string; input: PaymentInput }) => takePayment(billId, input))
+export const usePayLater = () => useOpdMutation(({ billId, input }: { billId: string; input: PayLaterInput }) => payLater(billId, input))
 export const useDecideDiscount = () => useOpdMutation(({ billId, approve }: { billId: string; approve: boolean }) => decideDiscount(billId, approve))
 export const useCancelBill = () => useOpdMutation(({ billId, reason }: { billId: string; reason: string }) => cancelBill(billId, reason))
+
+/* Patient ledger (P1 §5.3/§5.4): advance + the account summary behind the account strip */
+export const useAdvanceBalance = (patientId: string | null | undefined) =>
+  useQuery({ queryKey: ['account', 'advance', patientId], queryFn: () => getAdvanceBalance(patientId!), enabled: !!patientId })
+export const usePatientAccount = (patientId: string | null | undefined) =>
+  useQuery({ queryKey: ['account', patientId], queryFn: () => getPatientAccount(patientId!), enabled: !!patientId })
+export const useDepositAdvance = () => useOpdMutation(({ patientId, input }: { patientId: string; input: AdvanceDepositInput }) => depositAdvance(patientId, input))
+export const useRefundAdvance = () => useOpdMutation(({ patientId, input }: { patientId: string; input: AdvanceRefundInput }) => refundAdvance(patientId, input))
 
 /* Vitals */
 export const useVitals = (visitId: string | null) => useQuery({ queryKey: ['vitals', visitId], queryFn: () => getVitals(visitId!), enabled: !!visitId })

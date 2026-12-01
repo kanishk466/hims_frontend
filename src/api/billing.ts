@@ -5,7 +5,7 @@
  */
 import { todayIST } from '@/lib/dates'
 import type { SupervisorPinInput } from '@/types/auth'
-import type { Bill, BillDraftLine, BillLine, BillView, PaymentInput, Receipt, VisitRow } from '@/types/opd'
+import type { Bill, BillDraftLine, BillLine, BillView, PaymentInput, PaymentResult, PayLaterInput, VisitRow } from '@/types/opd'
 import { request } from './client'
 
 export interface BillingContext {
@@ -56,8 +56,15 @@ export function decideDiscount(billId: string, approve: boolean): Promise<BillVi
   return request(`/opd/billing/${billId}/discount`, { method: 'POST', body: { approve } })
 }
 
-export function takePayment(billId: string, input: PaymentInput): Promise<Receipt> {
+/** P1 §5.1/§5.4 — a `Receipt` when money physically moved, or the updated `BillView` when the
+ *  whole balance was covered from advance (no payment lines at all). See `PaymentResult`. */
+export function takePayment(billId: string, input: PaymentInput): Promise<PaymentResult> {
   return request(`/opd/billing/${billId}/payment`, { method: 'POST', body: input })
+}
+
+/** Defer the whole remaining balance instead of collecting anything now (P1 §5.2). */
+export function payLater(billId: string, input: PayLaterInput): Promise<BillView> {
+  return request(`/opd/billing/${billId}/pay-later`, { method: 'POST', body: input })
 }
 
 /**

@@ -10,14 +10,19 @@ const month = { from: addDays(today, -29), to: today }
 const n = (v: unknown) => Number(v)
 
 describe('OPD reports', () => {
-  it('every report runs for the MD over 30 days and has rows', async () => {
-    await loginAs('md')
-    for (const key of REPORT_KEYS) {
-      const r = await runReport(key, month)
-      expect(r.tiles.length).toBeGreaterThan(0)
-      expect(r.rows.length, key).toBeGreaterThan(0)
-    }
-  })
+  // 14 reports now (P1 §7 added 7 more) — past the 5s default under a loaded, parallel run.
+  it(
+    'every report runs for the MD over 30 days and has rows',
+    async () => {
+      await loginAs('md')
+      for (const key of REPORT_KEYS) {
+        const r = await runReport(key, month)
+        expect(r.tiles.length).toBeGreaterThan(0)
+        expect(r.rows.length, key).toBeGreaterThan(0)
+      }
+    },
+    15000,
+  )
 
   it('footfall matches a hand count of the visits', async () => {
     await loginAs('admin')
@@ -34,7 +39,11 @@ describe('OPD reports', () => {
     await loginAs('accounts')
     const r = await runReport('collection', month)
     _unloadDb()
-    const expected = db().receipts.filter((x) => x.clinicId === 'clinic-sunrise' && todayIST(new Date(x.at)) >= month.from && todayIST(new Date(x.at)) <= month.to).reduce((t, x) => t + x.totalPaise, 0)
+    // Advance deposits/refunds (P1) have no billId, so collection — a bill-tied report — leaves
+    // them out; "expected" mirrors that same scope rather than summing every receipt.
+    const expected = db()
+      .receipts.filter((x) => x.clinicId === 'clinic-sunrise' && x.billId !== null && todayIST(new Date(x.at)) >= month.from && todayIST(new Date(x.at)) <= month.to)
+      .reduce((t, x) => t + x.totalPaise, 0)
     expect(r.tiles[0]!.value).toBe(expected)
     expect(r.rows.map((x) => x.cashier)).toContain('Rahul Kamble')
   })

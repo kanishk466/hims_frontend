@@ -1,10 +1,11 @@
 import { ActionIcon, Alert, Badge, Box, Button, Card, Divider, Grid, Group, Menu, Modal, NumberInput, PinInput, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle, IconCash, IconCheck, IconDots, IconMessage, IconPlus, IconPrinter, IconQrcode, IconTrash, IconX } from '@tabler/icons-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { BillDraft } from '@/api/billing'
 import type { SendMessageResult } from '@/api/messages'
+import { isApiError } from '@/api/client'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
 import { MoneyInput } from '@/components/MoneyInput'
@@ -15,11 +16,12 @@ import { formatTime } from '@/lib/dates'
 import { matchesText } from '@/lib/filters'
 import { formatINR } from '@/lib/money'
 import { changeDue } from '@/lib/opd/billSplit'
-import type { BillDraftLine, BillView, Receipt, VisitRow } from '@/types/opd'
+import type { BillDraftLine, BillView, PaymentResult, VisitRow } from '@/types/opd'
 import { useServices, useValueList } from '../masters/queries'
 import { useIntegrationSettings } from '../setup/queries'
 import { PatientBadge } from './PatientBadge'
-import { useBillPreview, useBillingContext, useBills, useCancelBill, useCreateBill, useDecideDiscount, useSendMessage, useTakePayment, useVisits } from './queries'
+import { useAdvanceBalance, useBillPreview, useBillingContext, useBills, useCancelBill, useCreateBill, useDecideDiscount, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
+import { AccountStrip } from './AccountStrip'
 import { MlcBadge } from './MlcBadge'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
@@ -167,6 +169,7 @@ function BillStatus({ status, pending }: { status: BillView['status']; pending?:
 function BillingPanel({ visitId }: { visitId: string }) {
   const { data: ctx } = useBillingContext(visitId)
   const [paying, setPaying] = useState<BillView | null>(null)
+  const [payingLater, setPayingLater] = useState<BillView | null>(null)
   const [cancelling, setCancelling] = useState<BillView | null>(null)
   const [sending, setSending] = useState<BillView | null>(null)
   if (!ctx) return null
@@ -176,7 +179,10 @@ function BillingPanel({ visitId }: { visitId: string }) {
     <Stack>
       <Card withBorder radius="md">
         <Group justify="space-between" align="flex-start">
-          <PatientBadge patient={v.patient} size="lg" />
+          <Stack gap="xs">
+            <PatientBadge patient={v.patient} size="lg" />
+            <AccountStrip patientId={v.patient.id} />
+          </Stack>
           <Stack gap={2} align="flex-end">
             <Text size="sm">
               Token <b>{v.token}</b> · {v.doctorName}
@@ -214,10 +220,13 @@ function BillingPanel({ visitId }: { visitId: string }) {
             </Group>
             <Group gap="xs">
               <Text fw={700}>{formatINR(b.patientNetPaise)}</Text>
-              {b.status === 'unpaid' && b.discount?.status !== 'pending' && (
+              {(b.status === 'unpaid' || b.status === 'partlyPaid') && b.discount?.status !== 'pending' && (
                 <Can permission="opd.billing.create">
                   <Button size="xs" leftSection={<IconCash size={14} />} onClick={() => setPaying(b)}>
                     Take payment
+                  </Button>
+                  <Button size="xs" variant="default" onClick={() => setPayingLater(b)}>
+                    Pay later
                   </Button>
                 </Can>
               )}
@@ -230,13 +239,19 @@ function BillingPanel({ visitId }: { visitId: string }) {
             {b.discount ? ` · discount ${b.discount.percent}% (${b.discount.status})` : ''}
             {b.cancelReason ? ` · cancelled: ${b.cancelReason}` : ''}
           </Text>
+          {b.creditApproval && (
+            <Text size="xs" c="orange.8">
+              {formatINR(b.creditApproval.amountPaise)} {b.creditApproval.kind === 'payLater' ? 'deferred' : 'kept outstanding'} · {b.creditApproval.reason} · approved by {b.creditApproval.approvedByName}
+            </Text>
+          )}
         </Card>
       ))}
 
-      {ctx.suggested.length > 0 || ctx.bills.every((b) => b.status !== 'unpaid') ? (
+      {ctx.suggested.length > 0 || ctx.bills.every((b) => b.status !== 'unpaid' && b.status !== 'partlyPaid') ? (
         <BillBuilder key={ctx.suggested.map((s) => s.orderId ?? s.serviceId).join()} visitId={visitId} ctx={ctx} onCreated={(b) => (b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? setPaying(b) : null)} />
       ) : null}
       {paying && <PaymentModal bill={paying} upiId={ctx.upiId} onClose={() => setPaying(null)} />}
+      {payingLater && <PayLaterModal bill={payingLater} onClose={() => setPayingLater(null)} />}
       {cancelling && <CancelBillModal bill={cancelling} onClose={() => setCancelling(null)} />}
       {sending && <SendReceiptModal bill={sending} onClose={() => setSending(null)} />}
     </Stack>
@@ -508,28 +523,69 @@ function BillBuilder({ visitId, ctx, onCreated }: { visitId: string; ctx: NonNul
 
 function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string; onClose: () => void }) {
   const { data: modes } = useValueList('paymentMode')
+  const { data: advance } = useAdvanceBalance(bill.patientId)
   const pay = useTakePayment()
-  const due = bill.patientNetPaise - bill.paidPaise
+  // P1 §5.1 — the balance an approved credit/debit note may already have moved.
+  const due = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
   const [rows, setRows] = useState<{ mode: string; amountPaise: number; reference: string }[]>([{ mode: 'cash', amountPaise: due, reference: '' }])
   const [tendered, setTendered] = useState<number | undefined>(undefined)
-  const [receipt, setReceipt] = useState<Receipt | null>(null)
-  const entered = rows.reduce((s, r) => s + (r.amountPaise || 0), 0)
+  const [result, setResult] = useState<PaymentResult | null>(null)
+  const [keepReason, setKeepReason] = useState('')
+  const [overrideOpen, setOverrideOpen] = useState(false)
+  const [supUsername, setSupUsername] = useState('')
+  const [supPin, setSupPin] = useState('')
+  const [limitError, setLimitError] = useState<string | null>(null)
+  // P1 §5.4 — "From advance" pre-fills with min(advance, balance) the first time the
+  // patient's advance balance loads, reducing the default cash row to match; the cashier can
+  // change either afterwards, so this only runs once, before anything has been touched.
+  const [fromAdvance, setFromAdvance] = useState<number | undefined>(undefined)
+  const [advanceInitialized, setAdvanceInitialized] = useState(false)
+  useEffect(() => {
+    if (!advance || advanceInitialized) return
+    setAdvanceInitialized(true)
+    const use = Math.min(advance.advancePaise, due)
+    if (use > 0) {
+      setFromAdvance(use)
+      setRows((rs) => (rs.length === 1 && rs[0] ? [{ ...rs[0], amountPaise: Math.max(0, due - use) }] : rs))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advance, advanceInitialized])
+  const entered = rows.reduce((s, r) => s + (r.amountPaise || 0), 0) + (fromAdvance || 0)
+  const remaining = Math.max(0, due - entered)
   const needsRef = (m: string) => !!modes?.find((x) => x.code === m)?.meta.needsReference
   const upiRow = rows.find((r) => r.mode === 'upi')
   const cashRow = rows.find((r) => r.mode === 'cash')
   const submit = () =>
     pay.mutate(
-      { billId: bill.id, input: { lines: rows.map((r) => ({ mode: r.mode, amountPaise: r.amountPaise, reference: r.reference || undefined })) } },
-      { onSuccess: (r) => { setReceipt(r); notifySaved(`Receipt ${r.receiptNo}`) }, onError: (e) => showApiError(e) },
+      {
+        billId: bill.id,
+        input: {
+          lines: rows.filter((r) => r.amountPaise > 0).map((r) => ({ mode: r.mode, amountPaise: r.amountPaise, reference: r.reference || undefined })),
+          ...(fromAdvance ? { useAdvancePaise: fromAdvance } : {}),
+          ...(remaining > 0 ? { keepOutstanding: { reason: keepReason } } : {}),
+          ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
+        },
+      },
+      {
+        onSuccess: (r) => { setResult(r); notifySaved('receiptNo' in r ? `Receipt ${r.receiptNo}` : `Bill ${r.billNo}: paid from advance.`) },
+        onError: (e) => {
+          if (isApiError(e) && e.code === 'limit') {
+            setOverrideOpen(true)
+            setLimitError(e.message)
+            return
+          }
+          showApiError(e)
+        },
+      },
     )
 
-  if (receipt)
+  if (result)
     return (
       <Modal opened onClose={onClose} title="Payment received" centered>
         <Stack align="center">
           <IconCheck size={40} color="var(--mantine-color-teal-6)" />
-          <Title order={2}>{formatINR(receipt.totalPaise)}</Title>
-          <Text ff="monospace">{receipt.receiptNo}</Text>
+          <Title order={2}>{formatINR('receiptNo' in result ? result.totalPaise : due)}</Title>
+          {'receiptNo' in result ? <Text ff="monospace">{result.receiptNo}</Text> : <Text c="dimmed">Paid entirely from advance</Text>}
           <Group>
             <Can permission="opd.billing.print">
               <Button leftSection={<IconPrinter size={16} />} component="a" href={`/print/receipt/${bill.id}?size=thermal&autoprint=1`} target="_blank" data-autofocus>
@@ -556,9 +612,24 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
             {formatINR(due)}
           </Title>
         </Group>
+        {!!advance?.advancePaise && (
+          <Group align="flex-end">
+            <MoneyInput
+              label={`From advance (₹${(advance.advancePaise / 100).toFixed(2)} available)`}
+              value={fromAdvance}
+              onChange={(v) => setFromAdvance(v ?? 0)}
+              w={220}
+            />
+            {!!fromAdvance && fromAdvance > advance.advancePaise && (
+              <Text size="sm" c="red">
+                Only {formatINR(advance.advancePaise)} is available.
+              </Text>
+            )}
+          </Group>
+        )}
         <Group gap="xs">
           {['cash', 'upi', 'card'].map((m) => (
-            <Button key={m} variant="light" size="xs" onClick={() => setRows([{ mode: m, amountPaise: due, reference: '' }])}>
+            <Button key={m} variant="light" size="xs" onClick={() => setRows([{ mode: m, amountPaise: Math.max(0, due - (fromAdvance || 0)), reference: '' }])}>
               All {modes?.find((x) => x.code === m)?.label ?? m}
             </Button>
           ))}
@@ -587,12 +658,56 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
             )}
           </Group>
         ))}
-        {entered !== due && (
+        {entered > due && (
           <Text size="sm" c="red">
-            Entered {formatINR(entered)}: {entered < due ? `${formatINR(due - entered)} short` : `${formatINR(entered - due)} too much`}.
+            Entered {formatINR(entered)}: {formatINR(entered - due)} more than the balance.
           </Text>
         )}
-        {cashRow && (
+        {remaining > 0 && entered > 0 && (
+          <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
+            <Stack gap="xs">
+              <TextInput
+                size="xs"
+                label={`Reason for leaving ${formatINR(remaining)} outstanding`}
+                withAsterisk
+                value={keepReason}
+                onChange={(e) => setKeepReason(e.currentTarget.value)}
+                placeholder="e.g. Will pay the rest tomorrow"
+              />
+              {limitError && (
+                <Text size="sm" c="red">
+                  {limitError}
+                </Text>
+              )}
+              <Group justify="space-between">
+                <Text size="sm">{limitError ? 'A supervisor can approve it.' : 'If this is above your own limit, a supervisor can approve it on the spot.'}</Text>
+                {!overrideOpen && (
+                  <Button size="compact-xs" variant="default" onClick={() => setOverrideOpen(true)}>
+                    Use a supervisor's PIN
+                  </Button>
+                )}
+              </Group>
+              {overrideOpen && (
+                <Group gap="xs" align="center" wrap="wrap">
+                  <TextInput size="xs" placeholder="Supervisor's username" value={supUsername} onChange={(e) => setSupUsername(e.currentTarget.value)} aria-label="Supervisor's username" w={180} />
+                  <PinInput size="xs" length={4} type="number" value={supPin} onChange={setSupPin} aria-label="Supervisor's PIN" />
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    onClick={() => {
+                      setOverrideOpen(false)
+                      setSupUsername('')
+                      setSupPin('')
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </Group>
+              )}
+            </Stack>
+          </Alert>
+        )}
+        {cashRow && cashRow.amountPaise > 0 && (
           <Group align="flex-end">
             <MoneyInput label="Cash given by patient" value={tendered} onChange={setTendered} w={180} />
             {tendered !== undefined && (
@@ -623,10 +738,96 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
-            Later
+            Close
           </Button>
-          <Button size="md" onClick={submit} loading={pay.isPending} disabled={entered !== due || rows.some((r) => needsRef(r.mode) && !r.reference)}>
-            Confirm {formatINR(due)} received
+          <Button
+            size="md"
+            onClick={submit}
+            loading={pay.isPending}
+            disabled={
+              entered === 0 ||
+              entered > due ||
+              (remaining > 0 && !keepReason.trim()) ||
+              rows.some((r) => r.amountPaise > 0 && needsRef(r.mode) && !r.reference) ||
+              (!!fromAdvance && fromAdvance > (advance?.advancePaise ?? 0))
+            }
+          >
+            {remaining > 0 ? `Collect ${formatINR(entered)}, keep ${formatINR(remaining)} outstanding` : `Confirm ${formatINR(due)} received`}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+/** P1 §5.2 — defers the whole remaining balance instead of collecting anything now. */
+function PayLaterModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
+  const due = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+  const defer = usePayLater()
+  const [reason, setReason] = useState('')
+  const [overrideOpen, setOverrideOpen] = useState(false)
+  const [supUsername, setSupUsername] = useState('')
+  const [supPin, setSupPin] = useState('')
+  const [limitError, setLimitError] = useState<string | null>(null)
+  const submit = () =>
+    defer.mutate(
+      { billId: bill.id, input: { reason, ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}) } },
+      {
+        onSuccess: () => {
+          notifySaved(`Bill ${bill.billNo}: ${formatINR(due)} deferred.`)
+          onClose()
+        },
+        onError: (e) => {
+          if (isApiError(e) && e.code === 'limit') {
+            setOverrideOpen(true)
+            setLimitError(e.message)
+            return
+          }
+          showApiError(e)
+        },
+      },
+    )
+  return (
+    <Modal opened onClose={onClose} title={`Pay later · ${bill.billNo}`}>
+      <Stack>
+        <Text size="sm">Defers the whole {formatINR(due)} balance — nothing is collected now. The consultation can still go ahead.</Text>
+        <TextInput label="Reason" withAsterisk value={reason} onChange={(e) => setReason(e.currentTarget.value)} placeholder="e.g. Patient needs to be seen now" data-autofocus />
+        {limitError && (
+          <Text size="sm" c="red">
+            {limitError}
+          </Text>
+        )}
+        <Group justify="space-between">
+          <Text size="xs" c="dimmed">{limitError ? 'A supervisor can approve it.' : 'Above your own limit? A supervisor can approve it on the spot.'}</Text>
+          {!overrideOpen && (
+            <Button size="compact-xs" variant="default" onClick={() => setOverrideOpen(true)}>
+              Use a supervisor's PIN
+            </Button>
+          )}
+        </Group>
+        {overrideOpen && (
+          <Group gap="xs" align="center" wrap="wrap">
+            <TextInput size="xs" placeholder="Supervisor's username" value={supUsername} onChange={(e) => setSupUsername(e.currentTarget.value)} aria-label="Supervisor's username" w={180} />
+            <PinInput size="xs" length={4} type="number" value={supPin} onChange={setSupPin} aria-label="Supervisor's PIN" />
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              onClick={() => {
+                setOverrideOpen(false)
+                setSupUsername('')
+                setSupPin('')
+              }}
+            >
+              Cancel
+            </Button>
+          </Group>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Back
+          </Button>
+          <Button onClick={submit} loading={defer.isPending} disabled={!reason.trim()}>
+            Defer {formatINR(due)}
           </Button>
         </Group>
       </Stack>

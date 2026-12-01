@@ -10,6 +10,7 @@ import { formatDay, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import type { PatientBrief, VisitRow } from '@/types/opd'
 import { useDoctors, usePanels, useValueList } from '../masters/queries'
+import { AccountStrip } from './AccountStrip'
 import { EmergencyButton } from './EmergencyButton'
 import { PatientBadge } from './PatientBadge'
 import { VisitFlow } from './VisitFlow'
@@ -48,12 +49,15 @@ export function CheckInPage() {
                 1. Patient
               </Text>
               {patient ? (
-                <Group justify="space-between" wrap="nowrap">
-                  <PatientBadge patient={patient} size="lg" />
-                  <Button variant="subtle" size="xs" leftSection={<IconX size={14} />} onClick={() => setParams({})}>
-                    Change
-                  </Button>
-                </Group>
+                <Stack gap="xs">
+                  <Group justify="space-between" wrap="nowrap">
+                    <PatientBadge patient={patient} size="lg" />
+                    <Button variant="subtle" size="xs" leftSection={<IconX size={14} />} onClick={() => setParams({})}>
+                      Change
+                    </Button>
+                  </Group>
+                  <AccountStrip patientId={patient.id} />
+                </Stack>
               ) : (
                 <PatientPicker autoFocus onPick={(p: PatientBrief) => pick(p.id)} onRegister={(prefill) => navigate(`/opd/checkin/register?prefill=${encodeURIComponent(prefill)}`)} />
               )}

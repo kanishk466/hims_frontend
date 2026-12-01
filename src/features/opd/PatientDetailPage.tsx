@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Table, Text, Title } from '@mantine/core'
 import { IconCalendarPlus, IconId, IconPencil, IconShieldCheck, IconUserCheck } from '@tabler/icons-react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
@@ -7,8 +8,10 @@ import { formatDateTime, formatDay, todayIST } from '@/lib/dates'
 import { showApiError } from '@/lib/apiErrors'
 import { useIntegrationSettings } from '../setup/queries'
 import { useValueList } from '../masters/queries'
+import { AccountStrip } from './AccountStrip'
+import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
 import { patientAgeSex } from './format'
-import { usePatient, useVerifyAbha } from './queries'
+import { useAdvanceBalance, usePatient, useVerifyAbha } from './queries'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
 
@@ -18,8 +21,11 @@ export function PatientDetailPage() {
   const { data: p, isError } = usePatient(id)
   const { data: categories } = useValueList('patientCategory')
   const { data: integrations } = useIntegrationSettings()
+  const { data: advance } = useAdvanceBalance(p?.id)
   const canEdit = useCan('opd.registration.edit')
   const verifyAbha = useVerifyAbha()
+  const [depositing, setDepositing] = useState(false)
+  const [refunding, setRefunding] = useState(false)
   if (isError) return <Alert color="red">Patient not found.</Alert>
   if (!p) return <Loader />
   const row = (label: string, value?: string | null) =>
@@ -47,6 +53,7 @@ export function PatientDetailPage() {
             <Badge variant="light" color="gray">
               {categories?.find((c) => c.code === p.category)?.label ?? p.category}
             </Badge>
+            <AccountStrip patientId={p.id} />
           </Group>
         </div>
         <Group gap="xs">
@@ -70,8 +77,20 @@ export function PatientDetailPage() {
               UHID card
             </Button>
           </Can>
+          <Can permission="opd.advance.create">
+            <Button variant="default" onClick={() => setDepositing(true)}>
+              Deposit advance
+            </Button>
+          </Can>
+          <Can permission="opd.advance.create">
+            <Button variant="default" disabled={!advance?.advancePaise} onClick={() => setRefunding(true)}>
+              Refund advance
+            </Button>
+          </Can>
         </Group>
       </Group>
+      {depositing && <DepositAdvanceModal patientId={p.id} patientName={p.name} onClose={() => setDepositing(false)} />}
+      {refunding && <RefundAdvanceModal patientId={p.id} patientName={p.name} advancePaise={advance?.advancePaise ?? 0} onClose={() => setRefunding(false)} />}
 
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 4 }}>

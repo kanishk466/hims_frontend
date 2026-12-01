@@ -11,7 +11,7 @@ import { splitLines } from '@/lib/opd/billSplit'
 import { sessionsOn, slotTimes } from '@/lib/opd/slots'
 import { bmi } from '@/lib/opd/vitals'
 import { lookupPrice } from '@/lib/pricing'
-import type { Appointment, Bill, BillAllocation, ClinicalNote, NoteContent, Order, Patient, Receipt, Visit, Vitals } from '@/types/opd'
+import type { Appointment, Bill, BillAllocation, BillNote, ClinicalNote, NoteContent, Order, Patient, Receipt, Visit, Vitals } from '@/types/opd'
 import { EMPTY_NOTE } from '@/types/opd'
 import type { DbShape } from '../db'
 import { nextBillNo, nextReceiptNo, nextTempUhid, nextToken, nextUhid, nextVisitNo } from '../numbers'
@@ -662,6 +662,125 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
     vitalsFor(rtaVisit, rta, minsAgo(32))
     unknown('F', 70, 'Neighbour (fall at home)', 8)
     emergency(db.patients[db.patients.length - 1]!, 8)
+  }
+
+  /* ---------- P1 patient ledger (docs/specs/P1-patient-ledger.md §7): advance deposit/refund
+   * and credit/debit notes, dated within the last 30 days so the reports that read them
+   * (advanceUtilization, creditDebitNotes, billCollectionDetail) have rows in the demo range. */
+  {
+    const advPatient = named('Kavita Pawar')
+    const depAt = minsAgo(60 * 24 * 10) // 10 days ago
+    const depRc: Receipt = {
+      id: `rcp-adv-dep-${advPatient.id}`,
+      clinicId,
+      receiptNo: nextReceiptNo(db, clinicId, addDays(today, -10)),
+      billId: null,
+      patientId: advPatient.id,
+      lines: [{ mode: 'cash', amountPaise: 500000, reference: 'Advance deposit' }],
+      totalPaise: 500000,
+      kind: 'advance',
+      advancePaise: 500000,
+      receivedBy: staff.cashier,
+      receivedByName: userName(staff.cashier),
+      at: depAt,
+    }
+    db.receipts.push(depRc)
+
+    const refundAt = minsAgo(60 * 24 * 3) // 3 days ago
+    const advRefundRc: Receipt = {
+      id: `rcp-adv-ref-${advPatient.id}`,
+      clinicId,
+      receiptNo: nextReceiptNo(db, clinicId, addDays(today, -3)),
+      billId: null,
+      patientId: advPatient.id,
+      lines: [{ mode: 'cash', amountPaise: -200000, reference: 'Advance refund' }],
+      totalPaise: -200000,
+      kind: 'advanceRefund',
+      advancePaise: -200000,
+      receivedBy: staff.cashier,
+      receivedByName: userName(staff.cashier),
+      at: refundAt,
+    }
+    db.receipts.push(advRefundRc)
+
+    // Use a slice of the advance against her own consultation bill, so billCollectionDetail /
+    // billRegister also see an advance-sourced allocation.
+    const advBillVisit = db.visits.find((v) => v.patientId === advPatient.id)
+    const advBill = advBillVisit ? db.bills.find((b) => b.visitId === advBillVisit.id) : undefined
+    if (advBill) {
+      const alloc: BillAllocation = {
+        id: `alloc-adv-${advBill.id}`,
+        clinicId,
+        patientId: advPatient.id,
+        billId: advBill.id,
+        amountPaise: 100000,
+        source: 'advance',
+        receiptId: null,
+        noteId: null,
+        reason: 'Advance applied to consultation fee',
+        createdBy: staff.cashier,
+        createdByName: userName(staff.cashier),
+        createdAt: minsAgo(60 * 24 * 2),
+      }
+      db.billAllocations.push(alloc)
+    }
+
+    // Credit note: billing error on Ramesh Kulkarni's follow-up bill from 4 days ago.
+    const creditPatient = named('Ramesh Kulkarni')
+    const creditVisit = db.visits.find((v) => v.patientId === creditPatient.id && v.date === addDays(today, -4))
+    const creditBill = creditVisit ? db.bills.find((b) => b.visitId === creditVisit.id) : undefined
+    if (creditBill) {
+      const cn: BillNote = {
+        id: `note-credit-${creditBill.id}`,
+        clinicId,
+        patientId: creditPatient.id,
+        billId: creditBill.id,
+        noteNo: `CN-${creditBill.billNo}`,
+        kind: 'credit',
+        lines: [],
+        discountPaise: null,
+        patientPaise: 5000,
+        panelPaise: 0,
+        reason: 'Consultation fee charged twice — billing error',
+        status: 'approved',
+        requestedBy: staff.cashier,
+        requestedByName: userName(staff.cashier),
+        decidedBy: staff.admin,
+        decidedByName: userName(staff.admin),
+        decidedAt: minsAgo(60 * 24 * 3),
+        createdAt: minsAgo(60 * 24 * 4),
+      }
+      db.billNotes.push(cn)
+    }
+
+    // Debit note: additional consumable charge on Sunita Deshpande's paid follow-up from 15
+    // days ago, still awaiting approval.
+    const debitPatient = named('Sunita Deshpande')
+    const debitVisit = db.visits.find((v) => v.patientId === debitPatient.id && v.date === addDays(today, -15))
+    const debitBill = debitVisit ? db.bills.find((b) => b.visitId === debitVisit.id) : undefined
+    if (debitBill) {
+      const dn: BillNote = {
+        id: `note-debit-${debitBill.id}`,
+        clinicId,
+        patientId: debitPatient.id,
+        billId: debitBill.id,
+        noteNo: `DN-${debitBill.billNo}`,
+        kind: 'debit',
+        lines: [],
+        discountPaise: null,
+        patientPaise: 3000,
+        panelPaise: 0,
+        reason: 'Dressing material used, not billed at the time',
+        status: 'pending',
+        requestedBy: staff.cashier,
+        requestedByName: userName(staff.cashier),
+        decidedBy: null,
+        decidedByName: null,
+        decidedAt: null,
+        createdAt: minsAgo(60 * 24 * 14),
+      }
+      db.billNotes.push(dn)
+    }
   }
 
   /* ---------- Appointments: today's remaining slots (or tomorrow's) ---------- */

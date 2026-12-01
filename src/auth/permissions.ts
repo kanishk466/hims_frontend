@@ -43,6 +43,10 @@ export const PERMISSION_CATALOGUE = [
       { key: 'queue', label: 'Doctor queue', actions: ['view', 'edit'] },
       { key: 'tvDisplay', label: 'TV queue display', actions: ['view'] },
       { key: 'billing', label: 'Billing counter', actions: ['view', 'create', 'cancel', 'print', 'approve'] },
+      // Settlement's own 'create' (the Settle screen) lands in step 4; 'view' alone already
+      // backs the account strip (P1 §5.3/§6, step 3 — GET /opd/patients/:id/account).
+      { key: 'settlement', label: 'Patient settlement', actions: ['view'] },
+      { key: 'advance', label: 'Patient advance', actions: ['view', 'create', 'approve'] },
       { key: 'vitals', label: 'Vitals', actions: ['view', 'create', 'edit'] },
       { key: 'workbench', label: 'Doctor workbench', actions: ['view', 'create', 'edit'] },
       { key: 'prescription', label: 'e-Prescription', actions: ['view', 'create', 'edit', 'print'] },
@@ -64,6 +68,13 @@ export const PERMISSION_CATALOGUE = [
       { key: 'waitingTime', label: 'Waiting time', actions: ['view', 'print'] },
       { key: 'discounts', label: 'Discounts and cancelled bills', actions: ['view', 'print'] },
       { key: 'diagnoses', label: 'Top diagnoses', actions: ['view', 'print'] },
+      { key: 'billRegister', label: 'OPD bill register', actions: ['view', 'print'] },
+      { key: 'billCollectionDetail', label: 'Bill collection detail', actions: ['view', 'print'] },
+      { key: 'receiptCollection', label: 'Receipt-wise collection', actions: ['view', 'print'] },
+      { key: 'outstanding', label: 'Outstanding', actions: ['view', 'print'] },
+      { key: 'advanceUtilization', label: 'Advance utilization', actions: ['view', 'print'] },
+      { key: 'creditDebitNotes', label: 'Credit/debit note report', actions: ['view', 'print'] },
+      { key: 'refundDetails', label: 'Refund details', actions: ['view', 'print'] },
     ],
   },
   {

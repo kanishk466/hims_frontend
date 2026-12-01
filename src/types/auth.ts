@@ -18,6 +18,11 @@ export interface Role {
   permissions: Permission[]
   /** Highest bill discount (% of the patient's share) users with this role may give without approval. */
   discountLimitPercent: number
+  /** How much a user with this role may leave unpaid on a bill (as outstanding) without
+   *  approval (P1 §3.5), in paise. Always 0 for now — not yet exposed on the Roles screen,
+   *  same as the backend (P1 §10, deferred): every role needs a supervisor PIN to leave
+   *  anything outstanding or pay-later until that's built. */
+  outstandingLimitPaise: number
   active: boolean
 }
 

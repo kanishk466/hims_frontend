@@ -43,6 +43,20 @@ export function settingsOf(db: DbShape, clinicId: string) {
   return { ...DEFAULT_OPD_SETTINGS, ...db.clinics.find((c) => c.id === clinicId)?.opdSettings }
 }
 
+/** A patient's advance balance (P1 §2, §3.2, T10): deposits and refunds (both captured in a
+ *  receipt's `advancePaise` — a deposit's is positive, a refund's negative) minus what's been
+ *  taken from it onto a bill (`bill_allocations` rows with `source: 'advance'`; a negative
+ *  such row — money returned to advance off a bill, from a cancel-to-advance or, from step 5,
+ *  a credit note's overpaid excess — is handled by the same subtraction, since subtracting a
+ *  negative adds it back). Always derived, never stored (P1 §1) — shared by billing's
+ *  `useAdvancePaise` and the patient ledger's deposit/refund/account, so they all agree on
+ *  what "the advance" means. HTTP-shaped twin of the real backend's advance.lib.ts. */
+export function advanceBalanceOf(db: DbShape, clinicId: string, patientId: string): number {
+  const depositsAndRefunds = db.receipts.filter((r) => r.clinicId === clinicId && r.patientId === patientId).reduce((s, r) => s + (r.advancePaise ?? 0), 0)
+  const usedFromAdvance = db.billAllocations.filter((a) => a.clinicId === clinicId && a.patientId === patientId && a.source === 'advance').reduce((s, a) => s + a.amountPaise, 0)
+  return depositsAndRefunds - usedFromAdvance
+}
+
 export function toRow(db: DbShape, v: Visit, now = new Date()): VisitRow {
   const patient = db.patients.find((p) => p.id === v.patientId)!
   const doctor = db.doctors.find((d) => d.id === v.doctorId)

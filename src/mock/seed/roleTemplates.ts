@@ -11,6 +11,9 @@ export interface RoleTemplate {
   permissions: Permission[]
   /** OPD Spec default: Cashier 0%, Admin 20%, MD unlimited. */
   discountLimitPercent: number
+  /** P1 §3.5/§10: always 0 (undefined) for now — not yet configurable from any template,
+   *  same as the backend. Every role needs a supervisor PIN to leave anything outstanding. */
+  outstandingLimitPaise?: number
 }
 
 const p = (...codes: Permission[]) => codes
@@ -36,6 +39,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'opd.checkin.view', 'opd.checkin.create', 'opd.checkin.cancel', 'opd.checkin.print',
       'opd.queue.view', 'opd.queue.edit', 'opd.tvDisplay.view',
       'opd.emergency.view', 'opd.emergency.create', 'opd.emergency.edit',
+      'opd.settlement.view',
       'reports.footfall.view', 'reports.appointments.view',
       'masters.doctors.view', 'masters.schedules.view',
     ),
@@ -52,6 +56,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'opd.checkin.view', 'opd.checkin.create', 'opd.checkin.print',
       'opd.queue.view',
       'opd.billing.view', 'opd.billing.create', 'opd.billing.print',
+      'opd.settlement.view', 'opd.advance.view', 'opd.advance.create',
       'opd.dayEnd.view', 'opd.dayEnd.create', 'opd.dayEnd.print',
       'masters.services.view', 'masters.tariffs.view', 'masters.panels.view',
     ),
@@ -96,8 +101,13 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'home.dashboard.view',
       'opd.registration.view',
       'opd.billing.view', 'opd.billing.print', 'opd.billing.cancel', 'opd.billing.approve',
+      'opd.settlement.view', 'opd.advance.view', 'opd.advance.create', 'opd.advance.approve',
       'opd.dayEnd.view', 'opd.dayEnd.approve', 'opd.dayEnd.print',
       'reports.collection.view', 'reports.collection.print', 'reports.discounts.view', 'reports.discounts.print', 'reports.doctorRevenue.view', 'reports.doctorRevenue.print',
+      'reports.billRegister.view', 'reports.billRegister.print', 'reports.billCollectionDetail.view', 'reports.billCollectionDetail.print',
+      'reports.receiptCollection.view', 'reports.receiptCollection.print', 'reports.outstanding.view', 'reports.outstanding.print',
+      'reports.advanceUtilization.view', 'reports.advanceUtilization.print', 'reports.creditDebitNotes.view', 'reports.creditDebitNotes.print',
+      'reports.refundDetails.view', 'reports.refundDetails.print',
       'masters.services.view', 'masters.services.edit',
       'masters.tariffs.view', 'masters.tariffs.create', 'masters.tariffs.edit', 'masters.tariffs.approve',
       'masters.panels.view', 'masters.panels.create', 'masters.panels.edit',
@@ -115,6 +125,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       ...viewAll('masters.'),
       ...CLINIC_PERMISSIONS.filter((c) => c.startsWith('reports.')),
       'opd.billing.approve',
+      'opd.advance.approve',
       'opd.dayEnd.print',
       'admin.audit.view',
     ],

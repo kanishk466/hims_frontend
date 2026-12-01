@@ -2,16 +2,15 @@
 import { http, type HttpHandler } from 'msw'
 import { todayIST } from '@/lib/dates'
 import { checkDiscount, splitLines } from '@/lib/opd/billSplit'
-import { resolvePermissions } from '@/auth/resolve'
-import { hashPassword } from '@/mock/password'
 import { nextBillNo, nextReceiptNo } from '@/mock/numbers'
 import type { SupervisorPinInput, User } from '@/types/auth'
-import type { Bill, BillDraftLine, BillLine, Receipt, Visit } from '@/types/opd'
-import { paymentInputSchema } from '@/types/opd'
+import type { Bill, BillAllocation, BillDraftLine, BillLine, CreditApproval, Receipt, Visit } from '@/types/opd'
+import { payLaterInputSchema, paymentInputSchema } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, notFound, requireClinic, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
-import { activeDayClose, brief, consultServiceOf, label, payerName, priceFor, settingsOf, toRow } from './opdCommon.js'
+import { activeDayClose, advanceBalanceOf, brief, consultServiceOf, label, payerName, priceFor, settingsOf, toRow } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
+import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
 /** Highest discount % a user may give without approval (max over their active roles). */
 function discountLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds'>): number {
@@ -20,24 +19,33 @@ function discountLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds'>): numb
 }
 const myLimit = (ctx: RequestContext) => discountLimitOf(ctx, ctx.user)
 
+/** Highest unapproved balance a user may leave outstanding/pay-later without approval
+ *  (max over their active roles) — P1 §4/§5.1/§5.2. */
+function outstandingLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds'>): number {
+  const roles = ctx.db.roles.filter((r) => user.roleIds.includes(r.id) && r.active)
+  return Math.max(0, ...roles.map((r) => r.outstandingLimitPaise ?? 0))
+}
+const myOutstandingLimit = (ctx: RequestContext) => outstandingLimitOf(ctx, ctx.user)
+
+/** Identity, not-self and permission checks shared by every on-the-spot supervisor approval
+ *  (a discount above the cashier's limit, or an amount left outstanding/pay-later above it). */
 /**
  * A supervisor's PIN, typed at the counter, approves a discount above the cashier's own
  * limit on the spot (OPD-05) — the alternative to leaving the bill pending for later approval.
  */
 function verifySupervisorOverride(ctx: RequestContext, pct: number, input: SupervisorPinInput): { id: string; name: string } {
-  const clinicId = requireClinic(ctx)
-  const username = input.username.trim()
-  const supervisor = ctx.db.users.find((u) => u.clinicId === clinicId && u.username === username && u.status === 'active')
-  if (!supervisor?.pinHash || supervisor.pinHash !== hashPassword(supervisor.id, input.pin.trim())) {
-    throw new ApiError(401, 'invalid', 'Incorrect username or PIN.', { pin: 'Incorrect username or PIN' })
-  }
-  if (supervisor.id === ctx.user.id) throw new ApiError(403, 'self', 'You cannot approve your own discount with your own PIN.', { pin: 'Ask someone else to approve' })
-  const roles = ctx.db.roles.filter((r) => r.clinicId === clinicId)
-  if (!new Set(resolvePermissions(supervisor, roles)).has('opd.billing.approve')) {
-    throw new ApiError(403, 'forbidden', `${supervisor.name} cannot approve discounts.`, { pin: `${supervisor.name} cannot approve discounts` })
-  }
+  const supervisor = verifySupervisorCredentials(ctx, input)
   const limit = discountLimitOf(ctx, supervisor)
   if (pct > limit) throw new ApiError(403, 'limit', `${supervisor.name}’s limit is ${limit}%.`, { pin: `${supervisor.name}’s limit is ${limit}%` })
+  return { id: supervisor.id, name: supervisor.name }
+}
+
+/** Supervisor PIN check for leaving an amount outstanding/pay-later above the cashier's own
+ *  limit (P1 §4: holding opd.billing.approve is what lets someone approve this, at any
+ *  amount — unlike a discount override, there's no separate per-role outstanding ceiling on
+ *  the approver themself). */
+function verifySupervisorOutstandingOverride(ctx: RequestContext, input: SupervisorPinInput): { id: string; name: string } {
+  const supervisor = verifySupervisorCredentials(ctx, input)
   return { id: supervisor.id, name: supervisor.name }
 }
 
@@ -117,8 +125,12 @@ function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPrev
   return { lines, grossPaise, panelPaise, patientGrossPaise, discountPaise: d.amountPaise, patientNetPaise: patientGrossPaise - d.amountPaise, discountNeedsApproval: pct > 0 && d.needsApproval }
 }
 
-function markPaid(ctx: RequestContext, bill: Bill) {
-  bill.status = 'paid'
+/** Runs whenever a bill is cleared (fully paid, or an approved outstanding/pay-later) —
+ *  the consultation may be called and orders go to lab, whether or not everything was
+ *  actually collected. Callers set bill.status/clearance themselves before calling this
+ *  (P1 §5.1/§5.2 — it must also run for a credit-approved, not-fully-paid bill, which is
+ *  not "paid"). */
+function applyClearance(ctx: RequestContext, bill: Bill) {
   const v = ctx.db.visits.find((x) => x.id === bill.visitId)!
   for (const l of bill.lines) {
     if (l.orderId) {
@@ -256,7 +268,11 @@ export const billingHandlers: HttpHandler[] = [
       }
       ctx.db.bills.push(bill)
       // Nothing to collect (free follow-up, fully covered by the panel): settled at once.
-      if (bill.patientNetPaise === 0 && bill.discount?.status !== 'pending') markPaid(ctx, bill)
+      if (bill.patientNetPaise === 0 && bill.discount?.status !== 'pending') {
+        bill.status = 'paid'
+        bill.clearance = 'paid'
+        applyClearance(ctx, bill)
+      }
       writeAudit(ctx, {
         action: 'create',
         entity: 'bill',
@@ -278,7 +294,11 @@ export const billingHandlers: HttpHandler[] = [
       if (bill.discount.requestedBy === ctx.user.id && approve) throw new ApiError(403, 'self', 'You cannot approve your own discount request.')
       bill.discount = { ...bill.discount, status: approve ? 'approved' : 'rejected', decidedBy: ctx.user.id, decidedByName: ctx.user.name, decidedAt: nowIso() }
       bill.patientNetPaise = bill.patientGrossPaise - (approve ? bill.discount.amountPaise : 0)
-      if (bill.patientNetPaise === 0) markPaid(ctx, bill)
+      if (bill.patientNetPaise === 0) {
+        bill.status = 'paid'
+        bill.clearance = 'paid'
+        applyClearance(ctx, bill)
+      }
       writeAudit(ctx, { action: approve ? 'edit' : 'cancel', entity: 'bill', entityId: bill.id, summary: `${approve ? 'Approved' : 'Rejected'} ${bill.discount.percent}% discount on ${bill.billNo}` })
       return view(ctx, bill)
     })
@@ -292,33 +312,167 @@ export const billingHandlers: HttpHandler[] = [
       const data = validate(paymentInputSchema, raw)
       const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
       assertDayOpen(ctx, bill.clinicId)
-      if (bill.status !== 'unpaid') throw new ApiError(409, 'state', `Bill ${bill.billNo} is ${bill.status}.`)
+      if (bill.status === 'paid' || bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is ${bill.status}.`)
       if (bill.discount?.status === 'pending') throw new ApiError(409, 'pending_discount', 'The discount is waiting for approval. Payment can be taken after approval or rejection.')
-      const due = bill.patientNetPaise - bill.paidPaise
-      const total = data.lines.reduce((s, l) => s + l.amountPaise, 0)
-      if (total !== due) throw new ApiError(400, 'amount', `Collect exactly ₹${(due / 100).toFixed(2)} (entered ₹${(total / 100).toFixed(2)}).`)
+      // P1 §5.1 — balance now accounts for any approved credit/debit note (adjustmentPaise),
+      // not just the original patientNetPaise.
+      const balance = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+      // P1 §5.4 — useAdvancePaise applies money already in the patient's advance first, ahead
+      // of any cash/UPI/card lines; a bill can be paid entirely from advance, no lines at all.
+      const useAdvance = data.useAdvancePaise ?? 0
+      if (useAdvance > 0) {
+        const advanceBalance = advanceBalanceOf(ctx.db, bill.clinicId, bill.patientId)
+        if (useAdvance > advanceBalance) throw new ApiError(400, 'advance', `Only ₹${(advanceBalance / 100).toFixed(2)} is available in advance.`)
+      }
+      const linesTotal = data.lines.reduce((s, l) => s + l.amountPaise, 0)
+      const total = useAdvance + linesTotal
+      if (total > balance) throw new ApiError(400, 'amount', `That's more than the ₹${(balance / 100).toFixed(2)} balance (entered ₹${(total / 100).toFixed(2)}).`)
+      const remaining = balance - total
+      if (remaining > 0 && !data.keepOutstanding) {
+        throw new ApiError(400, 'amount', `That leaves ₹${(remaining / 100).toFixed(2)} outstanding — choose a reason to keep it outstanding, or collect ₹${(balance / 100).toFixed(2)}.`, {
+          keepOutstanding: 'Choose a reason',
+        })
+      }
       for (const l of data.lines) {
         const mode = ctx.db.valueListItems.find((v) => v.clinicId === bill.clinicId && v.type === 'paymentMode' && v.code === l.mode && v.active)
         if (!mode) throw new ApiError(400, 'invalid', `Unknown payment mode ${l.mode}.`)
         if (mode.meta.needsReference && !l.reference) throw new ApiError(400, 'reference', `${mode.label} needs a reference number (UTR / approval code).`, { reference: 'Enter the reference number' })
       }
-      const receipt: Receipt = {
-        id: crypto.randomUUID(),
-        clinicId: bill.clinicId,
-        receiptNo: nextReceiptNo(ctx.db, bill.clinicId, todayIST()),
-        billId: bill.id,
-        lines: data.lines,
-        totalPaise: total,
-        kind: 'payment',
-        receivedBy: ctx.user.id,
-        receivedByName: ctx.user.name,
-        at: nowIso(),
+      let approver: { id: string; name: string } | null = null
+      if (remaining > 0) {
+        const limit = myOutstandingLimit(ctx)
+        if (remaining > limit) {
+          if (!data.supervisorOverride) {
+            throw new ApiError(403, 'limit', `That leaves ₹${(remaining / 100).toFixed(2)} outstanding, above your ₹${(limit / 100).toFixed(2)} limit — a supervisor PIN is needed.`, {
+              supervisorOverride: 'Ask a supervisor to approve',
+            })
+          }
+          approver = verifySupervisorOutstandingOverride(ctx, data.supervisorOverride)
+        }
       }
-      ctx.db.receipts.push(receipt)
+      const at = nowIso()
+      // A Receipt is specifically money that moved (P1 §2) — when the whole amount came from
+      // advance, nothing physically moved, so there is no Receipt to create (§5.1/§5.4).
+      let receipt: Receipt | null = null
+      if (linesTotal > 0) {
+        receipt = {
+          id: crypto.randomUUID(),
+          clinicId: bill.clinicId,
+          receiptNo: nextReceiptNo(ctx.db, bill.clinicId, todayIST()),
+          billId: bill.id,
+          patientId: bill.patientId,
+          lines: data.lines,
+          totalPaise: linesTotal,
+          kind: 'payment',
+          receivedBy: ctx.user.id,
+          receivedByName: ctx.user.name,
+          at,
+        }
+        ctx.db.receipts.push(receipt)
+        ctx.db.billAllocations.push({
+          id: crypto.randomUUID(),
+          clinicId: bill.clinicId,
+          patientId: bill.patientId,
+          billId: bill.id,
+          amountPaise: linesTotal,
+          source: 'receipt',
+          receiptId: receipt.id,
+          noteId: null,
+          reason: `Receipt ${receipt.receiptNo}`,
+          createdBy: ctx.user.id,
+          createdByName: ctx.user.name,
+          createdAt: at,
+        })
+      }
+      if (useAdvance > 0) {
+        ctx.db.billAllocations.push({
+          id: crypto.randomUUID(),
+          clinicId: bill.clinicId,
+          patientId: bill.patientId,
+          billId: bill.id,
+          amountPaise: useAdvance,
+          source: 'advance',
+          receiptId: null,
+          noteId: null,
+          reason: `Applied to ${bill.billNo}`,
+          createdBy: ctx.user.id,
+          createdByName: ctx.user.name,
+          createdAt: at,
+        })
+      }
       bill.paidPaise += total
-      markPaid(ctx, bill)
-      writeAudit(ctx, { action: 'create', entity: 'receipt', entityId: receipt.id, summary: `Receipt ${receipt.receiptNo}: ₹${(total / 100).toFixed(2)} by ${data.lines.map((l) => l.mode).join(' + ')} for ${bill.billNo}` })
-      return receipt
+      if (remaining > 0) {
+        bill.status = 'partlyPaid'
+        bill.clearance = 'creditApproved'
+        const creditApproval: CreditApproval = {
+          amountPaise: remaining,
+          reason: data.keepOutstanding!.reason,
+          approvedBy: approver?.id ?? ctx.user.id,
+          approvedByName: approver?.name ?? ctx.user.name,
+          at,
+          kind: 'outstanding',
+        }
+        bill.creditApproval = creditApproval
+      } else {
+        bill.status = 'paid'
+        bill.clearance = 'paid'
+      }
+      applyClearance(ctx, bill)
+      const sources = [...(linesTotal > 0 ? [`by ${data.lines.map((l) => l.mode).join(' + ')}`] : []), ...(useAdvance > 0 ? [`₹${(useAdvance / 100).toFixed(2)} from advance`] : [])].join(' + ')
+      writeAudit(ctx, {
+        action: 'create',
+        entity: 'receipt',
+        entityId: receipt?.id ?? bill.id,
+        summary: `₹${(total / 100).toFixed(2)} ${sources} for ${bill.billNo}${
+          remaining > 0 ? `, ₹${(remaining / 100).toFixed(2)} kept outstanding (${data.keepOutstanding!.reason})${approver ? `, approved by ${approver.name} via PIN` : ''}` : ''
+        }`,
+      })
+      return receipt ?? view(ctx, bill)
+    }, 201)
+  }),
+
+  http.post(url('/opd/billing/:id/pay-later'), async ({ request, params }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.billing.create')
+      const data = validate(payLaterInputSchema, raw)
+      const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
+      assertDayOpen(ctx, bill.clinicId)
+      if (bill.status === 'paid' || bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is ${bill.status}.`)
+      if (bill.discount?.status === 'pending') throw new ApiError(409, 'pending_discount', 'The discount is waiting for approval. Payment can be taken after approval or rejection.')
+      const balance = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+      if (balance <= 0) throw new ApiError(409, 'state', 'Nothing is outstanding on this bill.')
+      let approver: { id: string; name: string } | null = null
+      const limit = myOutstandingLimit(ctx)
+      if (balance > limit) {
+        if (!data.supervisorOverride) {
+          throw new ApiError(403, 'limit', `₹${(balance / 100).toFixed(2)} is above your ₹${(limit / 100).toFixed(2)} limit — a supervisor PIN is needed.`, {
+            supervisorOverride: 'Ask a supervisor to approve',
+          })
+        }
+        approver = verifySupervisorOutstandingOverride(ctx, data.supervisorOverride)
+      }
+      const at = nowIso()
+      // Status stays 'unpaid' (nothing was collected) — only clearance/creditApproval change.
+      bill.clearance = 'creditApproved'
+      const creditApproval: CreditApproval = {
+        amountPaise: balance,
+        reason: data.reason,
+        approvedBy: approver?.id ?? ctx.user.id,
+        approvedByName: approver?.name ?? ctx.user.name,
+        at,
+        kind: 'payLater',
+      }
+      bill.creditApproval = creditApproval
+      applyClearance(ctx, bill)
+      writeAudit(ctx, {
+        action: 'edit',
+        entity: 'bill',
+        entityId: bill.id,
+        summary: `₹${(balance / 100).toFixed(2)} deferred on ${bill.billNo} (${data.reason})${approver ? `, approved by ${approver.name} via PIN` : ''}`,
+      })
+      return view(ctx, bill)
     }, 201)
   }),
 
@@ -344,6 +498,7 @@ export const billingHandlers: HttpHandler[] = [
           clinicId: bill.clinicId,
           receiptNo: nextReceiptNo(ctx.db, bill.clinicId, todayIST()),
           billId: bill.id,
+          patientId: bill.patientId,
           lines: [{ mode: 'cash', amountPaise: -bill.paidPaise, reference: 'Refund' }],
           totalPaise: -bill.paidPaise,
           kind: 'refund',
@@ -352,6 +507,24 @@ export const billingHandlers: HttpHandler[] = [
           at,
         }
         ctx.db.receipts.push(refund)
+        // Keeps paidPaise = SUM(allocations) holding for every cancellation from here on — a
+        // direct, minimal consequence of the ledger model now being live (refundTo: 'advance'
+        // is step 6's job, not this).
+        const refundAlloc: BillAllocation = {
+          id: crypto.randomUUID(),
+          clinicId: bill.clinicId,
+          patientId: bill.patientId,
+          billId: bill.id,
+          amountPaise: -bill.paidPaise,
+          source: 'receipt',
+          receiptId: refund.id,
+          noteId: null,
+          reason: `Refund ${refund.receiptNo} (bill cancelled)`,
+          createdBy: ctx.user.id,
+          createdByName: ctx.user.name,
+          createdAt: at,
+        }
+        ctx.db.billAllocations.push(refundAlloc)
       }
       bill.status = 'cancelled'
       bill.cancelReason = reason.trim()

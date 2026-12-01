@@ -57,8 +57,8 @@ export interface DbShape {
   orders: Order[]
   bills: Bill[]
   receipts: Receipt[]
-  /** P1 patient ledger (docs/specs/P1-patient-ledger.md) — not yet written or read by any
-   *  screen; exists so the ledger concept (and the reports that read it) can be modeled. */
+  /** P1 patient ledger (docs/specs/P1-patient-ledger.md) — written by takePayment/cancelBill
+   *  (§5.1/§5.7) and read by advanceBalanceOf (§5.4) and the reports that model the ledger. */
   billAllocations: BillAllocation[]
   billNotes: BillNote[]
   cashClosings: CashClosing[]

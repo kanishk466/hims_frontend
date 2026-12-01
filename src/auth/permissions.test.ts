@@ -13,6 +13,7 @@ const role = (id: string, permissions: Role['permissions'], extra: Partial<Role>
   isSystem: false,
   permissions,
   discountLimitPercent: 0,
+  outstandingLimitPaise: 0,
   active: true,
   ...extra,
 })
