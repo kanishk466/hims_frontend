@@ -31,8 +31,15 @@ describe('permission catalogue', () => {
     for (const t of ROLE_TEMPLATES) expect(t.permissions.every((p) => CLINIC_PERMISSIONS.includes(p))).toBe(true)
   })
 
-  it('guards every menu item with a "view" permission', () => {
-    for (const item of ALL_MENU_ITEMS) expect(item.permission.endsWith('.view')).toBe(true)
+  it('guards every menu item with a "view" permission, or — for a screen that is itself a single action with no separate view notion — that action’s own permission', () => {
+    // Approvals (P1 §6 screen 7) is purely about deciding something pending — there's no
+    // separate "view" permission for it, and viewing without any of its three approve
+    // permissions would show nothing anyway (ApprovalsInboxPage renders each section only for
+    // the matching approve permission, via Can). Receipt reprint (P1 §6 screen 8) is purely a
+    // reprint action — its route has only ever required opd.billing.print, with no separate
+    // "view" permission of its own.
+    const actionOnlyScreens = new Set(['view', 'approve', 'print'])
+    for (const item of ALL_MENU_ITEMS) expect(actionOnlyScreens.has(item.permission.split('.')[2]!)).toBe(true)
   })
 })
 

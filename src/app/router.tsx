@@ -12,6 +12,7 @@ import { PanelFormPage } from '@/features/masters/PanelFormPage'
 import { ScheduleFormPage } from '@/features/masters/ScheduleFormPage'
 import { ServiceFormPage } from '@/features/masters/ServiceFormPage'
 import { TariffFormPage } from '@/features/masters/TariffFormPage'
+import { AccountPage } from '@/features/opd/AccountPage'
 import { CheckInRegisterPage } from '@/features/opd/CheckInRegisterPage'
 import { EditPatientPage } from '@/features/opd/EditPatientPage'
 import { IdentifyEmergencyPatientPage } from '@/features/opd/IdentifyEmergencyPatientPage'
@@ -23,8 +24,11 @@ import { ConsultationPage } from '@/features/opd/workbench/ConsultationPage'
 import { BareLayout } from '@/features/print/PrintLayout'
 import { DayEndPrint } from '@/features/print/DayEndPrint'
 import { HandoverPrint } from '@/features/print/HandoverPrint'
+import { NotePrint } from '@/features/print/NotePrint'
 import { ReceiptPrint } from '@/features/print/ReceiptPrint'
+import { ReceiptSlipPrint } from '@/features/print/ReceiptSlipPrint'
 import { ReportPrint } from '@/features/print/ReportPrint'
+import { StatementPrint } from '@/features/print/StatementPrint'
 import { ReportViewPage } from '@/features/reports/ReportViewPage'
 import { RoleFormPage } from '@/features/roles/RoleFormPage'
 import { RxPrint } from '@/features/print/RxPrint'
@@ -48,7 +52,12 @@ const menuRoute = (fullScreen: boolean) =>
   ALL_MENU_ITEMS.filter((i) => !!i.fullScreen === fullScreen).map((item) => guarded(item.path, itemPermissions(item), SCREENS[item.key] ?? <ComingSoonPage item={item} />))
 
 /** Screens reached from inside a menu screen (detail pages). */
-const detailRoutes: RouteObject[] = [guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />), guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />), { path: '/reports/:key', element: <ReportViewPage /> }]
+const detailRoutes: RouteObject[] = [
+  guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />),
+  guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
+  guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />),
+  { path: '/reports/:key', element: <ReportViewPage /> },
+]
 
 /** Stage 7a: Add/Edit forms that used to be modals, now their own routes. */
 const formRoutes: RouteObject[] = [
@@ -84,8 +93,11 @@ const printRoutes: RouteObject[] = [
   guarded('/print/slip/:visitId', 'opd.checkin.print', <SlipPrint />),
   guarded('/print/uhid/:patientId', 'opd.registration.print', <UhidCardPrint />),
   guarded('/print/receipt/:billId', 'opd.billing.print', <ReceiptPrint />),
+  guarded('/print/receipt-slip/:receiptId', 'opd.billing.print', <ReceiptSlipPrint />),
+  guarded('/print/note/:noteId', 'opd.billing.print', <NotePrint />),
   guarded('/print/rx/:visitId', 'opd.prescription.print', <RxPrint />),
   guarded('/print/day-end/:date', 'opd.dayEnd.print', <DayEndPrint />),
+  guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),
   // Each report checks its own permission.
   { path: '/print/report/:key', element: <ReportPrint /> },
   guarded('/print/handover/:closingId', ['opd.dayEnd.create', 'opd.dayEnd.print'], <HandoverPrint />),

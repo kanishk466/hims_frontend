@@ -9,9 +9,9 @@ import { lookupPrice } from '@/lib/pricing'
 import { sessionEnded, sessionsOn } from '@/lib/opd/slots'
 import type { DbShape } from '@/mock/db'
 import { consultationServiceId } from '@/mock/seed/masters'
-import type { Patient, PatientBrief, Visit, VisitRow } from '@/types/opd'
+import type { Bill, Patient, PatientBrief, Visit, VisitRow } from '@/types/opd'
 import { DEFAULT_OPD_SETTINGS } from '@/types/opd'
-import { requireClinic, type RequestContext } from '@/api/_server'
+import { nowIso, requireClinic, type RequestContext } from '@/api/_server'
 
 export const nowHHMM = (now = new Date()) => toIST(now).format('HH:mm')
 
@@ -41,6 +41,29 @@ export function payerName(db: DbShape, payerId: string) {
 
 export function settingsOf(db: DbShape, clinicId: string) {
   return { ...DEFAULT_OPD_SETTINGS, ...db.clinics.find((c) => c.id === clinicId)?.opdSettings }
+}
+
+/** Side effects of a bill becoming fully cleared, wherever that happens — takePayment,
+ *  pay-later, and now settle (P1 §5.1-§5.3): send its ordered lines to the lab/pharmacy
+ *  (`order.status = 'billed'`), mark the visit's consultation paid, and move a still-
+ *  `checkedIn` visit on to `billed`. Shared so every money flow that can clear a bill gives
+ *  it the same consequences — HTTP-shaped twin of the real backend's clearance.lib.ts. */
+export function applyClearance(ctx: RequestContext, bill: Bill) {
+  const v = ctx.db.visits.find((x) => x.id === bill.visitId)!
+  for (const l of bill.lines) {
+    if (l.orderId) {
+      const o = ctx.db.orders.find((x) => x.id === l.orderId)
+      if (o) {
+        o.status = 'billed'
+        o.billId = bill.id
+      }
+    }
+  }
+  if (bill.lines.some((l) => l.serviceId === consultServiceOf(v.clinicId))) v.consultPaid = true
+  if (v.status === 'checkedIn') {
+    v.status = 'billed'
+    v.history.push({ at: nowIso(), by: ctx.user.name, action: `Billed ${bill.billNo}` })
+  }
 }
 
 /** A patient's advance balance (P1 §2, §3.2, T10): deposits and refunds (both captured in a

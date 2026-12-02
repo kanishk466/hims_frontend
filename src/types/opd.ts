@@ -596,6 +596,16 @@ export const payLaterInputSchema = z.object({
 })
 export type PayLaterInput = z.infer<typeof payLaterInputSchema>
 
+/** P1 §5.7 — refundTo decides where a paid bill's money goes back to on cancellation:
+ *  'cash' (default, today's behaviour — a refund Receipt) or 'advance' (no cash moves at
+ *  all, the money becomes the patient's advance, same idea as a credit note's overpaid
+ *  excess in step 5). */
+export const cancelBillInputSchema = z.object({
+  reason: z.string().trim().min(1, 'Choose a reason'),
+  refundTo: z.enum(['cash', 'advance']).default('cash'),
+})
+export type CancelBillInput = z.infer<typeof cancelBillInputSchema>
+
 /** P1 §5.4 — deposit money into a patient's advance, not tied to any one bill. */
 export const advanceDepositInputSchema = z.object({
   lines: z
@@ -621,6 +631,74 @@ export const advanceRefundInputSchema = z.object({
   supervisorOverride: supervisorPinSchema.optional(),
 })
 export type AdvanceRefundInput = z.infer<typeof advanceRefundInputSchema>
+
+/** P1 §5.3 — settle several of a patient's bills with one payment, any excess optionally
+ *  parked in the patient's advance. `sum(lines) = sum(allocations) + toAdvancePaise` is the
+ *  contract's whole shape; everything else (which bills, whether each is fully paid) falls
+ *  out of the per-bill allocation amounts. */
+export const settleInputSchema = z
+  .object({
+    allocations: z
+      .array(z.object({ billId: z.string(), amountPaise: z.number().int().positive('Enter an amount') }))
+      .min(1, 'Pick at least one bill'),
+    lines: z
+      .array(
+        z.object({
+          mode: z.string().min(1),
+          amountPaise: z.number().int().positive('Enter an amount'),
+          reference: z.string().trim().optional(),
+        }),
+      )
+      .min(1, 'Add at least one payment line'),
+    toAdvancePaise: z.number().int().nonnegative().optional(),
+  })
+  .refine(
+    (v) => {
+      const lines = v.lines.reduce((s, l) => s + l.amountPaise, 0)
+      const allocations = v.allocations.reduce((s, a) => s + a.amountPaise, 0)
+      return lines === allocations + (v.toAdvancePaise ?? 0)
+    },
+    { message: 'The payment total must equal the bills settled plus any amount kept as advance', path: ['lines'] },
+  )
+  .refine((v) => new Set(v.allocations.map((a) => a.billId)).size === v.allocations.length, {
+    message: 'Each bill can only appear once in a settlement',
+    path: ['allocations'],
+  })
+export type SettleInput = z.infer<typeof settleInputSchema>
+
+/** P1 §5.5 — a credit note is either against specific bill lines (qty taken off each, pro
+ *  rata) or a flat discount on the patient share — never both, never neither. Pending until
+ *  approved by `opd.creditNotes.approve`, unless a `supervisorOverride` PIN is given at
+ *  creation for an on-the-spot decision (same shape as a discount's supervisorOverride — the
+ *  approver must be someone other than the requester). */
+export const creditNoteInputSchema = z
+  .object({
+    lines: z.array(z.object({ billLineId: z.string().min(1), qty: z.number().int().positive() })).optional(),
+    discountPaise: z.number().int().positive().optional(),
+    reason: z.string().trim().min(1, 'Choose a reason'),
+    supervisorOverride: supervisorPinSchema.optional(),
+  })
+  .refine((v) => (v.lines && v.lines.length > 0 ? !v.discountPaise : !!v.discountPaise), {
+    message: 'Credit either specific lines or a flat discount amount, not both and not neither',
+    path: ['lines'],
+  })
+export type CreditNoteInput = z.infer<typeof creditNoteInputSchema>
+
+/** P1 §5.6 — a debit note adds a missed charge, priced through the same lookup the bill
+ *  itself uses. No pending state: creating one already needs `opd.creditNotes.approve`
+ *  directly (checked at the route), so it takes effect immediately. */
+export const debitNoteInputSchema = z.object({
+  lines: z.array(z.object({ serviceId: z.string().min(1), qty: z.number().int().positive(), ratePaise: z.number().int().optional() })).min(1, 'Add at least one service'),
+  reason: z.string().trim().min(1, 'Choose a reason'),
+})
+export type DebitNoteInput = z.infer<typeof debitNoteInputSchema>
+
+/** Approve or reject a pending credit note — same shape as a bill's decideDiscountInput. */
+export const decideNoteInputSchema = z.object({
+  approve: z.boolean(),
+  reason: z.string().trim().optional(),
+})
+export type DecideNoteInput = z.infer<typeof decideNoteInputSchema>
 
 /** Everything the bill and receipt print needs. */
 export interface BillView extends Bill {

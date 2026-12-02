@@ -7,10 +7,10 @@
 import { http, type HttpHandler } from 'msw'
 import { todayIST } from '@/lib/dates'
 import { nextReceiptNo } from '@/mock/numbers'
-import { advanceDepositInputSchema, advanceRefundInputSchema, type Bill, type Receipt } from '@/types/opd'
+import { advanceDepositInputSchema, advanceRefundInputSchema, settleInputSchema, type Bill, type Receipt } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
-import { activeDayClose, advanceBalanceOf } from './opdCommon.js'
+import { activeDayClose, advanceBalanceOf, applyClearance, brief } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
 import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
@@ -154,6 +154,137 @@ export const ledgerHandlers: HttpHandler[] = [
         .slice(0, 20)
         .map((r) => ({ kind: r.kind, amountPaise: r.totalPaise, at: r.at, summary: `Receipt ${r.receiptNo}` }))
       return { outstandingPaise, advancePaise, bills, recent }
+    })
+  }),
+
+  // P1 §5.3 — settle several of a patient's bills with one payment, any excess optionally
+  // parked in the patient's advance (P1 §6 screen 5). One receipt, one allocation per bill;
+  // a bill reaching 0 balance becomes `paid` and gets the same clearance side-effects
+  // takePayment/payLater give (applyClearance, shared with billing.ts).
+  http.post(url('/opd/patients/:id/settle'), async ({ request, params }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.settlement.create')
+      const data = validate(settleInputSchema, raw)
+      const patient = findInClinic(ctx.db.patients, ctx, params.id as string, 'Patient')
+      assertDayOpen(ctx, patient.clinicId)
+      for (const l of data.lines) {
+        const mode = ctx.db.valueListItems.find((v) => v.clinicId === patient.clinicId && v.type === 'paymentMode' && v.code === l.mode && v.active)
+        if (!mode) throw new ApiError(400, 'invalid', `Unknown payment mode ${l.mode}.`)
+        if (mode.meta.needsReference && !l.reference) throw new ApiError(400, 'reference', `${mode.label} needs a reference number (UTR / approval code).`, { reference: 'Enter the reference number' })
+      }
+      const bills: Bill[] = []
+      for (const a of data.allocations) {
+        const bill = ctx.db.bills.find((b) => b.id === a.billId)
+        if (!bill || bill.clinicId !== patient.clinicId) throw new ApiError(404, 'not_found', 'Bill not found.')
+        if (bill.patientId !== patient.id) throw new ApiError(400, 'invalid', `Bill ${bill.billNo} does not belong to this patient.`)
+        if (bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is cancelled.`)
+        const balance = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+        if (a.amountPaise > balance) throw new ApiError(400, 'amount', `Bill ${bill.billNo}'s balance is only ₹${(balance / 100).toFixed(2)}.`)
+        bills.push(bill)
+      }
+
+      const at = nowIso()
+      const linesTotal = data.lines.reduce((s, l) => s + l.amountPaise, 0)
+      const receipt: Receipt = {
+        id: crypto.randomUUID(),
+        clinicId: patient.clinicId,
+        receiptNo: nextReceiptNo(ctx.db, patient.clinicId, todayIST()),
+        billId: null,
+        patientId: patient.id,
+        lines: data.lines,
+        totalPaise: linesTotal,
+        kind: 'payment',
+        advancePaise: data.toAdvancePaise ?? 0,
+        receivedBy: ctx.user.id,
+        receivedByName: ctx.user.name,
+        at,
+      }
+      ctx.db.receipts.push(receipt)
+
+      for (const a of data.allocations) {
+        const bill = bills.find((b) => b.id === a.billId)!
+        ctx.db.billAllocations.push({
+          id: crypto.randomUUID(),
+          clinicId: patient.clinicId,
+          patientId: patient.id,
+          billId: bill.id,
+          amountPaise: a.amountPaise,
+          source: 'receipt',
+          receiptId: receipt.id,
+          noteId: null,
+          reason: `Settlement receipt ${receipt.receiptNo}`,
+          createdBy: ctx.user.id,
+          createdByName: ctx.user.name,
+          createdAt: at,
+        })
+        bill.paidPaise += a.amountPaise
+        const remaining = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+        if (remaining <= 0) {
+          bill.status = 'paid'
+          bill.clearance = 'paid'
+          applyClearance(ctx, bill)
+        }
+      }
+
+      writeAudit(ctx, {
+        action: 'create',
+        entity: 'receipt',
+        entityId: receipt.id,
+        summary: `Receipt ${receipt.receiptNo}: ₹${(linesTotal / 100).toFixed(2)} settlement for ${patient.name} across ${data.allocations.length} bill(s)${data.toAdvancePaise ? `, ₹${(data.toAdvancePaise / 100).toFixed(2)} to advance` : ''}`,
+      })
+      return receipt
+    }, 201)
+  }),
+
+  // P1 §6 screen 9 — the printable patient statement: the *whole* record (every bill,
+  // cancelled included; every receipt ever made), uncapped, unlike account()'s `take: 20`.
+  http.get(url('/opd/patients/:id/statement-view'), ({ request, params }) => {
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.settlement.view')
+      const patient = findInClinic(ctx.db.patients, ctx, params.id as string, 'Patient')
+      const allBills = ctx.db.bills
+        .filter((b): b is Bill => b.clinicId === patient.clinicId && b.patientId === patient.id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      const bills = allBills.map((b) => ({
+        billId: b.id,
+        billNo: b.billNo,
+        date: b.createdAt,
+        patientNet: b.patientNetPaise,
+        adjustments: b.adjustmentPaise ?? 0,
+        paid: b.paidPaise,
+        balance: b.patientNetPaise + (b.adjustmentPaise ?? 0) - b.paidPaise,
+        status: b.status,
+      }))
+      const outstandingPaise = bills.filter((b) => b.status !== 'cancelled' && b.balance > 0).reduce((s, b) => s + b.balance, 0)
+      const advancePaise = advanceBalanceOf(ctx.db, patient.clinicId, patient.id)
+      const billNoById = new Map(allBills.map((b) => [b.id, b.billNo]))
+      const receipts = ctx.db.receipts
+        .filter((r) => r.clinicId === patient.clinicId && r.patientId === patient.id)
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((r) => ({ receiptNo: r.receiptNo, kind: r.kind, amountPaise: r.totalPaise, at: r.at, billNo: r.billId ? (billNoById.get(r.billId) ?? null) : null }))
+      const c = ctx.db.clinics.find((x) => x.id === patient.clinicId)!
+      return {
+        clinic: {
+          name: c.name,
+          legalName: c.legalName,
+          addressLine: c.addressLine,
+          city: c.city,
+          pinCode: c.pinCode,
+          phone: c.phone,
+          email: c.email,
+          logoDataUrl: c.logoDataUrl,
+          registrationNo: c.registrationNo,
+        },
+        patient: brief(ctx.db, patient),
+        outstandingPaise,
+        advancePaise,
+        bills,
+        receipts,
+        printedAt: nowIso(),
+      }
     })
   }),
 ]

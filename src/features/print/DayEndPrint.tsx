@@ -114,6 +114,21 @@ export function DayEndPrint() {
               </tr>
             </tbody>
           </table>
+          <h4>Advance account</h4>
+          <table>
+            <tbody>
+              <tr>
+                <td>Advance deposits</td>
+                <td />
+                <td className="num">{formatINR(v.advanceDepositsPaise)}</td>
+              </tr>
+              <tr>
+                <td>Advance refunds</td>
+                <td />
+                <td className="num">{formatINR(v.advanceRefundsPaise)}</td>
+              </tr>
+            </tbody>
+          </table>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 60, fontSize: 11 }}>
             <div>Cashier(s) signature</div>
             <div>Accounts</div>

@@ -38,7 +38,7 @@ export function nextUhid(db: DbShape, clinicId: string, today: string): string {
   return `${s.prefix}-${today.slice(0, 4)}-${pad(take(s), 6)}`
 }
 
-function fyNumber(db: DbShape, clinicId: string, key: 'visit' | 'bill' | 'receipt', prefix: string, today: string): string {
+function fyNumber(db: DbShape, clinicId: string, key: 'visit' | 'bill' | 'receipt' | 'creditNote' | 'debitNote', prefix: string, today: string): string {
   const fyStart = db.clinics.find((c) => c.id === clinicId)?.financialYearStartMonth ?? 4
   const fy = financialYear(today, fyStart)
   const s = series(db, clinicId, key, { prefix, reset: 'financialYear' })
@@ -48,6 +48,9 @@ function fyNumber(db: DbShape, clinicId: string, key: 'visit' | 'bill' | 'receip
 export const nextVisitNo = (db: DbShape, clinicId: string, today: string) => fyNumber(db, clinicId, 'visit', 'OP', today)
 export const nextBillNo = (db: DbShape, clinicId: string, today: string) => fyNumber(db, clinicId, 'bill', 'OPB', today)
 export const nextReceiptNo = (db: DbShape, clinicId: string, today: string) => fyNumber(db, clinicId, 'receipt', 'RCP', today)
+/** P1 §3.4 — credit/debit notes, numbered from their own series per financial year. */
+export const nextCreditNoteNo = (db: DbShape, clinicId: string, today: string) => fyNumber(db, clinicId, 'creditNote', 'CN', today)
+export const nextDebitNoteNo = (db: DbShape, clinicId: string, today: string) => fyNumber(db, clinicId, 'debitNote', 'DN', today)
 
 /** Token per doctor per day, from 1. */
 export function nextToken(db: DbShape, clinicId: string, doctorId: string, today: string): number {

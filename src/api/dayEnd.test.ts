@@ -3,6 +3,7 @@ import { todayIST, addDays } from '@/lib/dates'
 import { loginAs } from '@/test/utils'
 import { cancelBill, createBill, listBills, takePayment } from './billing'
 import { checkIn } from './visits'
+import { getAdvanceBalance } from './ledger'
 import { consultationServiceId } from '@/mock/seed/masters'
 import { closeDay, decideClosing, getDayEnd, getMyCounter, reopenDay, submitClosing } from './dayEnd'
 
@@ -30,9 +31,16 @@ describe('day-end closing', () => {
     const mine = await getMyCounter()
     expect(mine.receiptsCount).toBeGreaterThan(0)
     expect(mine.tolerancePaise).toBe(1000)
+    // P1 §5.8: the same receipts, also re-summed by kind.
+    expect(mine.paymentsPaise).toBeGreaterThan(0)
+    expect(mine.advanceDepositsPaise).toBe(0)
+    expect(mine.advanceRefundsPaise).toBe(0)
     await loginAs('accounts')
     const y = await getDayEnd(addDays(today, -2))
     expect(y.closed === null || y.closed.active).toBe(true)
+    expect(typeof y.paymentsPaise).toBe('number')
+    expect(typeof y.advanceDepositsPaise).toBe('number')
+    expect(typeof y.advanceRefundsPaise).toBe('number')
   })
 
   it('a shortage above ₹10 needs a reason; within ₹10 it does not', async () => {
@@ -86,10 +94,31 @@ describe('day-end closing', () => {
     const old = (await listBills(addDays(today, -3))).rows.find((b) => b.status === 'paid')
     if (!old) return
     await loginAs('cashier')
-    await expect(cancelBill(old.id, 'WRONG')).rejects.toMatchObject({ status: 403 })
+    await expect(cancelBill(old.id, { reason: 'WRONG', refundTo: 'cash' })).rejects.toMatchObject({ status: 403 })
     await loginAs('accounts')
-    const cancelled = await cancelBill(old.id, 'WRONG')
+    const cancelled = await cancelBill(old.id, { reason: 'WRONG', refundTo: 'cash' })
     expect(cancelled.status).toBe('cancelled')
     expect(cancelled.receipts.some((r) => r.kind === 'refund' && r.at.slice(0, 10) >= addDays(today, -1))).toBe(true)
+  })
+
+  it('cancelling with refundTo "advance" moves no cash and works even once today is closed; "cash" still needs the day open (P1 §5.7)', async () => {
+    await loginAs('cashier')
+    const before = (await getAdvanceBalance('pt-009')).advancePaise
+    const v = await checkIn({ patientId: 'pt-009', doctorId: 'doc-arjun', visitType: 'new', payerId: 'cash', category: 'general' })
+    const b = await createBill(v.id, { lines: [{ serviceId: consultationServiceId('clinic-sunrise'), qty: 1 }], discountPercent: 0 })
+    await takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: b.patientNetPaise }] })
+    const c = await handOver()
+    await loginAs('accounts')
+    await decideClosing(c.id, true)
+    await closeDay(today)
+
+    // A cash refund would need to go into today's drawer, but today is closed.
+    await expect(cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'cash' })).rejects.toMatchObject({ code: 'day_closed' })
+
+    // Moving it to advance instead touches no cash at all, so the closed day doesn't block it.
+    const cancelled = await cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'advance' })
+    expect(cancelled.status).toBe('cancelled')
+    expect(cancelled.receipts.every((r) => r.kind !== 'refund')).toBe(true) // only the original payment, no refund receipt
+    expect((await getAdvanceBalance('pt-009')).advancePaise).toBe(before + b.patientNetPaise)
   })
 })

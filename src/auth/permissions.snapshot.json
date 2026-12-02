@@ -366,6 +366,24 @@
     "action": "view"
   },
   {
+    "code": "opd.creditNotes.approve",
+    "module": "opd",
+    "screen": "creditNotes",
+    "action": "approve"
+  },
+  {
+    "code": "opd.creditNotes.create",
+    "module": "opd",
+    "screen": "creditNotes",
+    "action": "create"
+  },
+  {
+    "code": "opd.creditNotes.view",
+    "module": "opd",
+    "screen": "creditNotes",
+    "action": "view"
+  },
+  {
     "code": "opd.dayEnd.approve",
     "module": "opd",
     "screen": "dayEnd",
@@ -484,6 +502,12 @@
     "module": "opd",
     "screen": "registration",
     "action": "view"
+  },
+  {
+    "code": "opd.settlement.create",
+    "module": "opd",
+    "screen": "settlement",
+    "action": "create"
   },
   {
     "code": "opd.settlement.view",

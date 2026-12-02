@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { listBills } from '@/api/billing'
+import { getBill, listBills } from '@/api/billing'
 import { listVisits } from '@/api/visits'
 import { AppProviders } from '@/app/providers'
 import { createQueryClient } from '@/app/queryClient'
@@ -61,6 +61,21 @@ describe('prints (UI)', () => {
     expect(screen.getByText(/^Rupees .* Only$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '80 mm' }))
     expect(screen.getByRole('button', { name: '80 mm' })).toHaveAttribute('data-variant', 'filled')
+  })
+
+  it('finds a receipt in the reprint-search screen and prints it with a duplicate mark', async () => {
+    await loginAs('cashier')
+    const paid = (await listBills()).rows.find((b) => b.status === 'paid' && b.paidPaise > 0)!
+    const bill = await getBill(paid.id)
+    const receipt = bill.receipts[0]!
+
+    renderRoute('/opd/receipts')
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Bill no.' }), paid.billNo)
+    expect(await screen.findByText(receipt.receiptNo)).toBeInTheDocument()
+
+    renderRoute(`/print/receipt-slip/${receipt.id}?size=a5&duplicate=1`)
+    expect(await screen.findByText('DUPLICATE COPY')).toBeInTheDocument()
+    expect(screen.getByText(/^Rupees .* Only$/)).toBeInTheDocument()
   })
 
   it('prints the token slip without the app menu', async () => {

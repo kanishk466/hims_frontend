@@ -5,7 +5,7 @@
  */
 import { todayIST } from '@/lib/dates'
 import type { SupervisorPinInput } from '@/types/auth'
-import type { Bill, BillDraftLine, BillLine, BillView, PaymentInput, PaymentResult, PayLaterInput, VisitRow } from '@/types/opd'
+import type { Bill, BillDraftLine, BillLine, BillNote, BillView, CancelBillInput, CreditNoteInput, DebitNoteInput, PatientBrief, PaymentInput, PaymentResult, PayLaterInput, VisitRow } from '@/types/opd'
 import { request } from './client'
 
 export interface BillingContext {
@@ -68,11 +68,13 @@ export function payLater(billId: string, input: PayLaterInput): Promise<BillView
 }
 
 /**
- * Cancel with a reason (OPD-05): the bill stays, marked cancelled; a paid bill gets a
- * refund receipt. Same day only, unless the user is a Clinic Admin.
+ * Cancel with a reason (OPD-05): the bill stays, marked cancelled; a paid bill's money
+ * comes back either as a refund receipt (`refundTo: 'cash'`, the default) or straight into
+ * the patient's advance with no cash movement at all (`refundTo: 'advance'`, P1 §5.7). Same
+ * day only, unless the user is a Clinic Admin.
  */
-export function cancelBill(billId: string, reason: string): Promise<BillView> {
-  return request(`/opd/billing/${billId}/cancel`, { method: 'POST', body: { reason } })
+export function cancelBill(billId: string, input: CancelBillInput): Promise<BillView> {
+  return request(`/opd/billing/${billId}/cancel`, { method: 'POST', body: input })
 }
 
 export function getBill(id: string): Promise<BillView> {
@@ -105,4 +107,41 @@ export function listBills(date = todayIST()): Promise<{ rows: BillListRow[]; col
 
 export function findBillByNo(billNo: string): Promise<BillView> {
   return request(`/opd/billing/by-no?billNo=${encodeURIComponent(billNo)}`)
+}
+
+/** P1 §5.5 — remove a service (pro rata on qty) or give a flat discount on the patient
+ *  share, after the bill is already made. Pending unless a supervisor PIN decides it at
+ *  creation (P1 §6 screen 6). */
+export function createCreditNote(billId: string, input: CreditNoteInput): Promise<BillNote> {
+  return request(`/opd/billing/${billId}/credit-notes`, { method: 'POST', body: input })
+}
+
+/** P1 §5.6 — add a missed charge after the bill is made. No pending state: already needs
+ *  `opd.creditNotes.approve` to create, so it takes effect immediately. */
+export function createDebitNote(billId: string, input: DebitNoteInput): Promise<BillNote> {
+  return request(`/opd/billing/${billId}/debit-notes`, { method: 'POST', body: input })
+}
+
+/** Approve or reject a pending credit note (P1 §6 screen 7). */
+export function decideNote(noteId: string, approve: boolean, reason?: string): Promise<BillNote> {
+  return request(`/opd/billing/credit-notes/${noteId}/decide`, { method: 'POST', body: { approve, reason } })
+}
+
+/** P1 §6 screen 7 — the two genuinely pending states: a discount above the requester's own
+ *  limit, and a credit note. */
+export function getApprovalsInbox(): Promise<{ discounts: BillView[]; creditNotes: (BillNote & { billNo: string })[] }> {
+  return request('/opd/billing/approvals')
+}
+
+export interface NotePrintView {
+  clinic: { name: string; legalName: string; addressLine: string; city: string; pinCode: string; phone: string; email?: string; logoDataUrl?: string; registrationNo: string }
+  patient: PatientBrief
+  bill: { id: string; billNo: string }
+  note: BillNote
+  printedAt: string
+}
+
+/** P1 §6 screen 9 — the printable slip for a credit or debit note. */
+export function getNotePrintView(noteId: string): Promise<NotePrintView> {
+  return request(`/opd/billing/notes/${noteId}/print-view`)
 }

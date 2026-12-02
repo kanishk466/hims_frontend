@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Table, Text, Title } from '@mantine/core'
-import { IconCalendarPlus, IconId, IconPencil, IconShieldCheck, IconUserCheck } from '@tabler/icons-react'
+import { IconCalendarPlus, IconId, IconPencil, IconReceipt, IconShieldCheck, IconUserCheck } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -75,6 +75,11 @@ export function PatientDetailPage() {
           <Can permission="opd.registration.print">
             <Button variant="default" leftSection={<IconId size={16} />} component="a" href={`/print/uhid/${p.id}`} target="_blank">
               UHID card
+            </Button>
+          </Can>
+          <Can permission="opd.settlement.view">
+            <Button variant="default" leftSection={<IconReceipt size={16} />} component={Link} to={`/opd/patients/${p.id}/account`}>
+              Account
             </Button>
           </Can>
           <Can permission="opd.advance.create">

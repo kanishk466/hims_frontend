@@ -75,6 +75,10 @@ export interface MyCounter {
   from: IsoDateTime | null
   byMode: ModeTotal[]
   refundsPaise: Paise
+  /** P1 §5.8: the same receipts re-summed by kind, alongside refundsPaise. */
+  paymentsPaise: Paise
+  advanceDepositsPaise: Paise
+  advanceRefundsPaise: Paise
   cashSystemPaise: Paise
   tolerancePaise: Paise
   /** The latest closings by me (rejected ones need a recount). */
@@ -97,6 +101,10 @@ export interface DayEndView {
   cashiers: DayEndCashier[]
   byMode: ModeTotal[]
   refundsPaise: Paise
+  /** P1 §5.8: the day's receipts re-summed by kind, alongside refundsPaise. */
+  paymentsPaise: Paise
+  advanceDepositsPaise: Paise
+  advanceRefundsPaise: Paise
   bills: { count: number; grossPaise: Paise; discountPaise: Paise; panelPaise: Paise; cancelled: number; cancelledPaise: Paise }
   openVisits: number
   /** Why the day cannot be closed yet (empty = can close). */

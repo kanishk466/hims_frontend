@@ -43,10 +43,13 @@ export const PERMISSION_CATALOGUE = [
       { key: 'queue', label: 'Doctor queue', actions: ['view', 'edit'] },
       { key: 'tvDisplay', label: 'TV queue display', actions: ['view'] },
       { key: 'billing', label: 'Billing counter', actions: ['view', 'create', 'cancel', 'print', 'approve'] },
-      // Settlement's own 'create' (the Settle screen) lands in step 4; 'view' alone already
-      // backs the account strip (P1 §5.3/§6, step 3 — GET /opd/patients/:id/account).
-      { key: 'settlement', label: 'Patient settlement', actions: ['view'] },
+      { key: 'settlement', label: 'Patient settlement', actions: ['view', 'create'] },
       { key: 'advance', label: 'Patient advance', actions: ['view', 'create', 'approve'] },
+      // P1 §5.5/§5.6/§6 screens 6/7, step 5 — 'create' raises a credit note (pending unless a
+      // supervisor PIN decides it on the spot) or, held together with 'approve', a debit note
+      // (no pending state — approve is already needed to create one). 'approve' alone also
+      // decides a pending credit note from the approvals inbox.
+      { key: 'creditNotes', label: 'Credit/debit notes', actions: ['view', 'create', 'approve'] },
       { key: 'vitals', label: 'Vitals', actions: ['view', 'create', 'edit'] },
       { key: 'workbench', label: 'Doctor workbench', actions: ['view', 'create', 'edit'] },
       { key: 'prescription', label: 'e-Prescription', actions: ['view', 'create', 'edit', 'print'] },

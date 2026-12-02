@@ -2,8 +2,36 @@ import { Badge, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
 import { IconExternalLink } from '@tabler/icons-react'
 import { NavLink as RouterNavLink } from 'react-router-dom'
 import { usePermissions } from '@/auth/useCan'
-import { filterMenu } from '../menu'
+import { useApprovalsInbox } from '@/features/opd/queries'
+import { filterMenu, type MenuItem } from '../menu'
 import { READY_SCREENS } from '../screens'
+
+/** Count of items waiting in the Approvals inbox, shown as a badge on that menu entry.
+ *  Only mounted for the 'approvals' item, which only renders at all for someone who holds
+ *  one of its permissions — so this never fires the query for a user without any of them. */
+function ApprovalsBadge() {
+  const { data } = useApprovalsInbox()
+  const count = (data?.discounts.length ?? 0) + (data?.creditNotes.length ?? 0)
+  if (!count) return null
+  return (
+    <Badge size="xs" variant="filled" color="red" circle>
+      {count}
+    </Badge>
+  )
+}
+
+function itemRightSection(item: MenuItem) {
+  if (item.fullScreen) return <IconExternalLink size={14} stroke={1.6} />
+  if (!READY_SCREENS.has(item.key)) {
+    return (
+      <Badge size="xs" variant="light" color="gray">
+        step {item.step}
+      </Badge>
+    )
+  }
+  if (item.key === 'approvals') return <ApprovalsBadge />
+  return null
+}
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const perms = usePermissions()
@@ -28,15 +56,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   leftSection={<Icon size={18} stroke={1.6} />}
                   target={item.fullScreen ? '_blank' : undefined}
                   data-tour={`nav-${item.key}`}
-                  rightSection={
-                    item.fullScreen ? (
-                      <IconExternalLink size={14} stroke={1.6} />
-                    ) : READY_SCREENS.has(item.key) ? null : (
-                      <Badge size="xs" variant="light" color="gray">
-                        step {item.step}
-                      </Badge>
-                    )
-                  }
+                  rightSection={itemRightSection(item)}
                   onClick={onNavigate}
                   styles={{ root: { borderRadius: 'var(--mantine-radius-sm)' } }}
                 />

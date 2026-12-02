@@ -2,13 +2,13 @@
 import { http, type HttpHandler } from 'msw'
 import { todayIST } from '@/lib/dates'
 import { checkDiscount, splitLines } from '@/lib/opd/billSplit'
-import { nextBillNo, nextReceiptNo } from '@/mock/numbers'
+import { nextBillNo, nextCreditNoteNo, nextDebitNoteNo, nextReceiptNo } from '@/mock/numbers'
 import type { SupervisorPinInput, User } from '@/types/auth'
-import type { Bill, BillAllocation, BillDraftLine, BillLine, CreditApproval, Receipt, Visit } from '@/types/opd'
-import { payLaterInputSchema, paymentInputSchema } from '@/types/opd'
+import type { Bill, BillAllocation, BillDraftLine, BillLine, BillNote, BillNoteLine, CreditApproval, Receipt, Visit } from '@/types/opd'
+import { cancelBillInputSchema, creditNoteInputSchema, debitNoteInputSchema, decideNoteInputSchema, payLaterInputSchema, paymentInputSchema } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, notFound, requireClinic, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
-import { activeDayClose, advanceBalanceOf, brief, consultServiceOf, label, payerName, priceFor, settingsOf, toRow } from './opdCommon.js'
+import { activeDayClose, advanceBalanceOf, applyClearance, brief, consultServiceOf, label, payerName, priceFor, settingsOf, toRow } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
 import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
@@ -130,24 +130,6 @@ function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPrev
  *  actually collected. Callers set bill.status/clearance themselves before calling this
  *  (P1 §5.1/§5.2 — it must also run for a credit-approved, not-fully-paid bill, which is
  *  not "paid"). */
-function applyClearance(ctx: RequestContext, bill: Bill) {
-  const v = ctx.db.visits.find((x) => x.id === bill.visitId)!
-  for (const l of bill.lines) {
-    if (l.orderId) {
-      const o = ctx.db.orders.find((x) => x.id === l.orderId)
-      if (o) {
-        o.status = 'billed'
-        o.billId = bill.id
-      }
-    }
-  }
-  if (bill.lines.some((l) => l.serviceId === consultServiceOf(v.clinicId))) v.consultPaid = true
-  if (v.status === 'checkedIn') {
-    v.status = 'billed'
-    v.history.push({ at: nowIso(), by: ctx.user.name, action: `Billed ${bill.billNo}` })
-  }
-}
-
 function view(ctx: RequestContext, b: Bill) {
   const v = ctx.db.visits.find((x) => x.id === b.visitId)!
   const p = ctx.db.patients.find((x) => x.id === b.patientId)!
@@ -181,6 +163,58 @@ function assertCanTouchBillDay(ctx: RequestContext, billCreatedAt: string) {
   const closed = activeDayClose(ctx.db, requireClinic(ctx), date)
   if (closed && !ctx.permissions.has('opd.dayEnd.approve')) {
     throw new ApiError(403, 'day_closed', `This bill is from ${date}, which is closed. Only Accounts can cancel it; the refund goes into today's cash.`)
+  }
+}
+
+/** How much of one bill line has already been credited by approved credit notes — a line
+ *  can be credited piecemeal, but never more than its own qty in total (P1 §5.5, T5). */
+function creditedQtyOf(ctx: RequestContext, billId: string, billLineId: string): number {
+  return ctx.db.billNotes
+    .filter((n) => n.billId === billId && n.kind === 'credit' && n.status === 'approved')
+    .reduce((sum, n) => sum + n.lines.filter((l) => l.billLineId === billLineId).reduce((s, l) => s + l.qty, 0), 0)
+}
+
+/** The §5.5 approval side-effects, shared by an on-the-spot approval at creation and by a
+ *  later decideNote approval: move the bill's adjustment, park any excess (an already-paid
+ *  bill credited past zero) back in the patient's advance, clear the bill if it reaches zero,
+ *  and un-charge a fully-credited line's order (same rule workbench's cancelOrder enforces
+ *  the other way: "already billed, cancel it on the bill instead"). */
+function applyApprovedCreditNote(ctx: RequestContext, bill: Bill, note: BillNote) {
+  const at = nowIso()
+  bill.adjustmentPaise = (bill.adjustmentPaise ?? 0) - note.patientPaise
+  const newBalance = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+  if (newBalance < 0) {
+    const excess = -newBalance
+    bill.paidPaise -= excess
+    ctx.db.billAllocations.push({
+      id: crypto.randomUUID(),
+      clinicId: bill.clinicId,
+      patientId: bill.patientId,
+      billId: bill.id,
+      amountPaise: -excess,
+      source: 'advance',
+      receiptId: null,
+      noteId: note.id,
+      reason: `Credit note ${note.noteNo}: excess to advance`,
+      createdBy: ctx.user.id,
+      createdByName: ctx.user.name,
+      createdAt: at,
+    })
+    bill.status = 'paid'
+    bill.clearance = 'paid'
+  } else if (newBalance === 0) {
+    bill.status = 'paid'
+    bill.clearance = 'paid'
+  }
+  if (bill.status === 'paid') applyClearance(ctx, bill)
+  for (const l of note.lines) {
+    if (!l.billLineId) continue
+    const billLine = bill.lines.find((bl) => bl.id === l.billLineId)
+    if (!billLine?.orderId) continue
+    if (creditedQtyOf(ctx, bill.id, l.billLineId) >= billLine.qty) {
+      const o = ctx.db.orders.find((x) => x.id === billLine.orderId)
+      if (o && (o.status === 'ordered' || o.status === 'billed')) o.status = 'cancelled'
+    }
   }
 }
 
@@ -477,22 +511,46 @@ export const billingHandlers: HttpHandler[] = [
   }),
 
   http.post(url('/opd/billing/:id/cancel'), async ({ request, params }) => {
-    const { reason } = (await request.json()) as { reason: string }
+    const raw = await request.json()
     return respond(() => {
       const ctx = authenticateFromRequest(request)
       requirePermission(ctx, 'opd.billing.cancel')
+      const data = validate(cancelBillInputSchema, raw)
       const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
-      if (!reason.trim()) throw new ApiError(400, 'invalid', 'Choose a reason.', { reason: 'Choose a reason' })
       if (bill.status === 'cancelled') throw new ApiError(409, 'state', 'Already cancelled.')
       const isAdmin = ctx.db.roles.some((r) => ctx.user.roleIds.includes(r.id) && r.templateKey === 'admin')
       assertCanTouchBillDay(ctx, bill.createdAt)
-      if (bill.paidPaise > 0) assertDayOpen(ctx, bill.clinicId)
+      // P1 §5.8: a closed day blocks "cash refunds from cancellations" specifically — a
+      // refundTo 'advance' cancellation moves no cash at all, so (like a credit/debit note)
+      // it's allowed even on a closed day.
+      if (bill.paidPaise > 0 && data.refundTo === 'cash') assertDayOpen(ctx, bill.clinicId)
       const closedDay = !!activeDayClose(ctx.db, bill.clinicId, todayIST(new Date(bill.createdAt)))
       if (settingsOf(ctx.db, bill.clinicId).billCancelSameDayOnly && todayIST(new Date(bill.createdAt)) !== todayIST() && !isAdmin && !closedDay) {
         throw new ApiError(403, 'not_same_day', 'Bills from earlier days can be cancelled only by the Clinic Admin.')
       }
       const at = nowIso()
-      if (bill.paidPaise > 0) {
+      // Keep paidPaise = SUM(allocations) holding true going forward too (P1 §3.1, T10): a
+      // cancellation takes its earlier allocation(s) back off the bill in full, either as a
+      // cash refund (today's behaviour) or — P1 §5.7 — as money returned to the patient's
+      // advance instead, with no cash movement at all (same idea as a credit note's overpaid
+      // excess, step 5).
+      if (bill.paidPaise > 0 && data.refundTo === 'advance') {
+        const advanceAlloc: BillAllocation = {
+          id: crypto.randomUUID(),
+          clinicId: bill.clinicId,
+          patientId: bill.patientId,
+          billId: bill.id,
+          amountPaise: -bill.paidPaise,
+          source: 'advance',
+          receiptId: null,
+          noteId: null,
+          reason: `Bill ${bill.billNo} cancelled: refunded to advance`,
+          createdBy: ctx.user.id,
+          createdByName: ctx.user.name,
+          createdAt: at,
+        }
+        ctx.db.billAllocations.push(advanceAlloc)
+      } else if (bill.paidPaise > 0) {
         const refund: Receipt = {
           id: crypto.randomUUID(),
           clinicId: bill.clinicId,
@@ -507,9 +565,6 @@ export const billingHandlers: HttpHandler[] = [
           at,
         }
         ctx.db.receipts.push(refund)
-        // Keeps paidPaise = SUM(allocations) holding for every cancellation from here on — a
-        // direct, minimal consequence of the ledger model now being live (refundTo: 'advance'
-        // is step 6's job, not this).
         const refundAlloc: BillAllocation = {
           id: crypto.randomUUID(),
           clinicId: bill.clinicId,
@@ -527,7 +582,7 @@ export const billingHandlers: HttpHandler[] = [
         ctx.db.billAllocations.push(refundAlloc)
       }
       bill.status = 'cancelled'
-      bill.cancelReason = reason.trim()
+      bill.cancelReason = data.reason.trim()
       bill.cancelledBy = ctx.user.name
       bill.cancelledAt = at
       // Orders become chargeable again; the consultation is unpaid again.
@@ -540,11 +595,273 @@ export const billingHandlers: HttpHandler[] = [
         v.consultPaid = false
         if (v.status === 'billed') v.status = 'checkedIn'
       }
-      v.history.push({ at, by: ctx.user.name, action: `Bill ${bill.billNo} cancelled: ${reason.trim()}` })
-      writeAudit(ctx, { action: 'cancel', entity: 'bill', entityId: bill.id, summary: `Cancelled bill ${bill.billNo} (₹${(bill.grossPaise / 100).toFixed(2)}): ${reason.trim()}${bill.paidPaise ? `; refunded ₹${(bill.paidPaise / 100).toFixed(2)}` : ''}` })
+      v.history.push({ at, by: ctx.user.name, action: `Bill ${bill.billNo} cancelled: ${data.reason.trim()}` })
+      writeAudit(ctx, {
+        action: 'cancel',
+        entity: 'bill',
+        entityId: bill.id,
+        summary: `Cancelled bill ${bill.billNo} (₹${(bill.grossPaise / 100).toFixed(2)}): ${data.reason.trim()}${bill.paidPaise ? `; ${data.refundTo === 'advance' ? 'moved' : 'refunded'} ₹${(bill.paidPaise / 100).toFixed(2)}${data.refundTo === 'advance' ? ' to advance' : ''}` : ''}`,
+      })
       return view(ctx, bill)
     })
   }),
+
+  // P1 §5.5/§6 screen 6 — remove a service (pro rata on qty) or give a flat discount on the
+  // patient share, after the bill is already made. Pending unless a supervisor PIN decides
+  // it on the spot (the approver can never be the requester — verifySupervisorCredentials
+  // enforces this the same way a discount override does).
+  http.post(url('/opd/billing/:id/credit-notes'), async ({ request, params }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.creditNotes.create')
+      const data = validate(creditNoteInputSchema, raw)
+      const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
+      if (bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is cancelled.`)
+
+      const noteLines: BillNoteLine[] = []
+      let patientPaise = 0
+      let panelPaise = 0
+      let discountPaise: number | null = null
+      if (data.lines?.length) {
+        for (const l of data.lines) {
+          const billLine = bill.lines.find((bl) => bl.id === l.billLineId)
+          if (!billLine) throw new ApiError(400, 'invalid', 'That bill line was not found on this bill.')
+          const already = creditedQtyOf(ctx, bill.id, l.billLineId)
+          if (already + l.qty > billLine.qty) throw new ApiError(400, 'amount', `Only ${billLine.qty - already} of ${billLine.name} is left to credit on ${bill.billNo}.`)
+          const linePatientPaise = Math.round((billLine.patientPaise * l.qty) / billLine.qty)
+          const linePanelPaise = Math.round((billLine.panelPaise * l.qty) / billLine.qty)
+          noteLines.push({
+            billLineId: l.billLineId,
+            serviceId: billLine.serviceId,
+            name: billLine.name,
+            qty: l.qty,
+            amountPaise: Math.round((billLine.amountPaise * l.qty) / billLine.qty),
+            panelPaise: linePanelPaise,
+            patientPaise: linePatientPaise,
+          })
+          patientPaise += linePatientPaise
+          panelPaise += linePanelPaise
+        }
+      } else {
+        discountPaise = data.discountPaise!
+        const chargedToPatient = bill.patientNetPaise + (bill.adjustmentPaise ?? 0)
+        if (discountPaise > chargedToPatient) throw new ApiError(400, 'amount', `Only ₹${(chargedToPatient / 100).toFixed(2)} is left on the patient share of ${bill.billNo}.`)
+        patientPaise = discountPaise
+      }
+
+      let approver: { id: string; name: string } | null = null
+      if (data.supervisorOverride) {
+        const supervisor = verifySupervisorCredentials(ctx, data.supervisorOverride, 'opd.creditNotes.approve')
+        approver = { id: supervisor.id, name: supervisor.name }
+      }
+      const status: BillNote['status'] = approver ? 'approved' : 'pending'
+      const at = nowIso()
+      const note: BillNote = {
+        id: crypto.randomUUID(),
+        clinicId: bill.clinicId,
+        patientId: bill.patientId,
+        billId: bill.id,
+        noteNo: nextCreditNoteNo(ctx.db, bill.clinicId, todayIST()),
+        kind: 'credit',
+        lines: noteLines,
+        discountPaise,
+        patientPaise,
+        panelPaise,
+        reason: data.reason,
+        status,
+        requestedBy: ctx.user.id,
+        requestedByName: ctx.user.name,
+        decidedBy: approver?.id ?? null,
+        decidedByName: approver?.name ?? null,
+        decidedAt: approver ? at : null,
+        createdAt: at,
+      }
+      ctx.db.billNotes.push(note)
+      if (status === 'approved') applyApprovedCreditNote(ctx, bill, note)
+      writeAudit(ctx, {
+        action: 'create',
+        entity: 'billNote',
+        entityId: note.id,
+        summary: `${note.noteNo}: ₹${(patientPaise / 100).toFixed(2)} credit note on ${bill.billNo} (${data.reason})${approver ? `, approved by ${approver.name} via PIN` : status === 'pending' ? ', awaiting approval' : ''}`,
+      })
+      return note
+    }, 201)
+  }),
+
+  // P1 §5.6/§6 screen 6 — add a missed charge after the bill is made. No pending state: the
+  // route itself requires opd.creditNotes.approve, so creating one already needed the approve
+  // permission and takes effect immediately, decided by the same person who raised it.
+  http.post(url('/opd/billing/:id/debit-notes'), async ({ request, params }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.creditNotes.approve')
+      const data = validate(debitNoteInputSchema, raw)
+      const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
+      if (bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is cancelled.`)
+      const v = ctx.db.visits.find((x) => x.id === bill.visitId)!
+      const panel = v.payerId !== 'cash' ? (ctx.db.panels.find((p) => p.id === v.payerId) ?? null) : null
+
+      const priced = data.lines.map((l) => {
+        const s = ctx.db.services.find((x) => x.id === l.serviceId && x.clinicId === bill.clinicId && x.active)
+        if (!s) throw new ApiError(400, 'invalid', 'A service on the debit note is not available.')
+        let rate: number
+        if (s.openPrice && l.ratePaise !== undefined) {
+          if (l.ratePaise < 0) throw new ApiError(400, 'invalid', 'Rate cannot be negative.')
+          rate = l.ratePaise
+        } else {
+          rate = priceFor(ctx.db, v, s.id).amountPaise
+        }
+        return { s, qty: l.qty, rate }
+      })
+      const split = splitLines(
+        priced.map((p) => ({ amountPaise: p.rate * p.qty, group: p.s.group })),
+        panel,
+      )
+      const noteLines: BillNoteLine[] = priced.map((p, i) => ({
+        serviceId: p.s.id,
+        name: p.s.name,
+        qty: p.qty,
+        amountPaise: p.rate * p.qty,
+        panelPaise: split[i]!.panelPaise,
+        patientPaise: split[i]!.patientPaise,
+      }))
+      const patientPaise = noteLines.reduce((s, l) => s + l.patientPaise, 0)
+      const panelPaise = noteLines.reduce((s, l) => s + l.panelPaise, 0)
+
+      const at = nowIso()
+      const note: BillNote = {
+        id: crypto.randomUUID(),
+        clinicId: bill.clinicId,
+        patientId: bill.patientId,
+        billId: bill.id,
+        noteNo: nextDebitNoteNo(ctx.db, bill.clinicId, todayIST()),
+        kind: 'debit',
+        lines: noteLines,
+        discountPaise: null,
+        patientPaise,
+        panelPaise,
+        reason: data.reason,
+        status: 'approved',
+        requestedBy: ctx.user.id,
+        requestedByName: ctx.user.name,
+        decidedBy: ctx.user.id,
+        decidedByName: ctx.user.name,
+        decidedAt: at,
+        createdAt: at,
+      }
+      ctx.db.billNotes.push(note)
+      bill.adjustmentPaise = (bill.adjustmentPaise ?? 0) + patientPaise
+      const newBalance = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
+      if (newBalance > 0 && bill.status === 'paid') bill.status = 'partlyPaid'
+      writeAudit(ctx, {
+        action: 'create',
+        entity: 'billNote',
+        entityId: note.id,
+        summary: `${note.noteNo}: ₹${(patientPaise / 100).toFixed(2)} debit note on ${bill.billNo} (${data.reason})`,
+      })
+      return note
+    }, 201)
+  }),
+
+  // Static-first, ahead of ':id/credit-notes' above and ':id' below — P1 §6 screen 7's
+  // approvals inbox decides a pending credit note from here (never a debit note — there's no
+  // pending debit note to decide). Mirrors decideDiscount: the requester can never decide
+  // their own note.
+  http.post(url('/opd/billing/credit-notes/:noteId/decide'), async ({ request, params }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.creditNotes.approve')
+      const data = validate(decideNoteInputSchema, raw)
+      const note = ctx.db.billNotes.find((n) => n.id === params.noteId && n.clinicId === ctx.clinicId) ?? notFound('Credit note')
+      if (note.status !== 'pending') throw new ApiError(409, 'not_pending', 'This note is not waiting for approval.')
+      if (data.approve && note.requestedBy === ctx.user.id) throw new ApiError(403, 'self', 'You cannot approve your own credit note request.')
+      const bill = findInClinic(ctx.db.bills, ctx, note.billId, 'Bill')
+      if (data.approve && bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is cancelled.`)
+      // Re-check the line room now, in case another note on the same line was approved
+      // between this one's creation and this decision (T5's "cannot exceed it in total").
+      if (data.approve) {
+        for (const l of note.lines) {
+          if (!l.billLineId) continue
+          const billLine = bill.lines.find((bl) => bl.id === l.billLineId)
+          if (!billLine) continue
+          const already = creditedQtyOf(ctx, bill.id, l.billLineId)
+          if (already + l.qty > billLine.qty) throw new ApiError(400, 'amount', `Only ${billLine.qty - already} of ${billLine.name} is left to credit on ${bill.billNo}.`)
+        }
+      }
+      note.status = data.approve ? 'approved' : 'rejected'
+      note.decidedBy = ctx.user.id
+      note.decidedByName = ctx.user.name
+      note.decidedAt = nowIso()
+      if (data.approve) applyApprovedCreditNote(ctx, bill, note)
+      writeAudit(ctx, {
+        action: data.approve ? 'approve' : 'reject',
+        entity: 'billNote',
+        entityId: note.id,
+        summary: `${data.approve ? 'Approved' : 'Rejected'} ${note.noteNo} (₹${(note.patientPaise / 100).toFixed(2)}) on ${bill.billNo}${data.reason ? `: ${data.reason}` : ''}`,
+      })
+      return note
+    })
+  }),
+
+  // Static-first too — P1 §6 screen 7 "Approvals inbox": the two genuinely pending states in
+  // this system (a discount above the requester's limit, and a credit note). Outstanding,
+  // pay-later and advance refunds are synchronous allow-or-403 by design — nothing "pending"
+  // about them to list here.
+  //
+  // Returns both sections unconditionally; the page (ApprovalsInboxPage) is what decides
+  // which one a given viewer actually sees, via Can — someone who only holds
+  // opd.billing.approve (not opd.creditNotes.approve) still needs to fetch this to see their
+  // own pending discounts, and the reverse for a credit-notes-only approver, so the route
+  // opens for any of the three approve permissions (P1 frontend review fix #2).
+  http.get(url('/opd/billing/approvals'), ({ request }) =>
+    respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, ['opd.billing.approve', 'opd.creditNotes.approve', 'opd.advance.approve'])
+      const clinicId = requireClinic(ctx)
+      const discounts = ctx.db.bills
+        .filter((b) => b.clinicId === clinicId && b.discount?.status === 'pending')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((b) => view(ctx, b))
+      const pendingNotes = ctx.db.billNotes.filter((n) => n.clinicId === clinicId && n.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      const creditNotes = pendingNotes.map((n) => ({ ...n, billNo: ctx.db.bills.find((b) => b.id === n.billId)?.billNo ?? '?' }))
+      return { discounts, creditNotes }
+    }),
+  ),
+
+  // Static-first too — P1 §6 screen 9's credit/debit-note print. Read-only, no "duplicate"
+  // concept here (unlike the receipt reprint-search flow): a note isn't re-printed through a
+  // search, it's printed from the bill it's on.
+  http.get(url('/opd/billing/notes/:noteId/print-view'), ({ request, params }) =>
+    respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.billing.print')
+      const clinicId = requireClinic(ctx)
+      const note = ctx.db.billNotes.find((n) => n.id === params.noteId && n.clinicId === clinicId) ?? notFound('Note')
+      const bill = ctx.db.bills.find((b) => b.id === note.billId && b.clinicId === clinicId) ?? notFound('Bill')
+      const patient = ctx.db.patients.find((p) => p.id === note.patientId && p.clinicId === clinicId) ?? notFound('Patient')
+      const c = ctx.db.clinics.find((x) => x.id === clinicId)!
+      return {
+        clinic: {
+          name: c.name,
+          legalName: c.legalName,
+          addressLine: c.addressLine,
+          city: c.city,
+          pinCode: c.pinCode,
+          phone: c.phone,
+          email: c.email,
+          logoDataUrl: c.logoDataUrl,
+          registrationNo: c.registrationNo,
+        },
+        patient: brief(ctx.db, patient),
+        bill: { id: bill.id, billNo: bill.billNo },
+        note,
+        printedAt: nowIso(),
+      }
+    }),
+  ),
 
   http.get(url('/opd/billing/by-no'), ({ request }) =>
     respond(() => {

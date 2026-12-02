@@ -151,6 +151,8 @@ function CountForm({ mine }: { mine: MyCounter }) {
           <Title order={4}>Count your cash</Title>
           <Text size="sm" c="dimmed">
             {mine.receiptsCount} receipts since {mine.from ? formatDateTime(mine.from) : '—'}
+            {mine.advanceDepositsPaise ? ` · advance deposits ${formatINR(mine.advanceDepositsPaise)}` : ''}
+            {mine.advanceRefundsPaise ? ` · advance refunds ${formatINR(mine.advanceRefundsPaise)}` : ''}
             {mine.refundsPaise ? ` · refunds ${formatINR(mine.refundsPaise)}` : ''}
           </Text>
         </div>
@@ -438,6 +440,15 @@ function Totals({ view }: { view: DayEndView }) {
       </Grid.Col>
       <Grid.Col span={{ base: 6, md: 3 }}>
         <Stat label="Refunds" value={formatINR(view.refundsPaise)} />
+      </Grid.Col>
+      <Grid.Col span={{ base: 6, md: 3 }}>
+        <Stat label="Payments" value={formatINR(view.paymentsPaise)} />
+      </Grid.Col>
+      <Grid.Col span={{ base: 6, md: 3 }}>
+        <Stat label="Advance deposits" value={formatINR(view.advanceDepositsPaise)} />
+      </Grid.Col>
+      <Grid.Col span={{ base: 6, md: 3 }}>
+        <Stat label="Advance refunds" value={formatINR(view.advanceRefundsPaise)} />
       </Grid.Col>
     </Grid>
   )

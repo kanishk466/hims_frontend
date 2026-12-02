@@ -9,8 +9,10 @@ import { SchedulesPage } from '@/features/masters/SchedulesPage'
 import { ServicesPage } from '@/features/masters/ServicesPage'
 import { ValueListsPage } from '@/features/masters/ValueListsPage'
 import { AppointmentsPage } from '@/features/opd/AppointmentsPage'
+import { ApprovalsInboxPage } from '@/features/opd/ApprovalsInboxPage'
 import { BillingPage } from '@/features/opd/BillingPage'
 import { CheckInPage } from '@/features/opd/CheckInPage'
+import { ReceiptReprintPage } from '@/features/opd/ReceiptReprintPage'
 import { DayEndPage } from '@/features/dayEnd/DayEndPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { EmergencyPage } from '@/features/opd/EmergencyPage'
@@ -48,6 +50,8 @@ export const SCREENS: Record<string, ReactNode> = {
   queue: <QueuePage />,
   tv: <TvPage />,
   billing: <BillingPage />,
+  approvals: <ApprovalsInboxPage />,
+  receipts: <ReceiptReprintPage />,
   vitals: <VitalsPage />,
   emergency: <EmergencyPage />,
   dayEnd: <DayEndPage />,

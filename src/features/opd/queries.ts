@@ -1,10 +1,27 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { bookAppointment, cancelAppointment, getDaySlots, listAppointments, rescheduleAppointment } from '@/api/appointments'
-import { cancelBill, createBill, decideDiscount, getBill, getBillingContext, listBills, payLater, previewBill, takePayment, type BillDraft } from '@/api/billing'
+import {
+  cancelBill,
+  createBill,
+  createCreditNote,
+  createDebitNote,
+  decideDiscount,
+  decideNote,
+  getApprovalsInbox,
+  getBill,
+  getBillingContext,
+  getNotePrintView,
+  listBills,
+  payLater,
+  previewBill,
+  takePayment,
+  type BillDraft,
+} from '@/api/billing'
 import { addAddendum, cancelOrder, completeConsultation, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
 import { confirmTemporaryPatient, getEmergencyContext, mergeTemporaryPatient, recordMlc, registerEmergency } from '@/api/emergency'
-import { depositAdvance, getAdvanceBalance, getPatientAccount, refundAdvance } from '@/api/ledger'
+import { depositAdvance, getAdvanceBalance, getPatientAccount, getStatementView, refundAdvance, settle } from '@/api/ledger'
 import { createPatient, getPatient, searchPatients, updatePatient, verifyAbha } from '@/api/patients'
+import { getReceiptPrintView, searchReceipts, type ReceiptSearchFilters } from '@/api/receipts'
 import { getVitals, saveVitals } from '@/api/vitals'
 import { sendMessage, type SendMessageInput } from '@/api/messages'
 import {
@@ -23,10 +40,10 @@ import {
   tvBoard,
   type VisitQuery,
 } from '@/api/visits'
-import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CheckInInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, VitalsInput } from '@/types/opd'
+import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CancelBillInput, CheckInInput, CreditNoteInput, DebitNoteInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, SettleInput, VitalsInput } from '@/types/opd'
 
 /** Every OPD change can affect lists on other screens: refresh the OPD queries together. */
-const OPD_KEYS = ['visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account']
+const OPD_KEYS = ['visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account', 'approvals', 'receipts']
 function useOpdRefresh() {
   const qc = useQueryClient()
   return () => {
@@ -87,7 +104,20 @@ export const useCreateBill = () => useOpdMutation(({ visitId, draft }: { visitId
 export const useTakePayment = () => useOpdMutation(({ billId, input }: { billId: string; input: PaymentInput }) => takePayment(billId, input))
 export const usePayLater = () => useOpdMutation(({ billId, input }: { billId: string; input: PayLaterInput }) => payLater(billId, input))
 export const useDecideDiscount = () => useOpdMutation(({ billId, approve }: { billId: string; approve: boolean }) => decideDiscount(billId, approve))
-export const useCancelBill = () => useOpdMutation(({ billId, reason }: { billId: string; reason: string }) => cancelBill(billId, reason))
+export const useCancelBill = () => useOpdMutation(({ billId, input }: { billId: string; input: CancelBillInput }) => cancelBill(billId, input))
+
+/* Credit/debit notes + approvals inbox (P1 §5.5/§5.6/§6 screens 6/7) */
+export const useCreateCreditNote = () => useOpdMutation(({ billId, input }: { billId: string; input: CreditNoteInput }) => createCreditNote(billId, input))
+export const useCreateDebitNote = () => useOpdMutation(({ billId, input }: { billId: string; input: DebitNoteInput }) => createDebitNote(billId, input))
+export const useDecideNote = () => useOpdMutation(({ noteId, approve, reason }: { noteId: string; approve: boolean; reason?: string }) => decideNote(noteId, approve, reason))
+export const useApprovalsInbox = () => useQuery({ queryKey: ['approvals'], queryFn: getApprovalsInbox })
+export const useNotePrintView = (noteId: string | null | undefined) => useQuery({ queryKey: ['notes', 'print', noteId], queryFn: () => getNotePrintView(noteId!), enabled: !!noteId })
+
+/* Receipt reprint search (P1 §6 screen 8) */
+export const useSearchReceipts = (filters: ReceiptSearchFilters) =>
+  useQuery({ queryKey: ['receipts', 'search', filters], queryFn: () => searchReceipts(filters), enabled: Object.values(filters).some(Boolean) })
+export const useReceiptPrintView = (receiptId: string | null | undefined, duplicate = false) =>
+  useQuery({ queryKey: ['receipts', 'print', receiptId, duplicate], queryFn: () => getReceiptPrintView(receiptId!, duplicate), enabled: !!receiptId })
 
 /* Patient ledger (P1 §5.3/§5.4): advance + the account summary behind the account strip */
 export const useAdvanceBalance = (patientId: string | null | undefined) =>
@@ -96,6 +126,9 @@ export const usePatientAccount = (patientId: string | null | undefined) =>
   useQuery({ queryKey: ['account', patientId], queryFn: () => getPatientAccount(patientId!), enabled: !!patientId })
 export const useDepositAdvance = () => useOpdMutation(({ patientId, input }: { patientId: string; input: AdvanceDepositInput }) => depositAdvance(patientId, input))
 export const useRefundAdvance = () => useOpdMutation(({ patientId, input }: { patientId: string; input: AdvanceRefundInput }) => refundAdvance(patientId, input))
+export const useSettle = () => useOpdMutation(({ patientId, input }: { patientId: string; input: SettleInput }) => settle(patientId, input))
+export const useStatementView = (patientId: string | null | undefined) =>
+  useQuery({ queryKey: ['account', 'statement', patientId], queryFn: () => getStatementView(patientId!), enabled: !!patientId })
 
 /* Vitals */
 export const useVitals = (visitId: string | null) => useQuery({ queryKey: ['vitals', visitId], queryFn: () => getVitals(visitId!), enabled: !!visitId })

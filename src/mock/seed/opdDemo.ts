@@ -751,14 +751,45 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
         createdAt: minsAgo(60 * 24 * 4),
       }
       db.billNotes.push(cn)
+      // P1 §5.5 — apply the same side-effects createCreditNote/decideNote give an approved
+      // note: the bill was already fully paid, so the credited ₹50 becomes excess, parked
+      // back in Ramesh's advance rather than left as a negative balance.
+      creditBill.adjustmentPaise = (creditBill.adjustmentPaise ?? 0) - cn.patientPaise
+      const creditBalance = creditBill.patientNetPaise + creditBill.adjustmentPaise - creditBill.paidPaise
+      if (creditBalance < 0) {
+        const excess = -creditBalance
+        creditBill.paidPaise -= excess
+        const excessAlloc: BillAllocation = {
+          id: `alloc-cn-${creditBill.id}`,
+          clinicId,
+          patientId: creditPatient.id,
+          billId: creditBill.id,
+          amountPaise: -excess,
+          source: 'advance',
+          receiptId: null,
+          noteId: cn.id,
+          reason: `Credit note ${cn.noteNo}: excess to advance`,
+          createdBy: staff.admin,
+          createdByName: userName(staff.admin),
+          createdAt: minsAgo(60 * 24 * 3),
+        }
+        db.billAllocations.push(excessAlloc)
+        creditBill.status = 'paid'
+        creditBill.clearance = 'paid'
+      } else if (creditBalance === 0) {
+        creditBill.status = 'paid'
+        creditBill.clearance = 'paid'
+      }
     }
 
     // Debit note: additional consumable charge on Sunita Deshpande's paid follow-up from 15
-    // days ago, still awaiting approval.
+    // days ago. P1 §5.6 — a debit note has no pending state (creating one already needs
+    // opd.creditNotes.approve), so it's decided by the same person who raised it, at once.
     const debitPatient = named('Sunita Deshpande')
     const debitVisit = db.visits.find((v) => v.patientId === debitPatient.id && v.date === addDays(today, -15))
     const debitBill = debitVisit ? db.bills.find((b) => b.visitId === debitVisit.id) : undefined
     if (debitBill) {
+      const decidedAt = minsAgo(60 * 24 * 14)
       const dn: BillNote = {
         id: `note-debit-${debitBill.id}`,
         clinicId,
@@ -771,15 +802,18 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
         patientPaise: 3000,
         panelPaise: 0,
         reason: 'Dressing material used, not billed at the time',
-        status: 'pending',
-        requestedBy: staff.cashier,
-        requestedByName: userName(staff.cashier),
-        decidedBy: null,
-        decidedByName: null,
-        decidedAt: null,
-        createdAt: minsAgo(60 * 24 * 14),
+        status: 'approved',
+        requestedBy: 'user-accounts',
+        requestedByName: userName('user-accounts'),
+        decidedBy: 'user-accounts',
+        decidedByName: userName('user-accounts'),
+        decidedAt,
+        createdAt: decidedAt,
       }
       db.billNotes.push(dn)
+      debitBill.adjustmentPaise = (debitBill.adjustmentPaise ?? 0) + dn.patientPaise
+      const debitBalance = debitBill.patientNetPaise + debitBill.adjustmentPaise - debitBill.paidPaise
+      if (debitBalance > 0 && debitBill.status === 'paid') debitBill.status = 'partlyPaid'
     }
   }
 

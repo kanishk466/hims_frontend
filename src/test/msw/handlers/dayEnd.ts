@@ -18,11 +18,21 @@ function coveredIds(db: DbShape, clinicId: string): Set<string> {
   return new Set(db.cashClosings.filter((c) => c.clinicId === clinicId && c.status !== 'rejected').flatMap((c) => c.receiptIds))
 }
 
-function totalsByMode(db: DbShape, clinicId: string, receipts: Receipt[]): { byMode: ModeTotal[]; refundsPaise: number } {
+/** P1 §5.8: "Totals by mode include all receipt kinds; show separately: payments, advance
+ *  deposits, refunds, advance refunds." byMode itself is unchanged (every kind still folds
+ *  into its payment mode's system total); these four are the same receipts re-summed by kind,
+ *  for the day-end report's separate lines. */
+function totalsByMode(db: DbShape, clinicId: string, receipts: Receipt[]): { byMode: ModeTotal[]; refundsPaise: number; paymentsPaise: number; advanceDepositsPaise: number; advanceRefundsPaise: number } {
   const map = new Map<string, ModeTotal>()
   let refundsPaise = 0
+  let paymentsPaise = 0
+  let advanceDepositsPaise = 0
+  let advanceRefundsPaise = 0
   for (const r of receipts) {
     if (r.kind === 'refund') refundsPaise += -r.totalPaise
+    else if (r.kind === 'payment') paymentsPaise += r.totalPaise
+    else if (r.kind === 'advance') advanceDepositsPaise += r.totalPaise
+    else if (r.kind === 'advanceRefund') advanceRefundsPaise += -r.totalPaise
     for (const l of r.lines) {
       const m = map.get(l.mode) ?? { mode: l.mode, label: label(db, clinicId, 'paymentMode', l.mode), systemPaise: 0, count: 0 }
       m.systemPaise += l.amountPaise
@@ -32,7 +42,7 @@ function totalsByMode(db: DbShape, clinicId: string, receipts: Receipt[]): { byM
   }
   // Cash first, then the rest by amount.
   const byMode = [...map.values()].sort((a, b) => (a.mode === 'cash' ? -1 : b.mode === 'cash' ? 1 : b.systemPaise - a.systemPaise))
-  return { byMode, refundsPaise }
+  return { byMode, refundsPaise, paymentsPaise, advanceDepositsPaise, advanceRefundsPaise }
 }
 
 function openReceiptsOf(ctx: RequestContext, userId: string): Receipt[] {
@@ -57,7 +67,7 @@ function buildView(ctx: RequestContext, date: string) {
       closings: closings.filter((c) => c.cashierId === userId).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)),
     }
   })
-  const { byMode, refundsPaise } = totalsByMode(ctx.db, clinicId, dayReceipts)
+  const { byMode, refundsPaise, paymentsPaise, advanceDepositsPaise, advanceRefundsPaise } = totalsByMode(ctx.db, clinicId, dayReceipts)
   const bills = ctx.db.bills.filter((b) => b.clinicId === clinicId && dateOf(b.createdAt) === date)
   const cancelled = bills.filter((b) => b.status === 'cancelled')
   const live = bills.filter((b) => b.status !== 'cancelled')
@@ -78,6 +88,9 @@ function buildView(ctx: RequestContext, date: string) {
     cashiers: cashiers.sort((a, b) => a.name.localeCompare(b.name)),
     byMode,
     refundsPaise,
+    paymentsPaise,
+    advanceDepositsPaise,
+    advanceRefundsPaise,
     bills: {
       count: live.length,
       grossPaise: live.reduce((s, b) => s + b.grossPaise, 0),
@@ -100,12 +113,15 @@ export const dayEndHandlers: HttpHandler[] = [
       requirePermission(ctx, 'opd.dayEnd.create')
       const clinicId = requireClinic(ctx)
       const open = openReceiptsOf(ctx, ctx.user.id)
-      const { byMode, refundsPaise } = totalsByMode(ctx.db, clinicId, open)
+      const { byMode, refundsPaise, paymentsPaise, advanceDepositsPaise, advanceRefundsPaise } = totalsByMode(ctx.db, clinicId, open)
       return {
         receiptsCount: open.length,
         from: open[0]?.at ?? null,
         byMode,
         refundsPaise,
+        paymentsPaise,
+        advanceDepositsPaise,
+        advanceRefundsPaise,
         cashSystemPaise: byMode.find((m) => m.mode === 'cash')?.systemPaise ?? 0,
         tolerancePaise: settingsOf(ctx.db, clinicId).cashVarianceTolerancePaise,
         closings: ctx.db.cashClosings

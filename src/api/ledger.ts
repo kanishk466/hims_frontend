@@ -4,7 +4,7 @@
  * 3) and, from step 4, the full account page. Wired to the real backend's
  * PatientLedgerController (`opd/patients/:id/...`).
  */
-import type { AdvanceDepositInput, AdvanceRefundInput, Receipt } from '@/types/opd'
+import type { AdvanceDepositInput, AdvanceRefundInput, PatientBrief, Receipt, SettleInput } from '@/types/opd'
 import { request } from './client'
 
 export function getAdvanceBalance(patientId: string): Promise<{ advancePaise: number }> {
@@ -50,4 +50,45 @@ export interface PatientAccount {
 
 export function getPatientAccount(patientId: string): Promise<PatientAccount> {
   return request(`/opd/patients/${patientId}/account`)
+}
+
+/** P1 §5.3 — settle several of a patient's bills with one payment (P1 §6 screen 5). */
+export function settle(patientId: string, input: SettleInput): Promise<Receipt> {
+  return request(`/opd/patients/${patientId}/settle`, { method: 'POST', body: input })
+}
+
+export interface StatementReceipt {
+  receiptNo: string
+  kind: string
+  amountPaise: number
+  at: string
+  billNo: string | null
+}
+
+/** P1 §6 screen 9 — the printable patient statement. Mirrors the backend's own response
+ *  shape exactly, `clinic` included — but the statement print page sources clinic branding
+ *  from `useLetterhead()` instead (the same convention every other print page follows),
+ *  since this `clinic` sub-object is missing `state`/`gstin` that `Letterhead` needs. */
+export interface StatementView {
+  clinic: {
+    name: string
+    legalName: string
+    addressLine: string
+    city: string
+    pinCode: string
+    phone: string
+    email?: string
+    logoDataUrl?: string
+    registrationNo: string
+  }
+  patient: PatientBrief
+  outstandingPaise: number
+  advancePaise: number
+  bills: PatientAccountBill[]
+  receipts: StatementReceipt[]
+  printedAt: string
+}
+
+export function getStatementView(patientId: string): Promise<StatementView> {
+  return request(`/opd/patients/${patientId}/statement-view`)
 }

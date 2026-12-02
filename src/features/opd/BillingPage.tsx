@@ -1,8 +1,8 @@
-import { ActionIcon, Alert, Badge, Box, Button, Card, Divider, Grid, Group, Menu, Modal, NumberInput, PinInput, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Box, Button, Card, Divider, Grid, Group, Menu, Modal, NumberInput, PinInput, Radio, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
-import { IconAlertTriangle, IconCash, IconCheck, IconDots, IconMessage, IconPlus, IconPrinter, IconQrcode, IconTrash, IconX } from '@tabler/icons-react'
+import { IconAlertTriangle, IconCash, IconCheck, IconClipboardCheck, IconDots, IconMessage, IconMinus, IconPlus, IconPrinter, IconQrcode, IconTrash, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { BillDraft } from '@/api/billing'
 import type { SendMessageResult } from '@/api/messages'
 import { isApiError } from '@/api/client'
@@ -22,6 +22,7 @@ import { useIntegrationSettings } from '../setup/queries'
 import { PatientBadge } from './PatientBadge'
 import { useAdvanceBalance, useBillPreview, useBillingContext, useBills, useCancelBill, useCreateBill, useDecideDiscount, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
 import { AccountStrip } from './AccountStrip'
+import { CreditNoteModal, DebitNoteModal } from './CreditDebitNoteModal'
 import { MlcBadge } from './MlcBadge'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
@@ -44,6 +45,20 @@ export function BillingPage() {
             Collected today: <b>{formatINR(total)}</b>
             {Object.entries(bills?.collectedByMode ?? {}).map(([m, a]) => ` · ${modeLabel(m)} ${formatINR(a)}`)}
           </>
+        }
+        actions={
+          <Group gap="xs">
+            <Can permission="opd.billing.print">
+              <Button variant="default" leftSection={<IconPrinter size={16} />} component={Link} to="/opd/receipts">
+                Reprint receipt
+              </Button>
+            </Can>
+            <Can permission="opd.creditNotes.approve">
+              <Button variant="default" leftSection={<IconClipboardCheck size={16} />} component={Link} to="/opd/approvals">
+                Approvals inbox
+              </Button>
+            </Can>
+          </Group>
         }
       />
       <Can permission="opd.billing.approve">{(bills?.pendingApprovals ?? 0) > 0 && <ApprovalsCard />}</Can>
@@ -172,6 +187,8 @@ function BillingPanel({ visitId }: { visitId: string }) {
   const [payingLater, setPayingLater] = useState<BillView | null>(null)
   const [cancelling, setCancelling] = useState<BillView | null>(null)
   const [sending, setSending] = useState<BillView | null>(null)
+  const [crediting, setCrediting] = useState<BillView | null>(null)
+  const [debiting, setDebiting] = useState<BillView | null>(null)
   if (!ctx) return null
   const v = ctx.visit
 
@@ -230,7 +247,7 @@ function BillingPanel({ visitId }: { visitId: string }) {
                   </Button>
                 </Can>
               )}
-              <BillMenu bill={b} onCancel={() => setCancelling(b)} onSendReceipt={() => setSending(b)} />
+              <BillMenu bill={b} onCancel={() => setCancelling(b)} onSendReceipt={() => setSending(b)} onCredit={() => setCrediting(b)} onDebit={() => setDebiting(b)} />
             </Group>
           </Group>
           <Text size="xs" c="dimmed">
@@ -254,14 +271,17 @@ function BillingPanel({ visitId }: { visitId: string }) {
       {payingLater && <PayLaterModal bill={payingLater} onClose={() => setPayingLater(null)} />}
       {cancelling && <CancelBillModal bill={cancelling} onClose={() => setCancelling(null)} />}
       {sending && <SendReceiptModal bill={sending} onClose={() => setSending(null)} />}
+      {crediting && <CreditNoteModal bill={crediting} onClose={() => setCrediting(null)} />}
+      {debiting && <DebitNoteModal bill={debiting} onClose={() => setDebiting(null)} />}
     </Stack>
   )
 }
 
-function BillMenu({ bill, onCancel, onSendReceipt }: { bill: BillView; onCancel: () => void; onSendReceipt: () => void }) {
+function BillMenu({ bill, onCancel, onSendReceipt, onCredit, onDebit }: { bill: BillView; onCancel: () => void; onSendReceipt: () => void; onCredit: () => void; onDebit: () => void }) {
   const canCancel = useCan('opd.billing.cancel')
   const { data: integrations } = useIntegrationSettings()
   const canSend = (integrations?.smsEnabled || integrations?.whatsappEnabled) && bill.status === 'paid'
+  const notCancelled = bill.status !== 'cancelled'
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
@@ -283,7 +303,21 @@ function BillMenu({ bill, onCancel, onSendReceipt }: { bill: BillView; onCancel:
             Send receipt by SMS/WhatsApp
           </Menu.Item>
         )}
-        {canCancel && bill.status !== 'cancelled' && (
+        {notCancelled && (
+          <Can permission="opd.creditNotes.create">
+            <Menu.Item leftSection={<IconMinus size={16} />} onClick={onCredit}>
+              Credit note
+            </Menu.Item>
+          </Can>
+        )}
+        {notCancelled && (
+          <Can permission="opd.creditNotes.approve">
+            <Menu.Item leftSection={<IconPlus size={16} />} onClick={onDebit}>
+              Debit note
+            </Menu.Item>
+          </Can>
+        )}
+        {canCancel && notCancelled && (
           <Menu.Item leftSection={<IconX size={16} />} color="red" onClick={onCancel}>
             Cancel bill{bill.paidPaise ? ' and refund' : ''}
           </Menu.Item>
@@ -839,18 +873,35 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
   const { data: reasons } = useValueList('cancelReason')
   const cancel = useCancelBill()
   const [reason, setReason] = useState<string | null>(null)
+  const [refundTo, setRefundTo] = useState<'cash' | 'advance'>('cash')
   return (
     <Modal opened onClose={onClose} title={`Cancel bill ${bill.billNo}?`}>
       <Stack>
-        <Text size="sm">
-          The bill stays on record as cancelled.{bill.paidPaise ? ` A refund receipt of ${formatINR(bill.paidPaise)} is created: return the money to the patient.` : ''}
-        </Text>
+        <Text size="sm">The bill stays on record as cancelled.</Text>
+        {bill.paidPaise > 0 && (
+          <Radio.Group value={refundTo} onChange={(v) => setRefundTo(v as 'cash' | 'advance')} label={`${formatINR(bill.paidPaise)} was already paid — where should it go?`}>
+            <Group mt={4}>
+              <Radio value="cash" label="Refund in cash (a refund receipt)" />
+              <Radio value="advance" label="Patient's advance (no cash moves)" />
+            </Group>
+          </Radio.Group>
+        )}
         <Select label="Reason" withAsterisk data={(reasons ?? []).map((r) => ({ value: r.label, label: r.label }))} value={reason} onChange={setReason} data-autofocus />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Keep bill
           </Button>
-          <Button color="red" disabled={!reason} loading={cancel.isPending} onClick={() => cancel.mutate({ billId: bill.id, reason: reason! }, { onSuccess: () => { notifySaved(`Bill ${bill.billNo} cancelled.`); onClose() }, onError: (e) => showApiError(e) })}>
+          <Button
+            color="red"
+            disabled={!reason}
+            loading={cancel.isPending}
+            onClick={() =>
+              cancel.mutate(
+                { billId: bill.id, input: { reason: reason!, refundTo } },
+                { onSuccess: () => { notifySaved(`Bill ${bill.billNo} cancelled.`); onClose() }, onError: (e) => showApiError(e) },
+              )
+            }
+          >
             Cancel bill
           </Button>
         </Group>

@@ -3,13 +3,14 @@ import { addDays, todayIST } from '@/lib/dates'
 import { loginAs } from '@/test/utils'
 import type { BillView, PatientInput, PaymentResult, Receipt } from '@/types/opd'
 import { bookAppointment, cancelAppointment, getDaySlots } from './appointments'
-import { cancelBill, createBill, decideDiscount, getBill, getBillingContext, listBills, payLater, takePayment } from './billing'
+import { cancelBill, createBill, createCreditNote, createDebitNote, decideDiscount, decideNote, getApprovalsInbox, getBill, getBillingContext, getNotePrintView, listBills, payLater, takePayment } from './billing'
 import { ApiError } from './client'
-import { depositAdvance, getAdvanceBalance, getPatientAccount, refundAdvance } from './ledger'
+import { depositAdvance, getAdvanceBalance, getPatientAccount, getStatementView, refundAdvance, settle } from './ledger'
 import { completeConsultation, getConsultation, orderServices, saveNote } from './emr'
 import { updateIntegrationSettings } from './integrations'
 import { getMessageTemplates, sendMessage, updateMessageTemplates } from './messages'
 import { createPatient, searchPatients, updatePatient, verifyAbha } from './patients'
+import { getReceiptPrintView, searchReceipts } from './receipts'
 import { setOverridePin } from './users'
 import { saveVitals } from './vitals'
 import { callNext, callVisit, checkIn, getVisit, listVisits, previewCheckIn, referVisit, tvBoard } from './visits'
@@ -162,9 +163,9 @@ describe('discounts and cancellation', () => {
     expect(b.discount?.status).toBe('auto')
     expect(b.patientNetPaise).toBe(45000)
     await takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: 45000 }] })
-    await expect(cancelBill(b.id, 'Wrong service')).rejects.toMatchObject({ status: 403 }) // cashier has no cancel
+    await expect(cancelBill(b.id, { reason: 'Wrong service', refundTo: 'cash' })).rejects.toMatchObject({ status: 403 }) // cashier has no cancel
     await loginAs('admin')
-    const cancelled = await cancelBill(b.id, 'Wrong service billed')
+    const cancelled = await cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'cash' })
     expect(cancelled.receipts.map((r) => r.totalPaise)).toEqual([45000, -45000])
     expect((await getBillingContext(v.id)).suggested).toHaveLength(1)
   })
@@ -354,6 +355,245 @@ describe('patient advance (P1 §5.4)', () => {
     await expect(
       refundAdvance(p.id, { amountPaise: 90000, mode: 'cash', reason: 'Too much', supervisorOverride: { username: 'kavita.shah', pin: '4321' } }),
     ).rejects.toMatchObject({ code: 'amount' })
+  })
+})
+
+describe('settlement (P1 §5.3)', () => {
+  it('T2: settles two bills with one payment, rest to advance — one receipt, both bills paid', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Shalini Oak', mobile: '9844400077' }))
+    await loginAs('cashier')
+    const v1 = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill1 = await createBill(v1.id, { lines: (await getBillingContext(v1.id)).suggested, discountPercent: 0 })
+    const v2 = await checkIn({ patientId: p.id, doctorId: 'doc-meera', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill2 = await createBill(v2.id, { lines: (await getBillingContext(v2.id)).suggested, discountPercent: 0 })
+    const b1 = bill1.patientNetPaise
+    const b2 = bill2.patientNetPaise
+    const toAdvancePaise = 25000 // ₹250 rest-to-advance, per T2's shape.
+    const total = b1 + b2 + toAdvancePaise
+
+    const receipt = await settle(p.id, {
+      allocations: [
+        { billId: bill1.id, amountPaise: b1 },
+        { billId: bill2.id, amountPaise: b2 },
+      ],
+      lines: [{ mode: 'cash', amountPaise: total }],
+      toAdvancePaise,
+    })
+    expect(receipt.kind).toBe('payment')
+    expect(receipt.totalPaise).toBe(total)
+    expect(receipt.advancePaise).toBe(toAdvancePaise)
+
+    expect((await getBill(bill1.id)).status).toBe('paid')
+    expect((await getBill(bill2.id)).status).toBe('paid')
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(toAdvancePaise)
+
+    const account = await getPatientAccount(p.id)
+    expect(account.outstandingPaise).toBe(0)
+    expect(account.advancePaise).toBe(toAdvancePaise)
+    expect(account.bills.find((b) => b.billId === bill1.id || b.billId === bill2.id)).toBeUndefined()
+  })
+
+  it('rejects allocating more than a bill’s own balance', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Nitin Bhave', mobile: '9844400011' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    const tooMuch = bill.patientNetPaise + 10000
+    await expect(
+      settle(p.id, { allocations: [{ billId: bill.id, amountPaise: tooMuch }], lines: [{ mode: 'cash', amountPaise: tooMuch }] }),
+    ).rejects.toMatchObject({ code: 'amount' })
+  })
+
+  it('rejects a duplicate bill in the allocation list (schema validation)', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Sarika Jog', mobile: '9844400022' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    const half = Math.floor(bill.patientNetPaise / 2)
+    await expect(
+      settle(p.id, {
+        allocations: [
+          { billId: bill.id, amountPaise: half },
+          { billId: bill.id, amountPaise: bill.patientNetPaise - half },
+        ],
+        lines: [{ mode: 'cash', amountPaise: bill.patientNetPaise }],
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('rejects a payment total that doesn’t equal allocations + toAdvance (schema validation)', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Prakash Dandekar', mobile: '9844400033' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    await expect(
+      settle(p.id, { allocations: [{ billId: bill.id, amountPaise: bill.patientNetPaise }], lines: [{ mode: 'cash', amountPaise: bill.patientNetPaise - 100 }] }),
+    ).rejects.toMatchObject({ code: 'invalid' })
+  })
+
+  it('the statement view is the whole record — uncapped, cancelled bills included', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Uday Ketkar', mobile: '9844400001' }))
+    await loginAs('cashier')
+    const v1 = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill1 = await createBill(v1.id, { lines: (await getBillingContext(v1.id)).suggested, discountPercent: 0 })
+    await takePayment(bill1.id, { lines: [{ mode: 'cash', amountPaise: bill1.patientNetPaise }] })
+    const v2 = await checkIn({ patientId: p.id, doctorId: 'doc-meera', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill2 = await createBill(v2.id, { lines: (await getBillingContext(v2.id)).suggested, discountPercent: 0 })
+    await loginAs('admin')
+    await cancelBill(bill2.id, { reason: 'Patient left without being seen', refundTo: 'cash' })
+
+    const statement = await getStatementView(p.id)
+    expect(statement.bills.map((b) => b.billId)).toEqual(expect.arrayContaining([bill1.id, bill2.id]))
+    expect(statement.bills.find((b) => b.billId === bill2.id)?.status).toBe('cancelled')
+    expect(statement.receipts.length).toBeGreaterThanOrEqual(1)
+    expect(statement.patient.id).toBe(p.id)
+  })
+})
+
+describe('credit and debit notes (P1 §5.5/§5.6)', () => {
+  it('a credit note is pending unless a supervisor PIN decides it on the spot, surfaces in the approvals inbox, and can never be self-approved', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' }) // Accounts: holds opd.creditNotes.approve
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Vinayak Soman', mobile: '9844400111' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    const line = bill.lines[0]!
+
+    // No override: pending, nothing on the bill changes yet.
+    const pending = await createCreditNote(bill.id, { lines: [{ billLineId: line.id, qty: 1 }], reason: 'Charged by mistake' })
+    expect(pending.status).toBe('pending')
+    expect((await getBill(bill.id)).adjustmentPaise ?? 0).toBe(0)
+
+    // It shows up in the approvals inbox for someone who can decide it.
+    await loginAs('accounts')
+    const inbox = await getApprovalsInbox()
+    expect(inbox.creditNotes.some((n) => n.id === pending.id)).toBe(true)
+
+    // The requester (cashier) cannot approve it — they hold no opd.creditNotes.approve at all.
+    await loginAs('cashier')
+    await expect(decideNote(pending.id, true)).rejects.toMatchObject({ code: 'forbidden' })
+
+    // Accounts raises their own note, and cannot approve that one themselves either.
+    await loginAs('accounts')
+    const ownNote = await createCreditNote(bill.id, { discountPaise: 10000, reason: 'Goodwill gesture' })
+    expect(ownNote.status).toBe('pending')
+    await expect(decideNote(ownNote.id, true)).rejects.toMatchObject({ code: 'self' })
+
+    // But Accounts can approve the cashier's note — it takes effect on the bill at once.
+    const decided = await decideNote(pending.id, true)
+    expect(decided.status).toBe('approved')
+    const afterApproval = await getBill(bill.id)
+    expect(afterApproval.adjustmentPaise).toBe(-decided.patientPaise)
+
+    // The printable note view carries the bill and patient through.
+    const printView = await getNotePrintView(decided.id)
+    expect(printView.bill.id).toBe(bill.id)
+    expect(printView.patient.id).toBe(p.id)
+  })
+
+  it('a supervisor PIN at creation approves a credit note immediately; excess on an already-paid bill is parked in advance', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' })
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Leela Nerurkar', mobile: '9844400122' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    await takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: bill.patientNetPaise }] })
+    expect((await getBill(bill.id)).status).toBe('paid')
+
+    // A flat ₹50 credit, approved on the spot with a supervisor PIN — the bill was already
+    // paid in full, so the credited amount becomes excess, parked back in the patient's advance.
+    const note = await createCreditNote(bill.id, {
+      discountPaise: 5000,
+      reason: 'Loyalty discount applied late',
+      supervisorOverride: { username: 'kavita.shah', pin: '4321' },
+    })
+    expect(note.status).toBe('approved')
+    const after = await getBill(bill.id)
+    expect(after.status).toBe('paid')
+    expect(after.adjustmentPaise).toBe(-5000)
+    expect((await getAdvanceBalance(p.id)).advancePaise).toBe(5000)
+  })
+
+  it('a debit note takes effect immediately — no pending state — and can push a paid bill back to partly paid', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Govind Apte', mobile: '9844400133' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    await takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: bill.patientNetPaise }] })
+
+    // Creating a debit note needs opd.creditNotes.approve — Accounts holds it, Cashier doesn't.
+    await loginAs('accounts')
+    const note = await createDebitNote(bill.id, { lines: [{ serviceId: 'svc-clinic-sunrise-cbc', qty: 1 }], reason: 'Dressing material used, not billed' })
+    expect(note.status).toBe('approved')
+    expect(note.decidedBy).toBe(note.requestedBy)
+    const after = await getBill(bill.id)
+    expect(after.adjustmentPaise).toBe(note.patientPaise)
+    expect(after.status).toBe('partlyPaid')
+
+    // A cashier (no opd.creditNotes.approve) cannot raise a debit note at all.
+    await loginAs('cashier')
+    await expect(createDebitNote(bill.id, { lines: [{ serviceId: 'svc-clinic-sunrise-cbc', qty: 1 }], reason: 'Another item' })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('receipt reprint search (P1 §6 screen 8)', () => {
+  it('finds a payment by bill no., UHID, receipt no. and date, and reprints it as a duplicate', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Madhavi Sane', mobile: '9844400144' }))
+    await loginAs('cashier')
+    const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'general' })
+    const bill = await createBill(v.id, { lines: (await getBillingContext(v.id)).suggested, discountPercent: 0 })
+    const receipt = asReceipt(await takePayment(bill.id, { lines: [{ mode: 'cash', amountPaise: bill.patientNetPaise }] }))
+
+    const byBillNo = await searchReceipts({ billNo: bill.billNo })
+    expect(byBillNo.map((r) => r.id)).toContain(receipt.id)
+    const byUhid = await searchReceipts({ uhid: p.uhid })
+    expect(byUhid.some((r) => r.id === receipt.id)).toBe(true)
+    const byReceiptNo = await searchReceipts({ receiptNo: receipt.receiptNo })
+    expect(byReceiptNo.map((r) => r.id)).toEqual([receipt.id])
+    const byDate = await searchReceipts({ date: todayIST() })
+    expect(byDate.some((r) => r.id === receipt.id)).toBe(true)
+
+    // No filter at all is rejected outright.
+    await expect(searchReceipts({})).rejects.toMatchObject({ code: 'filter' })
+    // A bill/receipt/UHID that doesn't exist comes back empty, not an error.
+    expect(await searchReceipts({ billNo: 'NO-SUCH-BILL' })).toEqual([])
+
+    const view = await getReceiptPrintView(receipt.id, true)
+    expect(view.duplicate).toBe(true)
+    expect(view.patient.id).toBe(p.id)
+    expect(view.bill?.billNo).toBe(bill.billNo)
+    expect(view.receipt.id).toBe(receipt.id)
+
+    // The default (first print, right after taking the money) carries no duplicate mark.
+    expect((await getReceiptPrintView(receipt.id)).duplicate).toBe(false)
+  })
+
+  it('also finds an advance deposit, which belongs to no bill at all', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Keshav Oak', mobile: '9844400155' }))
+    await loginAs('cashier')
+    const deposit = await depositAdvance(p.id, { lines: [{ mode: 'cash', amountPaise: 50000 }] })
+
+    const rows = await searchReceipts({ uhid: p.uhid })
+    const row = rows.find((r) => r.id === deposit.id)!
+    expect(row.kind).toBe('advance')
+    expect(row.billId).toBeNull()
+    expect(row.billNo).toBeNull()
+
+    const view = await getReceiptPrintView(deposit.id, true)
+    expect(view.bill).toBeNull()
+    expect(view.patient.id).toBe(p.id)
   })
 })
 
