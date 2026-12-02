@@ -1,8 +1,14 @@
+import { Checkbox } from '@mantine/core'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/client'
 import { formatDateTime, formatDay } from '@/lib/dates'
 import { FREQUENCY_HI, TIMING_HI } from '@/lib/opd/rx'
+import { useCan } from '@/auth/useCan'
 import { useValueList } from '../masters/queries'
+import { EXAM_SYSTEMIC_CODE } from '../forms/ExamSystemicPanel'
+import { FormPrint } from '../forms/FormPrint'
+import { HISTORY_FORM_TABS } from '../forms/historyTabs'
+import { useFormPrintViews, useVisitForms } from '../forms/queries'
 import { patientAgeSex } from '../opd/format'
 import { usePrescriptionView } from '../opd/queries'
 import { Letterhead } from './Letterhead'
@@ -15,15 +21,44 @@ const UNIT_HI = { D: 'दिन', W: 'हफ़्ते', M: 'महीने' 
 /** OPD-08/10: printed prescription, English with Hindi dosing lines; generic names in capitals. */
 export function RxPrint() {
   const { visitId } = useParams()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const size: PageSize = params.get('size') === 'a4' ? 'a4' : 'a5'
   const { data: r, error } = usePrescriptionView(visitId)
+  // History and examination forms are appended by default (spec §7.2). Confidential forms never print here.
+  const canViewForms = useCan(['opd.forms.view', 'opd.forms.print'], 'all')
+  const includeForms = canViewForms && params.get('forms') !== '0'
+  const visitForms = useVisitForms(includeForms ? visitId : undefined)
+  const printable = new Set<string>([...HISTORY_FORM_TABS.map((t) => t.code), EXAM_SYSTEMIC_CODE])
+  const formIds = (visitForms.data?.responses ?? []).filter((x) => x.status === 'final' && !x.confidential && printable.has(x.templateCode)).map((x) => x.id)
+  const views = useFormPrintViews(formIds, includeForms && visitForms.isSuccess)
+  const formsSettled = !includeForms || visitForms.isError || (visitForms.isSuccess && views.every((v) => v.isSuccess || v.isError))
   const hindi = params.get('lang') !== 'en'
   const { data: allergyList } = useValueList('allergy')
   const allergyName = (code: string) => allergyList?.find((a) => a.code === code)?.label ?? code
 
   return (
-    <PrintSheet title={r ? `Prescription · ${r.patient.name}` : 'Prescription'} size={size} sizes={['a5', 'a4']} ready={!!r} error={isApiError(error) ? error.message : undefined}>
+    <PrintSheet
+      title={r ? `Prescription · ${r.patient.name}` : 'Prescription'}
+      size={size}
+      sizes={['a5', 'a4']}
+      ready={!!r && formsSettled}
+      error={isApiError(error) ? error.message : undefined}
+      toolbar={
+        canViewForms ? (
+          <Checkbox
+            size="xs"
+            label="Include history & examination forms"
+            checked={includeForms}
+            onChange={(e) => {
+              const next = new URLSearchParams(params)
+              if (e.currentTarget.checked) next.delete('forms')
+              else next.set('forms', '0')
+              setParams(next, { replace: true })
+            }}
+          />
+        ) : undefined
+      }
+    >
       {r && (
         <div
           style={{
@@ -146,6 +181,14 @@ export function RxPrint() {
           </div>
         </div>
       )}
+      {includeForms &&
+        views.map((v, i) =>
+          v.data ? (
+            <div key={i} style={{ pageBreakBefore: 'always' }}>
+              <FormPrint view={v.data} />
+            </div>
+          ) : null,
+        )}
     </PrintSheet>
   )
 }

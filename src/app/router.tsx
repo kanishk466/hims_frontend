@@ -25,6 +25,7 @@ import { BareLayout } from '@/features/print/PrintLayout'
 import { DayEndPrint } from '@/features/print/DayEndPrint'
 import { HandoverPrint } from '@/features/print/HandoverPrint'
 import { NotePrint } from '@/features/print/NotePrint'
+import { FormPrintPage } from '@/features/print/FormPrintPage'
 import { ReceiptPrint } from '@/features/print/ReceiptPrint'
 import { ReceiptSlipPrint } from '@/features/print/ReceiptSlipPrint'
 import { ReportPrint } from '@/features/print/ReportPrint'
@@ -95,6 +96,7 @@ const printRoutes: RouteObject[] = [
   guarded('/print/receipt/:billId', 'opd.billing.print', <ReceiptPrint />),
   guarded('/print/receipt-slip/:receiptId', 'opd.billing.print', <ReceiptSlipPrint />),
   guarded('/print/note/:noteId', 'opd.billing.print', <NotePrint />),
+  guarded('/print/form/:responseId', 'opd.forms.print', <FormPrintPage />),
   guarded('/print/rx/:visitId', 'opd.prescription.print', <RxPrint />),
   guarded('/print/day-end/:date', 'opd.dayEnd.print', <DayEndPrint />),
   guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),

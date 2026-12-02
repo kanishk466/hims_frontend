@@ -27,6 +27,8 @@ interface Props {
   sizes?: PageSize[]
   ready: boolean
   error?: string
+  /** Extra controls for the toolbar (hidden on paper), for example an include option. */
+  toolbar?: ReactNode
   children: ReactNode
 }
 
@@ -41,7 +43,7 @@ const SIZE_LABEL: Record<PageSize, string> = {
  * A printable sheet with a toolbar that is hidden on paper. `?autoprint=1` opens the
  * print dialog as soon as the data is in; `?back=/path` adds a Back button.
  */
-export function PrintSheet({ title, size, sizes, ready, error, children }: Props) {
+export function PrintSheet({ title, size, sizes, ready, error, toolbar, children }: Props) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const back = params.get('back')
@@ -74,6 +76,7 @@ export function PrintSheet({ title, size, sizes, ready, error, children }: Props
           <Text fw={600}>{title}</Text>
         </Group>
         <Group gap="xs">
+          {toolbar}
           {sizes?.map((x) => (
             <Button
               key={x}

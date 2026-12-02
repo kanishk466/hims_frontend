@@ -13,6 +13,9 @@ import { addDays, formatDateTime, formatDay, formatTime } from '@/lib/dates'
 import type { NoteContent } from '@/types/opd'
 import { useDoctors, useValueList } from '../../masters/queries'
 import { useAddAddendum, useCallVisit, useCompleteConsultation, useConsultation, useReferVisit, useSaveNote, useSaveRxTemplate } from '../queries'
+import { DocumentsStrip } from '@/features/forms/DocumentsStrip'
+import { ExamSystemicPanel } from '@/features/forms/ExamSystemicPanel'
+import { HistoryFormsTabs } from '@/features/forms/HistoryFormsTabs'
 import { MlcBadge } from '../MlcBadge'
 import { VisitFlow } from '../VisitFlow'
 import { VisitStatusBadge } from '../VisitStatusBadge'
@@ -288,30 +291,38 @@ function ConsultationView({ c }: { c: Consultation }) {
                   </Button>
                 }
               >
-                <Textarea autosize minRows={2} label="History of present illness" value={note.hpi} readOnly={!canEdit} onChange={(e) => set('hpi', e.currentTarget.value)} />
-                <Collapse expanded={moreHistory}>
-                  <Stack gap="xs" mt="xs">
-                    <Textarea
-                      autosize
-                      minRows={1}
-                      label="Past history"
-                      placeholder="Illnesses, operations, admissions"
-                      value={note.pastHistory}
-                      readOnly={!canEdit}
-                      onChange={(e) => set('pastHistory', e.currentTarget.value)}
-                    />
-                    <Textarea autosize minRows={1} label="Family history" value={note.familyHistory} readOnly={!canEdit} onChange={(e) => set('familyHistory', e.currentTarget.value)} />
-                    <Textarea
-                      autosize
-                      minRows={1}
-                      label="Personal history"
-                      placeholder="Smoking, alcohol, diet, sleep"
-                      value={note.personalHistory}
-                      readOnly={!canEdit}
-                      onChange={(e) => set('personalHistory', e.currentTarget.value)}
-                    />
-                  </Stack>
-                </Collapse>
+                <HistoryFormsTabs
+                  visitId={c.visit.id}
+                  patientId={c.patient.id}
+                  notes={
+                    <>
+                      <Textarea autosize minRows={2} label="History of present illness" value={note.hpi} readOnly={!canEdit} onChange={(e) => set('hpi', e.currentTarget.value)} />
+                      <Collapse expanded={moreHistory}>
+                        <Stack gap="xs" mt="xs">
+                          <Textarea
+                            autosize
+                            minRows={1}
+                            label="Past history"
+                            placeholder="Illnesses, operations, admissions"
+                            value={note.pastHistory}
+                            readOnly={!canEdit}
+                            onChange={(e) => set('pastHistory', e.currentTarget.value)}
+                          />
+                          <Textarea autosize minRows={1} label="Family history" value={note.familyHistory} readOnly={!canEdit} onChange={(e) => set('familyHistory', e.currentTarget.value)} />
+                          <Textarea
+                            autosize
+                            minRows={1}
+                            label="Personal history"
+                            placeholder="Smoking, alcohol, diet, sleep"
+                            value={note.personalHistory}
+                            readOnly={!canEdit}
+                            onChange={(e) => set('personalHistory', e.currentTarget.value)}
+                          />
+                        </Stack>
+                      </Collapse>
+                    </>
+                  }
+                />
               </Section>
             )}
 
@@ -325,6 +336,7 @@ function ConsultationView({ c }: { c: Consultation }) {
                 readOnly={!canEdit}
                 onChange={(e) => set('examination', e.currentTarget.value)}
               />
+              <ExamSystemicPanel visitId={c.visit.id} vitals={c.vitals} />
             </Section>
 
             <Section title="Diagnosis" id="section-diagnosis">
@@ -427,6 +439,10 @@ function ConsultationView({ c }: { c: Consultation }) {
                   ))}
               </Group>
             </Section>
+
+            <Card withBorder radius="md">
+              <DocumentsStrip visitId={c.visit.id} patient={c.patient} doctorName={c.visit.doctorName} />
+            </Card>
 
             {locked && <Addenda c={c} />}
           </Stack>
