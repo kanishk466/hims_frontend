@@ -15,6 +15,7 @@ import { formatDateTime, todayIST } from '@/lib/dates'
 import type { Patient } from '@/types/opd'
 import type { OutcomeInput } from '@/types/forms'
 import { useLetterhead } from '@/features/print/queries'
+import { usePrescriptionView } from '@/features/opd/queries'
 import { DocumentPreview } from './DocumentPreview'
 import { sickLeaveBlock } from './sickLeave'
 import { FormBody } from './FormEditor'
@@ -40,6 +41,8 @@ export function DocumentDrawer({ responseId, visitId, patient, doctorName, onClo
 function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<DocumentDrawerProps, 'onClose' | 'responseId'> & { responseId: string }) {
   const form = useFormResponse(responseId)
   const letterhead = useLetterhead()
+  // The prescription view carries the full doctor details (qualification, council, registration no.).
+  const rx = usePrescriptionView(visitId)
   const canEdit = useCan('opd.forms.edit')
   const canVoid = useCan('opd.forms.void')
   const canConsent = useCan('opd.forms.consent')
@@ -57,7 +60,9 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
   async function onFinalize() {
     setFinalizeError(null)
     try {
-      await form.finalize()
+      const final = await form.finalize()
+      // Same pattern as the prescription: the print view opens with the dialog already set to run.
+      window.open(`/print/form/${final.id}?autoprint=1`, '_blank')
     } catch (e) {
       setFinalizeError(isApiError(e) ? e.message : 'The document could not be finalized.')
     }
@@ -65,7 +70,13 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
 
   const context = {
     clinic: letterhead.data,
-    doctor: { name: doctorName },
+    doctor: {
+      name: rx.data?.doctor.name ?? doctorName,
+      qualification: rx.data?.doctor.qualification,
+      registrationNo: rx.data?.doctor.registrationNo,
+      council: rx.data?.doctor.council,
+      department: rx.data?.doctor.departmentName,
+    },
     patient: {
       name: patient.name,
       ageYears: patient.dob ? dayjs(todayIST()).diff(dayjs(patient.dob), 'year') : undefined,

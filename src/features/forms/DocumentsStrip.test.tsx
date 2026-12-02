@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, todayIST } from '@/lib/dates'
 import { sickLeaveSeed } from '@/test/fixtures/formSeeds'
 import { detailFixture, obstetricSchema, templateFixture } from '@/test/fixtures/forms'
@@ -114,3 +114,25 @@ describe('DocumentsStrip: consent', () => {
     expect(formRequests().outcomes[0]?.input).toMatchObject({ result: 'signed', signerName: 'Ramesh Patil' })
   })
 })
+
+describe('DocumentDrawer: finalize and print', () => {
+  it('after a successful finalize, opens the print view with autoprint', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const EMPTY_REF = templateFixture({ id: 'tpl-ref', code: 'ref_letter', name: 'Referral letter', category: 'referral', kind: 'structured', scope: 'visit', numberSeries: 'RL', schema: { sections: [] } as unknown as FormSchema })
+    seedTemplate(EMPTY_REF)
+    const detail = detailFixture(EMPTY_REF, { id: 'resp-ref', status: 'draft', visitId: VISIT, patientId: PATIENT, data: {} })
+    seedForm(detail)
+    seedVisitForms(VISIT, PATIENT, visitWithRef(EMPTY_REF, detail.response.updatedAt))
+    renderWithProviders(<DocumentsStrip visitId={VISIT} patient={patient} doctorName="Dr. Asha Rao" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Referral letter' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Finalize & print' }))
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith('/print/form/resp-ref?autoprint=1', '_blank'))
+    opened.mockRestore()
+  })
+})
+
+function visitWithRef(t: ReturnType<typeof templateFixture>, updatedAt: string): VisitForms {
+  return { responses: [{ id: 'resp-ref', templateId: t.id, templateCode: t.code, visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt, finalizedAt: null, data: {} }], available: [summaryOf(t)] }
+}

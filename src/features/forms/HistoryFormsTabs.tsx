@@ -3,14 +3,23 @@
  * history form the server lists as applicable for this patient, or that is already open for the
  * visit. The server decides applicability (for example, Obstetric and Gyne are not listed for a
  * male patient), so this component never checks gender.
+ *
+ * A tab shows one of four things: the open response for this visit (editable as a draft,
+ * read-only once final), the patient's previous final response (read-only, with "No change" and
+ * "Update"), a Start button, or nothing.
  */
 import { Alert, Button, Group, Indicator, Stack, Tabs, Text } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { useCan } from '@/auth/useCan'
 import { Can } from '@/auth/Can'
+import { showApiError } from '@/lib/apiErrors'
 import { formatDate } from '@/lib/dates'
-import type { FormResponseSummary, TemplateSummary } from '@/types/forms'
+import type { FormHistoryItem, FormResponseSummary, TemplateSummary } from '@/types/forms'
+import { FormBody } from './FormEditor'
+import { FormRenderer } from './FormRenderer'
 import { HISTORY_FORM_TABS, hasFormValues, type TabDef } from './historyTabs'
-import { useCreateFormResponse, useFinalizeFormResponse, usePatientFormHistory, useVisitForms } from './queries'
+import { formKeys, useCreateFormResponse, useFinalizeFormResponse, useFormTemplate, usePatientFormHistory, useVisitForms } from './queries'
 import { useFormResponse } from './useFormResponse'
 
 export interface HistoryFormsTabsProps {
@@ -24,6 +33,7 @@ interface OpenTab {
   def: TabDef
   template: TemplateSummary | undefined
   response: FormResponseSummary | undefined
+  previous: FormHistoryItem | undefined
 }
 
 export function HistoryFormsTabs({ visitId, patientId, notes }: HistoryFormsTabsProps) {
@@ -34,6 +44,7 @@ export function HistoryFormsTabs({ visitId, patientId, notes }: HistoryFormsTabs
     def,
     template: visit.data?.available.find((t) => t.code === def.code),
     response: visit.data?.responses.find((r) => r.templateCode === def.code && r.status !== 'void'),
+    previous: (history.data ?? []).find((h) => h.templateCode === def.code),
   })).filter((t) => t.template || t.response)
 
   const hasData = (t: OpenTab) =>
@@ -58,7 +69,7 @@ export function HistoryFormsTabs({ visitId, patientId, notes }: HistoryFormsTabs
 
       {tabs.map((t) => (
         <Tabs.Panel key={t.def.value} value={t.def.value} pt="sm">
-          <FormTabPanel visitId={visitId} label={t.def.label} template={t.template} response={t.response} />
+          <FormTabPanel visitId={visitId} label={t.def.label} template={t.template} response={t.response} previous={t.previous} />
         </Tabs.Panel>
       ))}
     </Tabs>
@@ -70,14 +81,14 @@ interface FormTabPanelProps {
   label: string
   template: TemplateSummary | undefined
   response: FormResponseSummary | undefined
+  previous: FormHistoryItem | undefined
 }
 
-function FormTabPanel({ visitId, label, template, response }: FormTabPanelProps) {
-  if (!response) {
-    if (!template) return null
-    return <StartForm visitId={visitId} label={label} templateId={template.id} />
-  }
-  return <OpenForm visitId={visitId} responseId={response.id} />
+function FormTabPanel({ visitId, label, template, response, previous }: FormTabPanelProps) {
+  if (response) return <OpenForm visitId={visitId} responseId={response.id} />
+  if (!template) return null
+  if (previous) return <PreviousForm visitId={visitId} template={template} previous={previous} />
+  return <StartForm visitId={visitId} label={label} templateId={template.id} />
 }
 
 function StartForm({ visitId, label, templateId }: { visitId: string; label: string; templateId: string }) {
@@ -96,34 +107,99 @@ function StartForm({ visitId, label, templateId }: { visitId: string; label: str
   )
 }
 
-/** The carry-forward banner, status line and "No change" action for one open response. */
-function OpenForm({ visitId, responseId }: { visitId: string; responseId: string }) {
-  const detail = useFormResponse(responseId)
+/** The patient's last final response, read-only, with "No change" (carry it forward and finalize) and "Update" (open a draft). */
+function PreviousForm({ visitId, template, previous }: { visitId: string; template: TemplateSummary; previous: FormHistoryItem }) {
+  const detail = useFormTemplate(template.id)
+  const create = useCreateFormResponse(visitId)
   const finalize = useFinalizeFormResponse(visitId)
-  const response = detail.response
+  const canNoChange = useCan(['opd.forms.create', 'opd.forms.edit'], 'all')
+  const canUpdate = useCan('opd.forms.create')
 
-  if (!response) return <Text size="sm" c="dimmed">Loading…</Text>
-
-  if (response.status === 'final') {
-    return <Text size="sm">{response.docNumber ? `Finalized · ${response.docNumber}` : 'Finalized'}</Text>
+  async function noChange() {
+    try {
+      const draft = await create.mutateAsync(template.id)
+      await finalize.mutateAsync(draft.response.id)
+    } catch (e) {
+      showApiError(e)
+    }
   }
 
-  const carried = detail.carriedFrom
+  async function update() {
+    try {
+      await create.mutateAsync(template.id)
+    } catch (e) {
+      showApiError(e)
+    }
+  }
+
+  if (!detail.data) return <Text size="sm" c="dimmed">Loading…</Text>
+
   return (
     <Stack gap="xs">
-      {carried && (
+      <Group justify="space-between">
+        <Text size="sm" c="dimmed">
+          {previous.finalizedAt ? `Last recorded ${formatDate(previous.finalizedAt)}` : 'Last recorded'}
+        </Text>
+        <Group gap="xs">
+          {canNoChange && (
+            <Button size="compact-sm" variant="default" loading={create.isPending || finalize.isPending} onClick={noChange}>
+              No change
+            </Button>
+          )}
+          {canUpdate && (
+            <Button size="compact-sm" variant="light" loading={create.isPending} onClick={update}>
+              Update
+            </Button>
+          )}
+        </Group>
+      </Group>
+      {previous.data ? (
+        <FormRenderer schema={detail.data.schema} values={previous.data} onChange={() => undefined} readOnly />
+      ) : (
+        <Text size="sm" c="dimmed">
+          Confidential: not shown.
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
+/** One open response for this visit: the carry-forward banner, then the form. Editable while a draft. */
+function OpenForm({ visitId, responseId }: { visitId: string; responseId: string }) {
+  const form = useFormResponse(responseId)
+  const queryClient = useQueryClient()
+  const canEdit = useCan('opd.forms.edit')
+
+  if (form.isLoading) return <Text size="sm" c="dimmed">Loading…</Text>
+  if (form.error || !form.template || !form.response) return <Alert color="red">This form could not be loaded.</Alert>
+
+  const { response, carriedFrom } = form
+
+  async function finalizeNow() {
+    try {
+      await form.finalize()
+      await queryClient.invalidateQueries({ queryKey: formKeys.visit(visitId) })
+    } catch (e) {
+      showApiError(e)
+    }
+  }
+
+  return (
+    <Stack gap="xs">
+      {carriedFrom && response.status === 'draft' && (
         <Alert color="blue" variant="light">
           <Group justify="space-between">
-            <Text size="sm">{`Carried forward from ${formatDate(carried.finalizedAt)} · ${carried.doctorName}`}</Text>
+            <Text size="sm">{`Carried forward from ${formatDate(carriedFrom.finalizedAt)} · ${carriedFrom.doctorName}`}</Text>
             <Can permission="opd.forms.edit">
-              <Button size="compact-sm" variant="default" loading={finalize.isPending} onClick={() => finalize.mutate(responseId)}>
+              <Button size="compact-sm" variant="default" loading={form.status === 'saving'} onClick={finalizeNow}>
                 No change
               </Button>
             </Can>
           </Group>
         </Alert>
       )}
-      {!carried && <Text size="sm" c="dimmed">Draft in progress.</Text>}
+      {response.status === 'final' && <Text size="sm">{response.docNumber ? `Finalized · ${response.docNumber}` : 'Finalized'}</Text>}
+      <FormBody form={form} readOnly={!canEdit || response.status !== 'draft'} />
     </Stack>
   )
 }

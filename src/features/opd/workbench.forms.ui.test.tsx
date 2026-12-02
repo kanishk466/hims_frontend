@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { listVisits } from '@/api/visits'
+import { getPrescriptionView } from '@/api/emr'
 import { templateFixture, detailFixture, obstetricSchema } from '@/test/fixtures/forms'
 import { formRequests, resetForms, seedForm, seedTemplate, seedVisitForms } from '@/test/msw/handlers/forms'
 import { loginAs, renderRoute } from '@/test/utils'
@@ -34,5 +35,31 @@ describe('workbench with open form drafts (UI)', () => {
     expect(router.state.location.pathname).toBe(`/print/rx/${v.id}`)
     // The backend finalizes or voids the form drafts on Complete. The client never finalizes them.
     expect(formRequests().finalized).toEqual([])
+  })
+
+  it('the medical certificate preview shows the doctor’s qualification and registration number', async () => {
+    await loginAs('doctor')
+    const v = (await listVisits({ doctorId: 'doc-vikram' })).find((x) => x.status === 'inConsultation')!
+    const rx = await getPrescriptionView(v.id)
+    const cert = templateFixture({
+      id: 'tpl-cert',
+      code: 'cert_medical',
+      name: 'Medical certificate',
+      category: 'certificate',
+      kind: 'document',
+      scope: 'visit',
+      numberSeries: 'MC',
+      schema: { sections: [] } as never,
+      body: 'Dr {{doctor.name}}, {{doctor.qualification}}, Reg. no. {{doctor.registrationNo}}',
+    })
+    seedTemplate(cert)
+    seedVisitForms(v.id, v.patient.id, { responses: [], available: [summary(cert)] })
+
+    renderRoute(`/opd/workbench/${v.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Medical certificate' }))
+
+    await waitFor(() => expect(document.querySelector('.doc-preview')?.textContent).toContain(`Reg. no. ${rx.doctor.registrationNo}`))
+    expect(document.querySelector('.doc-preview')?.textContent).toContain(rx.doctor.qualification)
+    expect(document.querySelector('.doc-preview')?.textContent).not.toMatch(/Reg\. no\. \s*$/)
   })
 })

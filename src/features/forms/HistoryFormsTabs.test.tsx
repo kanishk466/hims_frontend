@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loginAs, renderWithProviders } from '@/test/utils'
 import { detailFixture, obstetricSchema, templateFixture } from '@/test/fixtures/forms'
-import { formRequests, resetForms, seedForm, seedPatientHistory, seedTemplate, seedVisitForms } from '@/test/msw/handlers/forms'
+import { formPuts, formRequests, resetForms, seedForm, seedPatientHistory, seedTemplate, seedVisitForms } from '@/test/msw/handlers/forms'
 import type { FormResponseSummary, TemplateSummary, VisitForms } from '@/types/forms'
+import type { FormSchema } from '@/lib/forms/formSchema'
 import { HistoryFormsTabs } from './HistoryFormsTabs'
 
 const VISIT = 'visit-1'
@@ -14,7 +15,10 @@ const tpl = (id: string, code: string, name: string) =>
   templateFixture({ id, code, name, category: 'history', scope: 'patient', schema: obstetricSchema })
 
 const PAST = tpl('tpl-past', 'hx_past', 'Past history')
-const PERSONAL = tpl('tpl-personal', 'hx_personal', 'Personal history')
+const personalSchema = {
+  sections: [{ key: 'personal', title: 'Personal', fields: [{ key: 'notes', label: 'Personal notes', type: 'textarea' }] }],
+} as unknown as FormSchema
+const PERSONAL = { ...tpl('tpl-personal', 'hx_personal', 'Personal history'), schema: personalSchema }
 const FAMILY = tpl('tpl-family', 'hx_family', 'Family history')
 const ALLERGY = tpl('tpl-allergy', 'hx_allergy_meds', 'Allergies & meds')
 const OBSTETRIC = tpl('tpl-obs', 'hx_obstetric', 'Obstetric history')
@@ -106,5 +110,59 @@ describe('HistoryFormsTabs', () => {
     renderTabs()
     await screen.findByRole('tab', { name: 'Past' })
     await waitFor(() => expect(document.querySelectorAll('.mantine-Indicator-root').length).toBeGreaterThan(0))
+  })
+})
+
+describe('HistoryFormsTabs: form tabs', () => {
+  function draftSummary(id: string, data: Record<string, unknown>, status: FormResponseSummary['status'] = 'draft'): FormResponseSummary {
+    return { id, templateId: PERSONAL.id, templateCode: 'hx_personal', visitId: VISIT, status, docNumber: null, confidential: false, updatedAt: '2026-12-02T10:00:00.000Z', finalizedAt: status === 'final' ? '2026-12-02T10:05:00.000Z' : null, data }
+  }
+
+  it('typing in the Personal tab autosaves the draft', async () => {
+    seedForm({ response: { id: 'resp-p', patientId: PATIENT, visitId: VISIT, templateId: PERSONAL.id, templateCode: 'hx_personal', carriedFromResponseId: null, data: {}, status: 'draft', docNumber: null, renderedHtml: null, confidential: false, outcome: null, voidReason: null, updatedAt: '2026-12-02T10:00:00.000Z', finalizedAt: null }, template: PERSONAL, carriedFrom: null })
+    seedVisitForms(VISIT, PATIENT, visitFor([PERSONAL], [draftSummary('resp-p', {})]))
+    renderTabs()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Personal' }))
+    await userEvent.type(await screen.findByLabelText('Personal notes'), 'Smokes')
+
+    await waitFor(() => expect(formPuts().at(-1)?.body.data).toEqual({ notes: 'Smokes' }), { timeout: 3000 })
+  })
+
+  it('shows a finalized tab read-only with its values', async () => {
+    seedForm({ response: { id: 'resp-p', patientId: PATIENT, visitId: VISIT, templateId: PERSONAL.id, templateCode: 'hx_personal', carriedFromResponseId: null, data: { notes: 'Smokes 5 a day' }, status: 'final', docNumber: 'PH-1', renderedHtml: null, confidential: false, outcome: null, voidReason: null, updatedAt: '2026-12-02T10:00:00.000Z', finalizedAt: '2026-12-02T10:05:00.000Z' }, template: PERSONAL, carriedFrom: null })
+    seedVisitForms(VISIT, PATIENT, visitFor([PERSONAL], [draftSummary('resp-p', { notes: 'Smokes 5 a day' }, 'final')]))
+    renderTabs()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Personal' }))
+
+    const field = await screen.findByLabelText('Personal notes')
+    expect(field).toHaveValue('Smokes 5 a day')
+    expect(field).toBeDisabled()
+    expect(screen.getByText('Finalized · PH-1')).toBeInTheDocument()
+  })
+
+  it('shows the previous final response read-only, and "No change" creates a draft and finalizes it', async () => {
+    seedPatientHistory(PATIENT, [{ id: 'h1', templateCode: 'hx_personal', visitId: 'visit-0', docNumber: null, finalizedAt: '2026-11-20T10:00:00.000Z', confidential: false, data: { notes: 'Smokes 5 a day' } }])
+    seedVisitForms(VISIT, PATIENT, visitFor([PERSONAL]))
+    renderTabs()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Personal' }))
+
+    expect(await screen.findByLabelText('Personal notes')).toBeDisabled()
+    expect(screen.getByLabelText('Personal notes')).toHaveValue('Smokes 5 a day')
+    await userEvent.click(screen.getByRole('button', { name: 'No change' }))
+
+    await waitFor(() => expect(formRequests().finalized).toHaveLength(1))
+    expect(formRequests().created).toEqual([{ visitId: VISIT, templateId: PERSONAL.id }])
+  })
+
+  it('"Update" opens an editable draft from the previous response', async () => {
+    seedPatientHistory(PATIENT, [{ id: 'h1', templateCode: 'hx_personal', visitId: 'visit-0', docNumber: null, finalizedAt: '2026-11-20T10:00:00.000Z', confidential: false, data: { notes: 'Smokes 5 a day' } }])
+    seedVisitForms(VISIT, PATIENT, visitFor([PERSONAL]))
+    renderTabs()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Personal' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }))
+
+    await waitFor(() => expect(formRequests().created).toHaveLength(1))
+    await waitFor(() => expect(screen.getByLabelText('Personal notes')).not.toBeDisabled())
+    expect(formRequests().finalized).toEqual([])
   })
 })
