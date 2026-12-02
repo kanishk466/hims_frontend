@@ -144,6 +144,18 @@
     "action": "view"
   },
   {
+    "code": "masters.formTemplates.edit",
+    "module": "masters",
+    "screen": "formTemplates",
+    "action": "edit"
+  },
+  {
+    "code": "masters.formTemplates.view",
+    "module": "masters",
+    "screen": "formTemplates",
+    "action": "view"
+  },
+  {
     "code": "masters.panels.cancel",
     "module": "masters",
     "screen": "panels",
@@ -424,6 +436,48 @@
     "module": "opd",
     "screen": "emergency",
     "action": "view"
+  },
+  {
+    "code": "opd.forms.confidential",
+    "module": "opd",
+    "screen": "forms",
+    "action": "confidential"
+  },
+  {
+    "code": "opd.forms.consent",
+    "module": "opd",
+    "screen": "forms",
+    "action": "consent"
+  },
+  {
+    "code": "opd.forms.create",
+    "module": "opd",
+    "screen": "forms",
+    "action": "create"
+  },
+  {
+    "code": "opd.forms.edit",
+    "module": "opd",
+    "screen": "forms",
+    "action": "edit"
+  },
+  {
+    "code": "opd.forms.print",
+    "module": "opd",
+    "screen": "forms",
+    "action": "print"
+  },
+  {
+    "code": "opd.forms.view",
+    "module": "opd",
+    "screen": "forms",
+    "action": "view"
+  },
+  {
+    "code": "opd.forms.void",
+    "module": "opd",
+    "screen": "forms",
+    "action": "void"
   },
   {
     "code": "opd.orders.cancel",

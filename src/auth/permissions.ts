@@ -7,7 +7,7 @@
  * the `Permission` type makes that a compile error.
  */
 
-export const ACTIONS = ['view', 'create', 'edit', 'cancel', 'print', 'approve'] as const
+export const ACTIONS = ['view', 'create', 'edit', 'cancel', 'print', 'approve', 'void', 'confidential', 'consent'] as const
 export type Action = (typeof ACTIONS)[number]
 
 export const ACTION_LABELS: Record<Action, string> = {
@@ -17,6 +17,9 @@ export const ACTION_LABELS: Record<Action, string> = {
   cancel: 'Cancel',
   print: 'Print',
   approve: 'Approve',
+  void: 'Void',
+  confidential: 'Confidential',
+  consent: 'Consent outcome',
 }
 
 export const PERMISSION_CATALOGUE = [
@@ -56,6 +59,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'orders', label: 'Test orders', actions: ['view', 'create', 'cancel'] },
       { key: 'emergency', label: 'Emergency registration (casualty)', actions: ['view', 'create', 'edit'] },
       { key: 'dayEnd', label: 'Day-end closing', actions: ['view', 'create', 'approve', 'print'] },
+      { key: 'forms', label: 'Clinical forms', actions: ['view', 'create', 'edit', 'void', 'print', 'confidential', 'consent'] },
     ],
   },
   {
@@ -93,6 +97,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'panels', label: 'Panels (TPA / corporate)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'drugs', label: 'Drugs', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],
   },
   {

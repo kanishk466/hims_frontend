@@ -21,7 +21,7 @@ const role = (id: string, permissions: Role['permissions'], extra: Partial<Role>
 describe('permission catalogue', () => {
   it('has unique codes in module.screen.action form', () => {
     expect(new Set(ALL_PERMISSIONS).size).toBe(ALL_PERMISSIONS.length)
-    for (const p of ALL_PERMISSIONS) expect(p).toMatch(/^[a-z]+\.[a-zA-Z]+\.(view|create|edit|cancel|print|approve)$/)
+    for (const p of ALL_PERMISSIONS) expect(p).toMatch(/^[a-z]+\.[a-zA-Z]+\.(view|create|edit|cancel|print|approve|void|confidential|consent)$/)
     expect(isPermission('opd.registration.create')).toBe(true)
     expect(isPermission('opd.registration.delete')).toBe(false)
   })

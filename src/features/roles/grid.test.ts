@@ -25,7 +25,7 @@ describe('permission grid rules', () => {
   it('a module column ticks that action (and View) on every screen that has it', () => {
     const next = toggleModuleColumn(none, opd, 'print', true)
     expect([...next].filter((p) => p.endsWith('.print')).sort()).toEqual([
-      'opd.billing.print', 'opd.checkin.print', 'opd.dayEnd.print', 'opd.prescription.print', 'opd.registration.print',
+      'opd.billing.print', 'opd.checkin.print', 'opd.dayEnd.print', 'opd.forms.print', 'opd.prescription.print', 'opd.registration.print',
     ])
     expect(next.has('opd.registration.view')).toBe(true)
     expect(columnState(next, opd, 'print')).toBe('all')
