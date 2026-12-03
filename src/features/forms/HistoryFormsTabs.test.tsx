@@ -73,7 +73,7 @@ describe('HistoryFormsTabs', () => {
     seedVisitForms(
       VISIT,
       PATIENT,
-      visitFor([PAST], [{ id: 'resp-cf', templateId: PAST.id, templateCode: 'hx_past', visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt: detail.response.updatedAt, finalizedAt: null, data: {} }]),
+      visitFor([PAST], [{ id: 'resp-cf', templateId: PAST.id, templateCode: 'hx_past', templateName: PAST.name, templateCategory: 'history', visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt: detail.response.updatedAt, finalizedAt: null, data: {}, outcome: null }]),
     )
     renderTabs()
     await userEvent.click(await screen.findByRole('tab', { name: 'Past' }))
@@ -115,7 +115,7 @@ describe('HistoryFormsTabs', () => {
 
 describe('HistoryFormsTabs: form tabs', () => {
   function draftSummary(id: string, data: Record<string, unknown>, status: FormResponseSummary['status'] = 'draft'): FormResponseSummary {
-    return { id, templateId: PERSONAL.id, templateCode: 'hx_personal', visitId: VISIT, status, docNumber: null, confidential: false, updatedAt: '2026-12-02T10:00:00.000Z', finalizedAt: status === 'final' ? '2026-12-02T10:05:00.000Z' : null, data }
+    return { id, templateId: PERSONAL.id, templateCode: 'hx_personal', templateName: PERSONAL.name, templateCategory: 'history', visitId: VISIT, status, docNumber: null, confidential: false, updatedAt: '2026-12-02T10:00:00.000Z', finalizedAt: status === 'final' ? '2026-12-02T10:05:00.000Z' : null, data, outcome: null }
   }
 
   it('typing in the Personal tab autosaves the draft', async () => {

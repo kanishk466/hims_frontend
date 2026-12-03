@@ -35,9 +35,17 @@ export function useFormTemplate(id: string | undefined) {
   return useQuery({ queryKey: formKeys.template(id ?? ''), queryFn: () => getTemplate(id as string), enabled: Boolean(id) })
 }
 
-/** Forms already opened for the visit, and the templates that can still be opened. */
-export function useVisitForms(visitId: string | undefined) {
-  return useQuery({ queryKey: formKeys.visit(visitId ?? ''), queryFn: () => listVisitForms(visitId as string), enabled: Boolean(visitId) })
+/**
+ * Forms already opened for the visit, and the templates that can still be opened. `fresh` skips the cached copy
+ * (staleTime 0), for the print page, which must see forms finalized a moment ago.
+ */
+export function useVisitForms(visitId: string | undefined, options: { fresh?: boolean } = {}) {
+  return useQuery({
+    queryKey: formKeys.visit(visitId ?? ''),
+    queryFn: () => listVisitForms(visitId as string),
+    enabled: Boolean(visitId),
+    ...(options.fresh ? { staleTime: 0 } : {}),
+  })
 }
 
 /** Opens a draft for the visit. Returns the new response's id. */
@@ -59,6 +67,7 @@ export function useFinalizeFormResponse(visitId: string | undefined) {
     mutationFn: (id: string) => finalizeResponse(id),
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: formQueryKey(response.id) })
+      qc.invalidateQueries({ queryKey: formKeys.print(response.id) })
       if (visitId) qc.invalidateQueries({ queryKey: formKeys.visit(visitId) })
       qc.invalidateQueries({ queryKey: ['forms', 'history'] })
     },
@@ -71,6 +80,7 @@ export function useVoidFormResponse(visitId: string | undefined) {
     mutationFn: ({ id, reason }: { id: string; reason: string }) => voidFormResponse(id, reason),
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: formQueryKey(response.id) })
+      qc.invalidateQueries({ queryKey: formKeys.print(response.id) })
       if (visitId) qc.invalidateQueries({ queryKey: formKeys.visit(visitId) })
       qc.invalidateQueries({ queryKey: ['forms', 'history'] })
     },
@@ -83,6 +93,7 @@ export function useRecordConsentOutcome(visitId: string | undefined) {
     mutationFn: ({ id, input }: { id: string; input: OutcomeInput }) => recordConsentOutcome(id, input),
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: formQueryKey(response.id) })
+      qc.invalidateQueries({ queryKey: formKeys.print(response.id) })
       if (visitId) qc.invalidateQueries({ queryKey: formKeys.visit(visitId) })
     },
   })
@@ -102,9 +113,9 @@ export function usePatientFormHistory(patientId: string | undefined, code?: stri
   })
 }
 
-/** Print views for several final responses at once (the visit print appends them). */
-export function useFormPrintViews(ids: string[], enabled: boolean) {
+/** Print views for several final responses at once (the visit print appends them). `fresh` skips the cached copies. */
+export function useFormPrintViews(ids: string[], enabled: boolean, options: { fresh?: boolean } = {}) {
   return useQueries({
-    queries: ids.map((id) => ({ queryKey: formKeys.print(id), queryFn: () => getFormPrintView(id), enabled })),
+    queries: ids.map((id) => ({ queryKey: formKeys.print(id), queryFn: () => getFormPrintView(id), enabled, ...(options.fresh ? { staleTime: 0 } : {}) })),
   })
 }

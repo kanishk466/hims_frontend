@@ -218,6 +218,14 @@ export const authHandlers: HttpHandler[] = [
     }),
   ),
 
+  // Tests do not model the HttpOnly refresh cookie, so a silent renewal finds no session. Components
+  // that depend on a renewed token set it directly in the store, as they did before.
+  http.post(url('/auth/refresh'), () =>
+    respond(() => {
+      throw new ApiError(401, 'unauthenticated', 'Your session has ended. Please log in again.')
+    }),
+  ),
+
   http.post(url('/auth/logout'), ({ request }) =>
     respond(() => {
       let ctx

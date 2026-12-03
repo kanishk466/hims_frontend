@@ -27,11 +27,13 @@ export function RxPrint() {
   // History and examination forms are appended by default (spec §7.2). Confidential forms never print here.
   const canViewForms = useCan(['opd.forms.view', 'opd.forms.print'], 'all')
   const includeForms = canViewForms && params.get('forms') !== '0'
-  const visitForms = useVisitForms(includeForms ? visitId : undefined)
+  // Fresh reads: the consultation was just completed, so a cached forms list would miss the forms it finalized.
+  const visitForms = useVisitForms(includeForms ? visitId : undefined, { fresh: true })
   const printable = new Set<string>([...HISTORY_FORM_TABS.map((t) => t.code), EXAM_SYSTEMIC_CODE])
   const formIds = (visitForms.data?.responses ?? []).filter((x) => x.status === 'final' && !x.confidential && printable.has(x.templateCode)).map((x) => x.id)
-  const views = useFormPrintViews(formIds, includeForms && visitForms.isSuccess)
-  const formsSettled = !includeForms || visitForms.isError || (visitForms.isSuccess && views.every((v) => v.isSuccess || v.isError))
+  const views = useFormPrintViews(formIds, includeForms && visitForms.isFetchedAfterMount, { fresh: true })
+  // Ready only when this mount has fetched the forms list and every form print view (cached data may predate the finalize).
+  const formsSettled = !includeForms || visitForms.isError || (visitForms.isFetchedAfterMount && views.every((v) => v.isFetchedAfterMount || v.isError))
   const hindi = params.get('lang') !== 'en'
   const { data: allergyList } = useValueList('allergy')
   const allergyName = (code: string) => allergyList?.find((a) => a.code === code)?.label ?? code

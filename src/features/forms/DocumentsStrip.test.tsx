@@ -24,7 +24,7 @@ function summaryOf(t: typeof SICK): TemplateSummary {
 }
 
 function responseSummary(id: string, t: typeof SICK, status: FormResponseSummary['status'], updatedAt: string, data: Record<string, unknown> | null = null): FormResponseSummary {
-  return { id, templateId: t.id, templateCode: t.code, visitId: VISIT, status, docNumber: null, confidential: false, updatedAt, finalizedAt: null, data }
+  return { id, templateId: t.id, templateCode: t.code, templateName: t.name, templateCategory: t.category, visitId: VISIT, status, docNumber: null, confidential: false, updatedAt, finalizedAt: null, data, outcome: null }
 }
 
 function visitWith(available: typeof SICK[], responses: FormResponseSummary[] = []): VisitForms {
@@ -133,6 +133,57 @@ describe('DocumentDrawer: finalize and print', () => {
   })
 })
 
+const CERT = templateFixture({ id: 'tpl-mc', code: 'cert_medical', name: 'Medical certificate', category: 'certificate', kind: 'document', scope: 'visit', numberSeries: 'MC', schema: { sections: [] } as unknown as FormSchema, body: 'Certificate for {{patient.name}}' })
+
+/** The "Issued for this visit" list under the Documents strip. */
+function issuedList(): HTMLElement {
+  return screen.getByText('Issued for this visit').parentElement as HTMLElement
+}
+
+describe('DocumentsStrip: issued for this visit', () => {
+  it('records the consent outcome from the issued list after the consent is finalized', async () => {
+    seedVisitForms(VISIT, PATIENT, visitWith([CONSENT]))
+    renderWithProviders(<DocumentsStrip visitId={VISIT} patient={patient} doctorName="Dr. Asha Rao" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Consent' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'General consent' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Finalize & print' }))
+    await screen.findByRole('button', { name: 'Record outcome' })
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(() => expect(within(issuedList()).getByText('Outcome not recorded')).toBeInTheDocument())
+    await userEvent.click(within(issuedList()).getByRole('button', { name: /General consent/ }))
+    await userEvent.type(await screen.findByLabelText(/Signer name/), 'Ramesh Patil')
+    await userEvent.click(screen.getByRole('button', { name: 'Record outcome' }))
+
+    await waitFor(() => expect(formRequests().outcomes).toHaveLength(1))
+    expect(formRequests().outcomes[0]?.input).toMatchObject({ result: 'signed', signerName: 'Ramesh Patil' })
+    await waitFor(() => expect(within(issuedList()).getByText('Signed by Ramesh Patil')).toBeInTheDocument())
+  })
+
+  it('voids a finalized certificate from the issued list and keeps it listed with a VOID badge', async () => {
+    await loginAs('admin')
+    seedTemplate(CERT)
+    const updatedAt = '2026-12-02T10:00:00.000Z'
+    const final = detailFixture(CERT, { id: 'resp-mc', status: 'final', docNumber: 'MC-0001', visitId: VISIT, patientId: PATIENT, data: {}, finalizedAt: '2026-12-02T10:05:00.000Z' })
+    seedForm(final)
+    const row: FormResponseSummary = { id: 'resp-mc', templateId: CERT.id, templateCode: CERT.code, templateName: CERT.name, templateCategory: CERT.category, visitId: VISIT, status: 'final', docNumber: 'MC-0001', confidential: false, updatedAt, finalizedAt: '2026-12-02T10:05:00.000Z', data: {}, outcome: null }
+    seedVisitForms(VISIT, PATIENT, visitWith([CERT], [row]))
+    renderWithProviders(<DocumentsStrip visitId={VISIT} patient={patient} doctorName="Dr. Asha Rao" />)
+
+    await waitFor(() => expect(within(issuedList()).getByText('MC-0001')).toBeInTheDocument())
+    await userEvent.click(within(issuedList()).getByRole('button', { name: /Medical certificate/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Void' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Void this document' })
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Issued to the wrong patient')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Void' }))
+
+    await waitFor(() => expect(formRequests().voids).toEqual([{ id: 'resp-mc', reason: 'Issued to the wrong patient' }]))
+    await waitFor(() => expect(within(issuedList()).getByText('VOID')).toBeInTheDocument())
+    expect(within(issuedList()).getByRole('button', { name: /Medical certificate/ })).toBeInTheDocument()
+  })
+})
+
 function visitWithRef(t: ReturnType<typeof templateFixture>, updatedAt: string): VisitForms {
-  return { responses: [{ id: 'resp-ref', templateId: t.id, templateCode: t.code, visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt, finalizedAt: null, data: {} }], available: [summaryOf(t)] }
+  return { responses: [{ id: 'resp-ref', templateId: t.id, templateCode: t.code, templateName: t.name, templateCategory: t.category, visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt, finalizedAt: null, data: {}, outcome: null }], available: [summaryOf(t)] }
 }

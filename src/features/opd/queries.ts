@@ -139,7 +139,19 @@ export const useConsultation = (visitId: string | undefined) => useQuery({ query
 export const useIcdSearch = (q: string) => useQuery({ queryKey: ['icd', q], queryFn: () => searchIcd10(q), enabled: q.trim().length >= 2, placeholderData: keepPreviousData })
 /** Autosave: no list refresh (keeps typing smooth). */
 export const useSaveNote = () => useMutation({ mutationFn: ({ visitId, content }: { visitId: string; content: NoteContent }) => saveNote(visitId, content) })
-export const useCompleteConsultation = () => useOpdMutation(({ visitId, content }: { visitId: string; content: NoteContent }) => completeConsultation(visitId, content))
+/** Completing the consultation finalizes or voids the visit's form drafts on the server, so the forms list and print views are refreshed too. */
+export function useCompleteConsultation() {
+  const qc = useQueryClient()
+  const refresh = useOpdRefresh()
+  return useMutation({
+    mutationFn: ({ visitId, content }: { visitId: string; content: NoteContent }) => completeConsultation(visitId, content),
+    onSuccess: (_note, { visitId }) => {
+      refresh()
+      qc.invalidateQueries({ queryKey: ['forms', 'visit', visitId] })
+      qc.invalidateQueries({ queryKey: ['forms', 'print'] })
+    },
+  })
+}
 export const useAddAddendum = () => useOpdMutation(({ visitId, text }: { visitId: string; text: string }) => addAddendum(visitId, text))
 export const useOrderServices = () => useOpdMutation(({ visitId, serviceIds }: { visitId: string; serviceIds: string[] }) => orderServices(visitId, serviceIds))
 export const useCancelOrder = () => useOpdMutation((id: string) => cancelOrder(id))

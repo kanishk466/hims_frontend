@@ -6,6 +6,7 @@ import { EMPTY_NOTE } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, requireClinic, requirePermission, writeAudit, type RequestContext } from '@/api/_server'
 import { label, toRow } from './opdCommon.js'
+import { completeVisitDrafts } from './forms.js'
 import { authenticateFromRequest, respond, url } from './common.js'
 
 function noteFor(ctx: RequestContext, visitId: string): ClinicalNote {
@@ -147,6 +148,7 @@ export const emrHandlers: HttpHandler[] = [
       v.status = 'completed'
       v.completedAt = at
       v.history.push({ at, by: ctx.user.name, action: 'Consultation completed' })
+      completeVisitDrafts(visitId)
       writeAudit(ctx, { action: 'edit', entity: 'note', entityId: note.id, summary: `Completed consultation ${v.visitNo}: ${note.diagnoses.map((d) => d.code).join(', ')}; ${note.rx.length} drug(s)` })
       return note
     }, 201)

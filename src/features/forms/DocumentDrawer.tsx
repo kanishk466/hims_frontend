@@ -7,6 +7,7 @@
 import { Alert, Anchor, Badge, Button, Grid, Group, Modal, SegmentedControl, Stack, Text, TextInput, Textarea, Drawer } from '@mantine/core'
 import { useState } from 'react'
 import dayjs from 'dayjs'
+import { useQueryClient } from '@tanstack/react-query'
 import { isApiError } from '@/api/client'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
@@ -15,11 +16,10 @@ import { formatDateTime, todayIST } from '@/lib/dates'
 import type { Patient } from '@/types/opd'
 import type { OutcomeInput } from '@/types/forms'
 import { useLetterhead } from '@/features/print/queries'
-import { usePrescriptionView } from '@/features/opd/queries'
 import { DocumentPreview } from './DocumentPreview'
 import { sickLeaveBlock } from './sickLeave'
 import { FormBody } from './FormEditor'
-import { useFinalizeFormResponse, useRecordConsentOutcome, useVoidFormResponse } from './queries'
+import { useFinalizeFormResponse, useFormPrintView, useRecordConsentOutcome, useVoidFormResponse } from './queries'
 import { useFormResponse } from './useFormResponse'
 
 export interface DocumentDrawerProps {
@@ -41,12 +41,15 @@ export function DocumentDrawer({ responseId, visitId, patient, doctorName, onClo
 function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<DocumentDrawerProps, 'onClose' | 'responseId'> & { responseId: string }) {
   const form = useFormResponse(responseId)
   const letterhead = useLetterhead()
-  // The prescription view carries the full doctor details (qualification, council, registration no.).
-  const rx = usePrescriptionView(visitId)
+  // The print view carries the doctor's qualification, council and registration no. It works for drafts too (watermarked),
+  // so the preview has them before any consultation note exists.
+  const canPrint = useCan('opd.forms.print')
+  const printView = useFormPrintView(responseId, canPrint)
   const canEdit = useCan('opd.forms.edit')
   const canVoid = useCan('opd.forms.void')
   const canConsent = useCan('opd.forms.consent')
   const finalize = useFinalizeFormResponse(visitId)
+  const qc = useQueryClient()
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
 
   if (form.isLoading) return <Text size="sm" c="dimmed">Loading…</Text>
@@ -61,6 +64,10 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
     setFinalizeError(null)
     try {
       const final = await form.finalize()
+      // The visit's issued list and the print view must show the finalized form (the form hook only refreshes the form itself).
+      void qc.invalidateQueries({ queryKey: ['forms', 'visit', visitId] })
+      void qc.invalidateQueries({ queryKey: ['forms', 'print', final.id] })
+      void qc.invalidateQueries({ queryKey: ['forms', 'history'] })
       // Same pattern as the prescription: the print view opens with the dialog already set to run.
       window.open(`/print/form/${final.id}?autoprint=1`, '_blank')
     } catch (e) {
@@ -71,11 +78,11 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
   const context = {
     clinic: letterhead.data,
     doctor: {
-      name: rx.data?.doctor.name ?? doctorName,
-      qualification: rx.data?.doctor.qualification,
-      registrationNo: rx.data?.doctor.registrationNo,
-      council: rx.data?.doctor.council,
-      department: rx.data?.doctor.departmentName,
+      name: printView.data?.letterhead.doctor.name ?? doctorName,
+      qualification: printView.data?.letterhead.doctor.qualification,
+      registrationNo: printView.data?.letterhead.doctor.registrationNo,
+      council: printView.data?.letterhead.doctor.council,
+      department: printView.data?.letterhead.doctor.departmentName,
     },
     patient: {
       name: patient.name,
@@ -131,7 +138,7 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
       {response.status === 'final' && (
         <Group justify="space-between">
           <Anchor href={`/print/form/${response.id}`} target="_blank" size="sm">
-            Open print view
+            Reprint
           </Anchor>
         </Group>
       )}

@@ -82,7 +82,7 @@ describe('ExamSystemicPanel', () => {
     await loginAs('frontOffice')
     const detail = detailFixture(EXAM, { id: 'resp-exam', status: 'draft', visitId: VISIT, patientId: PATIENT, data: { systemsExamined: ['cvs'] } })
     seedForm(detail)
-    const summary: FormResponseSummary = { id: 'resp-exam', templateId: EXAM.id, templateCode: 'exam_systemic', visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt: detail.response.updatedAt, finalizedAt: null, data: detail.response.data }
+    const summary: FormResponseSummary = { id: 'resp-exam', templateId: EXAM.id, templateCode: 'exam_systemic', templateName: 'Systematic examination', templateCategory: 'examination', outcome: null, visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt: detail.response.updatedAt, finalizedAt: null, data: detail.response.data }
     seedVisitForms(VISIT, PATIENT, { responses: [summary], available: [] })
     renderWithProviders(<ExamSystemicPanel visitId={VISIT} vitals={null} />)
 

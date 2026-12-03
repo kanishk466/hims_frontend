@@ -25,7 +25,7 @@ function printView(templateName: string, line: string): PrintView {
 }
 
 function row(id: string, templateCode: string, confidential: boolean): FormResponseSummary {
-  return { id, templateId: `tpl-${templateCode}`, templateCode, visitId: 'v', status: 'final', docNumber: null, confidential, updatedAt: '2026-12-02T09:00:00.000Z', finalizedAt: '2026-12-02T09:00:00.000Z', data: null }
+  return { id, templateId: `tpl-${templateCode}`, templateCode, templateName: templateCode, templateCategory: 'history', visitId: 'v', status: 'final', docNumber: null, confidential, updatedAt: '2026-12-02T09:00:00.000Z', finalizedAt: '2026-12-02T09:00:00.000Z', data: null, outcome: null }
 }
 
 describe('visit print with history and examination forms (UI)', () => {

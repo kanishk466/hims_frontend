@@ -89,10 +89,13 @@ export function resetForms(): void {
 }
 
 function summaryOf(response: FormResponse): FormResponseSummary {
+  const t = store.templates.get(response.templateId)
   return {
     id: response.id,
     templateId: response.templateId,
     templateCode: response.templateCode,
+    templateName: t?.name ?? response.templateCode,
+    templateCategory: t?.category ?? 'other',
     visitId: response.visitId,
     status: response.status,
     docNumber: response.docNumber,
@@ -100,6 +103,40 @@ function summaryOf(response: FormResponse): FormResponseSummary {
     updatedAt: response.updatedAt,
     finalizedAt: response.finalizedAt,
     data: response.data,
+    outcome: response.outcome,
+  }
+}
+
+/** Marks a stored draft final, numbering it from its template's series. Same rule as the server's finalize. */
+function markFinal(detail: FormDetail): void {
+  store.finalized.push(detail.response.id)
+  const docNumber = detail.template.numberSeries ? `${detail.template.numberSeries}-${String(store.finalized.length).padStart(4, '0')}` : null
+  detail.response = { ...detail.response, status: 'final', docNumber, finalizedAt: '2026-12-02T10:05:00.000Z' }
+  syncVisit(detail.response)
+}
+
+const NOTE_CATEGORIES = new Set(['history', 'examination'])
+
+function isEmptyValue(v: unknown): boolean {
+  return v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)
+}
+
+/**
+ * What the server does to the visit's open drafts when the consultation completes: history and
+ * examination drafts are finalized, or voided when empty. Called by the mock Complete handler.
+ */
+export function completeVisitDrafts(visitId: string): void {
+  const visit = store.visits.get(visitId)
+  if (!visit) return
+  for (const row of visit.forms.responses) {
+    const detail = store.details.get(row.id)
+    if (!detail || detail.response.status !== 'draft' || !NOTE_CATEGORIES.has(detail.template.category)) continue
+    if (Object.values(detail.response.data ?? {}).every(isEmptyValue)) {
+      detail.response = { ...detail.response, status: 'void', voidReason: 'empty' }
+      syncVisit(detail.response)
+      continue
+    }
+    markFinal(detail)
   }
 }
 
@@ -200,10 +237,7 @@ export const formsHandlers: HttpHandler[] = [
       store.finalizeFailure = null
       return HttpResponse.json({ code: 'validation', message: 'Fix the highlighted fields before finalizing.', fieldErrors }, { status: 422 })
     }
-    store.finalized.push(id)
-    const docNumber = detail.template.numberSeries ? `${detail.template.numberSeries}-${String(store.finalized.length).padStart(4, '0')}` : null
-    detail.response = { ...detail.response, status: 'final', docNumber, finalizedAt: '2026-12-02T10:05:00.000Z' }
-    syncVisit(detail.response)
+    markFinal(detail)
     return HttpResponse.json(detail.response)
   }),
 
@@ -225,6 +259,7 @@ export const formsHandlers: HttpHandler[] = [
     const detail = store.details.get(id)
     if (!detail) return notFound()
     detail.response = { ...detail.response, outcome: { ...input, at: '2026-12-02T10:06:00.000Z' } }
+    syncVisit(detail.response)
     return HttpResponse.json(detail.response)
   }),
 

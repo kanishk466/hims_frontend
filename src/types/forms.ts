@@ -88,6 +88,8 @@ export interface FormResponseSummary {
   id: string
   templateId: string
   templateCode: string
+  templateName: string
+  templateCategory: FormCategory
   visitId: string | null
   status: FormResponseStatus
   docNumber: string | null
@@ -95,6 +97,8 @@ export interface FormResponseSummary {
   updatedAt: string
   finalizedAt: string | null
   data: Record<string, unknown> | null
+  /** Consent outcome; null for other forms and when the viewer may not see it. */
+  outcome: FormConsentOutcome | null
 }
 
 /** GET /opd/patients/:patientId/forms (final responses only, newest first). */

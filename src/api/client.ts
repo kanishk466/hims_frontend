@@ -73,8 +73,32 @@ export async function mockRequest<T>(handler: () => T): Promise<T> {
 /** Key the mock store is saved under; screens listen for changes to it (cross-tab sync). */
 export { DB_STORAGE_KEY as DB_STORAGE_KEY_PUBLIC } from '@/mock/db'
 
-/** Base URL of the real backend, including its global prefix (see hims-server's own .env). */
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api/v1'
+/**
+ * Base URL of the backend, including its global prefix. In production the frontend and API share
+ * an origin: Vercel rewrites /api/* to the Render server (vercel.json), so the default is the
+ * relative /api/v1. Local development talks to the API on its own port. VITE_API_BASE_URL
+ * overrides either default.
+ */
+export const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:3000/api/v1' : '/api/v1')
+
+/**
+ * Renews the bearer token from the refresh cookie. Registered by the session store, so this file
+ * does not import it. Returns the new token, or null when there is no valid session.
+ */
+let refresher: (() => Promise<string | null>) | null = null
+export function setSessionRefresher(fn: (() => Promise<string | null>) | null) {
+  refresher = fn
+}
+let refreshing: Promise<string | null> | null = null
+/** One renewal at a time: concurrent requests that all got 401 share the same refresh call. */
+function renewSession(): Promise<string | null> {
+  if (!refresher) return Promise.resolve(null)
+  refreshing ??= refresher().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -88,7 +112,18 @@ export interface RequestOptions {
  * an actual (or, in tests, MSW-intercepted) request. Parses the backend's {code, message,
  * fieldErrors, details} error body into the same ApiError every screen already handles.
  */
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+const SESSION_ENDED_CODES = new Set(['unauthenticated', 'session_expired'])
+/** True when a 401 is the backend saying the session is gone (not a wrong PIN or password). */
+async function isSessionEnded(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.clone().json()) as { code?: unknown }
+    return typeof body.code === 'string' && SESSION_ENDED_CODES.has(body.code)
+  } catch {
+    return false
+  }
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
   const headers: Record<string, string> = {}
   if (options.body !== undefined) headers['content-type'] = 'application/json'
   const token = getAuthToken()
@@ -101,10 +136,21 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     res = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? 'GET',
       headers,
+      // Sends the HttpOnly refresh cookie (same-origin in production; cross-origin in local dev).
+      credentials: 'include',
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     })
   } catch {
     throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.')
+  }
+
+  // The bearer token was rotated (another tab, or a restore) or has lapsed: renew it once from the
+  // refresh cookie and retry the same request. Only the session-level 401s qualify: a wrong PIN, a
+  // bad password or a wrong TOTP code is also a 401 but says nothing about the session. Auth routes
+  // are excluded so a failed refresh cannot loop.
+  if (res.status === 401 && !retried && !path.startsWith('/auth/') && (await isSessionEnded(res))) {
+    const renewed = await renewSession()
+    if (renewed) return request<T>(path, options, true)
   }
 
   if (res.status === 204) return undefined as T

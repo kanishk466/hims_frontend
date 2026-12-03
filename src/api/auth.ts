@@ -25,6 +25,15 @@ export function resetPassword(input: ResetPasswordInput): Promise<LoginResult> {
   return request('/auth/reset-password', { method: 'POST', body: input })
 }
 
+/**
+ * Renews the bearer token from the HttpOnly refresh cookie set at login. Used on page load (to
+ * restore the session after a reload) and when a request comes back 401. Rejects with 401 when
+ * there is no valid session.
+ */
+export function refreshSession(): Promise<{ token: string }> {
+  return request('/auth/refresh', { method: 'POST' })
+}
+
 export function getSession(): Promise<SessionInfo> {
   return request('/auth/session')
 }
