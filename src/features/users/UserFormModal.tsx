@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, CopyButton, Grid, Group, Modal, MultiSelect, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { useHotkeys } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -36,14 +38,14 @@ export function UserFormModal({ opened, onClose, user, presetRoleIds }: Props) {
   const save = useSaveUser()
   const canDeactivate = useCan('admin.users.cancel')
   const [invite, setInvite] = useState<{ name: string; token: string } | null>(null)
-  const { register, control, handleSubmit, reset, setError, setValue, getValues, formState } = useForm<UserInput>({ resolver: zodResolver(userInputSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, getValues, formState } = useForm<UserInput>({ resolver: zodResolverFor(userInputSchema) })
   const e = formState.errors
 
   useEffect(() => {
     if (!opened) return
     reset(
       user
-        ? { name: user.name, mobile: user.mobile, email: user.email ?? '', designation: user.designation, roleIds: user.roles.map((r) => r.id), doctorId: user.doctor?.id ?? null, active: user.status !== 'inactive' }
+        ? toFormValues<UserInput>({ name: user.name, mobile: user.mobile, email: user.email, designation: user.designation, roleIds: user.roles.map((r) => r.id), doctorId: user.doctor?.id ?? null, active: user.status !== 'inactive' }, ['email'])
         : { name: '', mobile: '', email: '', designation: '', roleIds: presetRoleIds ?? [], doctorId: null, active: true },
     )
   }, [opened, user, presetRoleIds, reset])
@@ -183,6 +185,7 @@ export function UserFormModal({ opened, onClose, user, presetRoleIds }: Props) {
               )}
             />
           )}
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={close}>
               Cancel

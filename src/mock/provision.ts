@@ -70,6 +70,8 @@ export function provisionClinic(db: DbShape, input: CreateClinicInput, opts: Pro
     phone: '',
     email: input.adminEmail,
     registrationNo: '',
+    gstin: '',
+    pan: '',
     financialYearStartMonth: 4,
     nabhStatus: 'none',
     plan: input.plan,

@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Accordion, Alert, Button, Grid, Group, Modal, NumberInput, SegmentedControl, Select, Stack, TagsInput, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
@@ -30,6 +32,9 @@ const CHRONIC = ['Hypertension', 'Type 2 diabetes', 'Asthma', 'COPD', 'Hypothyro
 
 const toYmd = (d: Date | string | null) =>
   d ? (typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : ''
+
+/** Patient fields the server may send as null; they must reach the form as ''. */
+const PATIENT_TEXT_KEYS = ['altMobile', 'email', 'addressLine', 'city', 'pinCode', 'idProofNo', 'abhaNumber', 'guardianName'] as const
 
 function blank(prefill = ''): PatientInput {
   const digits = prefill.replace(/\D/g, '')
@@ -81,13 +86,13 @@ export function PatientFormModal({ opened, onClose, patient, prefill, onSaved, o
   const { data: relations } = useValueList('relation')
   const { data: referrals } = useValueList('referralSource')
   const { data: allergies } = useValueList('allergy')
-  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolver(patientInputSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientInputSchema) })
   const [dob, dobApprox] = useWatch({ control, name: ['dob', 'dobApprox'] })
   const e = formState.errors
 
   useEffect(() => {
     if (!opened) return
-    reset(patient ? { ...blank(), ...patient, name: patient.temporary ? '' : patient.name, altMobile: patient.altMobile ?? '', email: patient.email ?? '' } : blank(prefill))
+    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...patient, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : blank(prefill))
   }, [opened, patient, prefill, reset])
 
   const close = () => {
@@ -324,6 +329,7 @@ export function PatientFormModal({ opened, onClose, patient, prefill, onSaved, o
             <Text size="xs" c="dimmed">
               Ctrl+S or Enter saves
             </Text>
+            <FormErrorSummary errors={formState.errors} />
             <Group>
               <Button variant="default" onClick={close}>
                 Cancel

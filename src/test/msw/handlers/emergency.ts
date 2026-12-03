@@ -78,6 +78,7 @@ export const emergencyHandlers: HttpHandler[] = [
         dob: addDays(today, -Math.round(data.approxAge * 365.25)),
         dobApprox: true,
         mobile: data.mobile ?? '',
+        email: '',
         category: 'general',
         allergies: [],
         chronicConditions: [],

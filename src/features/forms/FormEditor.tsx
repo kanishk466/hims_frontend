@@ -3,7 +3,10 @@
  * dialog. Used inline (the examination panel) and inside the document drawer (step 4). Values
  * are saved through useFormResponse; this component holds no business rules.
  */
-import { Alert, Stack, Text } from '@mantine/core'
+import { Alert, List, Stack, Text } from '@mantine/core'
+import type { FieldErrors } from '@/api/client'
+import { humanMessage, humanizeFieldName } from '@/lib/formErrors'
+import { allFields, visibleFields, type FormSchema } from '@/lib/forms/formSchema'
 import { FormConflictDialog } from './FormConflictDialog'
 import { FormRenderer } from './FormRenderer'
 import { useFormResponse, type FormSaveStatus } from './useFormResponse'
@@ -32,9 +35,35 @@ export function FormBody({ form, readOnly = false }: { form: FormState; readOnly
   return (
     <Stack gap="xs">
       <FormRenderer schema={form.template.schema} values={form.values} onChange={form.setPatch} readOnly={locked} fieldErrors={form.fieldErrors} />
+      <ServerFieldErrors fieldErrors={form.fieldErrors} schema={form.template.schema} values={form.values} />
       <SaveStatus status={form.status} message={form.errorMessage} />
       <FormConflictDialog conflict={form.conflict} onReload={() => form.resolveConflict('reload')} onKeep={() => form.resolveConflict('keep')} />
     </Stack>
+  )
+}
+
+/**
+ * Server field errors (from a blocked save or finalize) for fields the user cannot see on screen.
+ * A visible field already shows its own message, so it is not repeated here.
+ */
+function ServerFieldErrors({ fieldErrors, schema, values }: { fieldErrors: FieldErrors; schema: FormSchema; values: Record<string, unknown> }) {
+  const labels = Object.fromEntries(allFields(schema).map(({ field }) => [field.key, field.label]))
+  const shownKeys = new Set(visibleFields(schema, values).map(({ field }) => field.key))
+  const hidden = Object.entries(fieldErrors).filter(([key]) => !shownKeys.has(key.split('.')[0] ?? key))
+  if (hidden.length === 0) return null
+  return (
+    <Alert color="red" variant="light" role="alert" title="Fix these before finalizing">
+      <List size="sm" spacing={2}>
+        {hidden.map(([key, message]) => {
+          const base = key.split('.')[0] ?? key
+          return (
+            <List.Item key={key}>
+              <strong>{labels[base] ?? humanizeFieldName(base)}:</strong> {humanMessage(message)}
+            </List.Item>
+          )
+        })}
+      </List>
+    </Alert>
   )
 }
 

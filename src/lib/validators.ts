@@ -5,11 +5,23 @@ export const mobileSchema = z.string().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit m
 export const pinCodeSchema = z.string().regex(/^\d{6}$/, 'Enter a 6-digit PIN code')
 export const phoneSchema = z.string().regex(/^[0-9+\-\s]{8,16}$/, 'Enter a phone number with STD code')
 
-/** Optional text field that, when filled, must match a pattern. Empty string counts as "not given". */
-export const optionalPattern = (re: RegExp, message: string) =>
-  z.union([z.literal(''), z.string().regex(re, message)]).optional()
+/**
+ * Optional text. The server sends null for a blank value and the form must see ''. A missing key
+ * stays undefined (so the output type matches the old `.optional()` fields). null becomes '' so a
+ * cleared field is still sent to the server and actually cleared.
+ */
+export const optionalText = z
+  .string()
+  .nullish()
+  .transform((v) => (v === undefined ? undefined : (v ?? '').trim()))
+  .optional()
 
-export const optionalEmail = z.union([z.literal(''), z.email('Enter a valid email address')]).optional()
+/** Optional text that, when filled, must match a pattern. Blank counts as "not given". */
+export const optionalPattern = (re: RegExp, message: string) => optionalText.refine((v) => !v || re.test(v), message)
+
+export const optionalEmail = optionalText.refine((v) => !v || z.email().safeParse(v).success, 'Enter a valid email or leave it blank')
+
+export const optionalMobile = optionalPattern(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number or leave it blank')
 
 export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/

@@ -25,6 +25,7 @@ const FIXED_PREFILL_KEYS = [
   'patient.address',
   'patient.phone',
   'visit.date',
+  'clinic.today',
   'doctor.name',
   'note.diagnosis.final',
   'note.diagnosis.provisional',

@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Checkbox, ColorSwatch, Group, Input, Modal, SegmentedControl, Stack, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { IconCheck } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -9,10 +11,10 @@ import { useSaveDepartment } from './queries'
 
 export function DepartmentFormModal({ opened, onClose, department }: { opened: boolean; onClose: () => void; department: Department | null }) {
   const save = useSaveDepartment()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<DepartmentInput>({ resolver: zodResolver(departmentInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<DepartmentInput>({ resolver: zodResolverFor(departmentInputSchema) })
 
   useEffect(() => {
-    if (opened) reset(department ? { name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty } : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false })
+    if (opened) reset(department ? toFormValues<DepartmentInput>({ name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty }, ['code']) : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false })
   }, [opened, department, reset])
 
   const onSubmit = handleSubmit((input) =>
@@ -81,6 +83,7 @@ export function DepartmentFormModal({ opened, onClose, department }: { opened: b
               </Input.Wrapper>
             )}
           />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

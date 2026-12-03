@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Group, Loader, Select, Stack, TextInput } from '@mantine/core'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -28,7 +29,7 @@ export function RoleFormPage() {
   const { data: roles } = useRoleDetails()
   const copyFrom = copyFromId ? (roles ?? []).find((r) => r.id === copyFromId) : null
   const create = useCreateRole()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<Form>({ resolver: zodResolver(schema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<Form>({ resolver: zodResolverFor(schema) })
 
   const back = () => navigate(LIST_PATH)
 
@@ -71,6 +72,7 @@ export function RoleFormPage() {
               />
             )}
           />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

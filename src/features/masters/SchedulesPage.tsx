@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { ActionIcon, Badge, Button, Card, Group, Modal, Select, Stack, Table, Tabs, Text, TextInput, Tooltip } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { IconCalendarOff, IconPlus, IconX } from '@tabler/icons-react'
@@ -146,7 +147,7 @@ const toYmd = (d: Date | string | null) => (d ? (typeof d === 'string' ? d.slice
 function LeaveModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { data: doctors } = useDoctors()
   const create = useCreateLeave()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<LeaveInput>({ resolver: zodResolver(leaveInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<LeaveInput>({ resolver: zodResolverFor(leaveInputSchema) })
   useEffect(() => {
     if (opened) reset({ doctorId: null, from: todayIST(), to: todayIST(), reason: '' })
   }, [opened, reset])
@@ -197,6 +198,7 @@ function LeaveModal({ opened, onClose }: { opened: boolean; onClose: () => void 
             />
           </Group>
           <TextInput label="Reason" placeholder="e.g. Conference, Diwali" withAsterisk {...register('reason')} error={formState.errors.reason?.message} />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

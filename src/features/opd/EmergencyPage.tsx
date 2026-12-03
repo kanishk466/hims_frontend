@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Card, Grid, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Switch, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAmbulance, IconPrinter, IconUserCheck, IconUserPlus } from '@tabler/icons-react'
@@ -162,7 +163,7 @@ export function EmergencyPage() {
 
 function EmergencyForm({ doctors, defaultDoctorId, onDone }: { doctors: { id: string; name: string; onDuty: boolean }[]; defaultDoctorId: string | null; onDone: (v: VisitRow) => void }) {
   const register = useRegisterEmergency()
-  const { control, register: field, handleSubmit, reset, setError, formState } = useForm<EmergencyInput>({ resolver: zodResolver(emergencyInputSchema), defaultValues: blank(defaultDoctorId) })
+  const { control, register: field, handleSubmit, reset, setError, formState } = useForm<EmergencyInput>({ resolver: zodResolverFor(emergencyInputSchema), defaultValues: blank(defaultDoctorId) })
   const isMlc = useWatch({ control, name: 'isMlc' })
   const e = formState.errors
   useEffect(() => reset(blank(defaultDoctorId)), [defaultDoctorId, reset])
@@ -244,6 +245,7 @@ function EmergencyForm({ doctors, defaultDoctorId, onDone }: { doctors: { id: st
               </Stack>
             </Card>
           )}
+          <FormErrorSummary errors={formState.errors} />
           <Button type="submit" color="red" size="md" loading={register.isPending} leftSection={<IconAmbulance size={18} />} title="Ctrl+Enter">
             Register and send to casualty
           </Button>

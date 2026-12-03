@@ -68,7 +68,7 @@ export function RxPrint() {
           }}
         >
           <Letterhead
-            c={{ ...r.clinic, state: '', gstin: undefined }}
+            c={{ ...r.clinic, state: '', gstin: '' }}
             extra={
               <div style={{ textAlign: 'right', fontSize: 11 }}>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{r.doctor.name}</div>

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CLINIC_CODE_RE, GSTIN_RE, mobileSchema, optionalEmail, optionalPattern, PAN_RE, phoneSchema, pinCodeSchema } from '@/lib/validators'
+import { CLINIC_CODE_RE, GSTIN_RE, PAN_RE, mobileSchema, optionalEmail, optionalPattern, optionalText, phoneSchema, pinCodeSchema } from '@/lib/validators'
 import type { IsoDateTime } from './common'
 import type { OpdSettings } from './opd'
 
@@ -31,11 +31,11 @@ export const clinicProfileSchema = z.object({
   financialYearStartMonth: z.number().int().min(1).max(12),
   gstin: optionalPattern(GSTIN_RE, 'GSTIN is 15 characters, e.g. 27AAKCS4821M1Z5'),
   pan: optionalPattern(PAN_RE, 'PAN is 10 characters, e.g. AAKCS4821M'),
-  hfrId: z.string().trim().optional(),
+  hfrId: optionalText,
   nabhStatus: z.enum(NABH_STATUSES),
-  website: z.string().trim().optional(),
+  website: optionalText,
   /** Small image as a data URL (mock only; real system uploads to S3). */
-  logoDataUrl: z.string().optional(),
+  logoDataUrl: optionalText,
 })
 export type ClinicProfile = z.infer<typeof clinicProfileSchema>
 
@@ -72,7 +72,7 @@ export const PAPER_SIZE_LABELS: Record<(typeof PAPER_SIZES)[number], string> = {
 export const printSettingsSchema = z.object({
   paperSize: z.enum(PAPER_SIZES),
   showLogoOnPrints: z.boolean(),
-  footerNote: z.string().trim().max(160, 'Keep it under 160 characters').optional(),
+  footerNote: optionalText.refine((v) => !v || v.length <= 160, 'Keep it under 160 characters'),
 })
 export type PrintSettings = z.infer<typeof printSettingsSchema>
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = { paperSize: 'A4', showLogoOnPrints: true, footerNote: 'Thank you for choosing us. Get well soon!' }

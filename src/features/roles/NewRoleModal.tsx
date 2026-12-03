@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Group, Modal, Select, Stack, TextInput } from '@mantine/core'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -26,7 +27,7 @@ interface Props {
 /** New role: start empty or as a copy of an existing role. */
 export function NewRoleModal({ opened, onClose, roles, copyFrom, onCreated }: Props) {
   const create = useCreateRole()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<Form>({ resolver: zodResolver(schema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<Form>({ resolver: zodResolverFor(schema) })
 
   useEffect(() => {
     if (opened) reset({ name: copyFrom ? `${copyFrom.name} (copy)` : '', description: copyFrom?.description ?? '', copyFromId: copyFrom?.id ?? '' })
@@ -64,6 +65,7 @@ export function NewRoleModal({ opened, onClose, roles, copyFrom, onCreated }: Pr
               />
             )}
           />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

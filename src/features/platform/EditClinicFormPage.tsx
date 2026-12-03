@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Group, Loader, NumberInput, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useEffect } from 'react'
@@ -19,7 +20,7 @@ export function EditClinicFormPage() {
   const { data: clinics } = useClinics()
   const clinic = id ? (clinics ?? []).find((c) => c.id === id) : null
   const update = useUpdateClinic()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<UpdateClinicInput>({ resolver: zodResolver(updateClinicSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<UpdateClinicInput>({ resolver: zodResolverFor(updateClinicSchema) })
 
   useEffect(() => {
     if (clinic) reset({ name: clinic.name, plan: clinic.plan, status: clinic.status, beds: clinic.beds })
@@ -83,6 +84,7 @@ export function EditClinicFormPage() {
               Everyone at this clinic is logged out and cannot log in until you reactivate it. Their data is kept.
             </Alert>
           )}
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

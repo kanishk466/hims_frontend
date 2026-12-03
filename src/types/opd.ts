@@ -3,7 +3,7 @@
  * notes, prescription, orders and bills all hang off one visit.
  */
 import { z } from 'zod'
-import { mobileSchema, optionalEmail } from '@/lib/validators'
+import { mobileSchema, optionalEmail, optionalMobile, optionalPattern, optionalText } from '@/lib/validators'
 import { supervisorPinSchema } from './auth'
 import type { IsoDateTime, Paise } from './common'
 
@@ -52,16 +52,16 @@ export const patientInputSchema = z
     dob: z.string().regex(DATE_RE, 'Enter date of birth or age'),
     dobApprox: z.boolean(),
     mobile: mobileSchema,
-    altMobile: z.union([z.literal(''), mobileSchema]).optional(),
+    altMobile: optionalMobile,
     email: optionalEmail,
-    addressLine: z.string().trim().optional(),
-    city: z.string().trim().optional(),
-    pinCode: z.union([z.literal(''), z.string().regex(/^\d{6}$/, 'Enter a 6-digit PIN code')]).optional(),
+    addressLine: optionalText,
+    city: optionalText,
+    pinCode: optionalPattern(/^\d{6}$/, 'Enter a 6-digit PIN code'),
     bloodGroup: z.string().optional().nullable(),
     idProofType: z.string().optional().nullable(),
-    idProofNo: z.string().trim().optional(),
-    abhaNumber: z.union([z.literal(''), z.string().regex(/^\d{2}-\d{4}-\d{4}-\d{4}$/, 'ABHA number is 14 digits: 12-3456-7890-1234')]).optional(),
-    guardianName: z.string().trim().optional(),
+    idProofNo: optionalText,
+    abhaNumber: optionalPattern(/^\d{2}-\d{4}-\d{4}-\d{4}$/, 'ABHA number is 14 digits: 12-3456-7890-1234'),
+    guardianName: optionalText,
     guardianRelation: z.string().optional().nullable(),
     referralSource: z.string().optional().nullable(),
     category: z.string().min(1),
@@ -115,7 +115,7 @@ export const appointmentInputSchema = z.object({
   doctorId: z.string().min(1, 'Choose a doctor'),
   date: z.string().regex(DATE_RE),
   slot: z.string().regex(/^\d{2}:\d{2}$/),
-  note: z.string().trim().optional(),
+  note: optionalText,
 })
 export type AppointmentInput = z.infer<typeof appointmentInputSchema>
 
@@ -177,7 +177,7 @@ export const checkInInputSchema = z.object({
   payerId: z.string().min(1),
   category: z.string().min(1),
   appointmentId: z.string().optional(),
-  panelApprovalNo: z.string().trim().optional(),
+  panelApprovalNo: optionalText,
   panelDocuments: z.array(z.string()).optional(),
   /** Internal referral: no new consultation fee. */
   referredFromVisitId: z.string().optional(),
@@ -271,7 +271,7 @@ export const vitalsInputSchema = z
     heightCm: num(30, 250, 'height'),
     painScore: num(0, 10, 'pain score'),
     sugar: num(20, 700, 'blood sugar'),
-    notes: z.string().trim().optional(),
+    notes: optionalText,
   })
   .refine((v) => v.bpSys === undefined || v.bpDia === undefined || v.bpSys > v.bpDia, { path: ['bpDia'], message: 'Diastolic must be lower than systolic' })
   .refine((v) => Object.entries(v).some(([k, x]) => k !== 'notes' && x !== undefined), { path: ['bpSys'], message: 'Enter at least one reading' })
@@ -579,7 +579,7 @@ export const paymentInputSchema = z
       z.object({
         mode: z.string().min(1),
         amountPaise: z.number().int().positive('Enter an amount'),
-        reference: z.string().trim().optional(),
+        reference: optionalText,
       }),
     ),
     useAdvancePaise: z.number().int().nonnegative().optional(),
@@ -613,11 +613,11 @@ export const advanceDepositInputSchema = z.object({
       z.object({
         mode: z.string().min(1),
         amountPaise: z.number().int().positive('Enter an amount'),
-        reference: z.string().trim().optional(),
+        reference: optionalText,
       }),
     )
     .min(1),
-  note: z.string().trim().optional(),
+  note: optionalText,
 })
 export type AdvanceDepositInput = z.infer<typeof advanceDepositInputSchema>
 
@@ -646,7 +646,7 @@ export const settleInputSchema = z
         z.object({
           mode: z.string().min(1),
           amountPaise: z.number().int().positive('Enter an amount'),
-          reference: z.string().trim().optional(),
+          reference: optionalText,
         }),
       )
       .min(1, 'Add at least one payment line'),
@@ -696,7 +696,7 @@ export type DebitNoteInput = z.infer<typeof debitNoteInputSchema>
 /** Approve or reject a pending credit note — same shape as a bill's decideDiscountInput. */
 export const decideNoteInputSchema = z.object({
   approve: z.boolean(),
-  reason: z.string().trim().optional(),
+  reason: optionalText,
 })
 export type DecideNoteInput = z.infer<typeof decideNoteInputSchema>
 
@@ -726,18 +726,18 @@ export interface Icd10 {
 export const emergencyInputSchema = z
   .object({
     /** Name if known; blank = "Unknown male/female". */
-    name: z.string().trim().optional(),
+    name: optionalText,
     gender: z.enum(GENDERS, { error: 'Choose gender' }),
     approxAge: z.number({ error: 'Enter approximate age' }).int().min(0, 'Age looks wrong').max(120, 'Age looks wrong'),
     /** Attendant's mobile, if any. */
-    mobile: z.union([z.literal(''), mobileSchema]).optional(),
-    broughtBy: z.string().trim().optional(),
-    complaint: z.string().trim().optional(),
+    mobile: optionalMobile,
+    broughtBy: optionalText,
+    complaint: optionalText,
     doctorId: z.string().min(1, 'Choose the duty doctor'),
     isMlc: z.boolean(),
-    policeStation: z.string().trim().optional(),
-    mlcNo: z.string().trim().optional(),
-    officerName: z.string().trim().optional(),
+    policeStation: optionalText,
+    mlcNo: optionalText,
+    officerName: optionalText,
   })
   .refine((v) => !v.isMlc || !!v.policeStation, { path: ['policeStation'], message: 'Enter the police station' })
   .refine((v) => !v.isMlc || !!v.mlcNo, { path: ['mlcNo'], message: 'Enter the MLC number' })

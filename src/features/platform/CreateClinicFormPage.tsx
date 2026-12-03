@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Divider, Grid, Group, NumberInput, Select, Stack, Text, TextInput, Button } from '@mantine/core'
 import { useEffect, useRef } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -33,7 +34,7 @@ export function CreateClinicFormPage() {
   const navigate = useNavigate()
   const back = () => navigate(LIST_PATH)
   const create = useCreateClinic()
-  const form = useForm<CreateClinicInput>({ resolver: zodResolver(createClinicSchema), defaultValues: EMPTY })
+  const form = useForm<CreateClinicInput>({ resolver: zodResolverFor(createClinicSchema), defaultValues: EMPTY })
   const { register, control, handleSubmit, formState, setValue, reset, setError } = form
   const code = useWatch({ control, name: 'code' })
   const codeTouched = useRef(false)
@@ -143,6 +144,7 @@ export function CreateClinicFormPage() {
             Creates {code || 'the clinic'}.yourhms.in with the standard roles and number series, and emails the admin an invite valid for 72 hours.
           </Text>
 
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

@@ -1,5 +1,6 @@
 import { Badge, Group, Loader, Select, Stack, Switch, Text, Textarea, Title } from '@mantine/core'
 import { useEffect } from 'react'
+import { toFormValues } from '@/lib/formValues'
 import { Controller, useForm } from 'react-hook-form'
 import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
@@ -16,7 +17,7 @@ export function PrintStep({ onNext }: { onNext: () => void }) {
   const { control, handleSubmit, reset } = form
 
   useEffect(() => {
-    if (settings) reset({ paperSize: settings.paperSize, showLogoOnPrints: settings.showLogoOnPrints, footerNote: settings.footerNote })
+    if (settings) reset(toFormValues<PrintSettings>(settings, ['footerNote']))
   }, [settings, reset])
 
   const submit = (next: boolean) =>

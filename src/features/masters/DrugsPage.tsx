@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { ActionIcon, Autocomplete, Badge, Button, Card, Grid, Group, Menu, Modal, Pagination, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconAlertTriangle, IconDots, IconFileSpreadsheet, IconPencil, IconPlus, IconRestore, IconSearch, IconTrash } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -251,9 +253,9 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
   const save = useSaveDrug()
   const { data: generics } = useGenerics()
   const { data: forms } = useValueList('dosageForm')
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<DrugInput>({ resolver: zodResolver(drugInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<DrugInput>({ resolver: zodResolverFor(drugInputSchema) })
   useEffect(() => {
-    if (opened) reset(drug ? { ...blank, ...drug } : blank)
+    if (opened) reset(drug ? toFormValues<DrugInput>({ ...blank, ...drug }, ['manufacturer', 'drugClass']) : blank)
   }, [opened, drug, reset])
   const e = formState.errors
 
@@ -327,6 +329,7 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
               />
             </Grid.Col>
           </Grid>
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

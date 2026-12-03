@@ -2,7 +2,7 @@
 import type { ClinicProfile, PrintSettings } from '@/types/clinic'
 import { request } from './client'
 
-export type Letterhead = Pick<ClinicProfile, 'name' | 'legalName' | 'addressLine' | 'city' | 'state' | 'pinCode' | 'phone' | 'email' | 'gstin' | 'registrationNo' | 'logoDataUrl' | 'website'> & {
+export type Letterhead = Pick<ClinicProfile, 'name' | 'legalName' | 'addressLine' | 'city' | 'state' | 'pinCode' | 'phone' | 'registrationNo'> & Partial<Pick<ClinicProfile, 'email' | 'gstin' | 'logoDataUrl' | 'website'>> & {
   printSettings: PrintSettings
 }
 

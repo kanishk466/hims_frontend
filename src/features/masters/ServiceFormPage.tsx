@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Grid, Group, Loader, MultiSelect, Select, Stack, Switch, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -22,13 +24,13 @@ export function ServiceFormPage() {
   const service = id ? (services ?? []).find((s) => s.id === id) : null
   const save = useSaveService()
   const { data: departments } = useDepartments()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolver(serviceInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolverFor(serviceInputSchema) })
   const group = useWatch({ control, name: 'group' })
 
   const back = () => navigate(LIST_PATH)
 
   useEffect(() => {
-    reset(service ? { ...blank, ...service, includedServiceIds: service.includedServiceIds ?? [] } : blank)
+    reset(service ? toFormValues<ServiceInput>({ ...blank, ...service, includedServiceIds: service.includedServiceIds ?? [] }, ['sac']) : blank)
   }, [service, reset])
 
   const onSubmit = handleSubmit((input) =>
@@ -161,6 +163,7 @@ export function ServiceFormPage() {
               />
             </Grid.Col>
           </Grid>
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

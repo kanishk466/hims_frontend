@@ -35,6 +35,7 @@ const newPatient = (o: Partial<PatientInput> = {}): PatientInput => ({
   dob: '1980-05-10',
   dobApprox: false,
   mobile: '9811122233',
+  email: '',
   category: 'general',
   allergies: [],
   chronicConditions: [],

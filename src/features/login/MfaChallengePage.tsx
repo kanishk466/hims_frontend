@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Anchor, Button, Center, CopyButton, Group, Image, List, Paper, PinInput, Stack, Text, TextInput, ThemeIcon, Title, Tooltip } from '@mantine/core'
 import { IconAlertTriangle, IconCheck, IconCopy, IconDeviceMobile, IconShieldLock } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -59,7 +60,7 @@ function EnrollStep({ mfaToken, from }: { mfaToken: string; from: string }) {
   const enroll = useMfaEnroll()
   const confirm = useMfaConfirm()
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
-  const { control, handleSubmit, formState, setFocus } = useForm<MfaCodeInput>({ resolver: zodResolver(mfaCodeSchema), defaultValues: { code: '' } })
+  const { control, handleSubmit, formState, setFocus } = useForm<MfaCodeInput>({ resolver: zodResolverFor(mfaCodeSchema), defaultValues: { code: '' } })
 
   useEffect(() => {
     enroll.mutate(mfaToken)
@@ -166,6 +167,7 @@ function EnrollStep({ mfaToken, from }: { mfaToken: string; from: string }) {
             <Text size="sm">{confirm.error.message}</Text>
           </Alert>
         )}
+        <FormErrorSummary errors={formState.errors} />
         {enroll.data && (
           <Button type="submit" size="md" loading={confirm.isPending} fullWidth>
             Confirm and turn on
@@ -182,8 +184,8 @@ function VerifyStep({ mfaToken, from }: { mfaToken: string; from: string }) {
   const verify = useMfaVerify()
   const recover = useMfaRecover()
   const [useRecovery, setUseRecovery] = useState(false)
-  const codeForm = useForm<MfaCodeInput>({ resolver: zodResolver(mfaCodeSchema), defaultValues: { code: '' } })
-  const recoveryForm = useForm<MfaRecoveryCodeInput>({ resolver: zodResolver(mfaRecoveryCodeSchema), defaultValues: { recoveryCode: '' } })
+  const codeForm = useForm<MfaCodeInput>({ resolver: zodResolverFor(mfaCodeSchema), defaultValues: { code: '' } })
+  const recoveryForm = useForm<MfaRecoveryCodeInput>({ resolver: zodResolverFor(mfaRecoveryCodeSchema), defaultValues: { recoveryCode: '' } })
 
   const submitCode = codeForm.handleSubmit((input) =>
     verify.mutate(

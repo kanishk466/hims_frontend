@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Chip, Grid, Group, Input, Modal, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { TimeInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { useEffect } from 'react'
@@ -27,13 +29,13 @@ interface Props {
 
 export function ScheduleFormModal({ opened, onClose, doctor, schedule }: Props) {
   const save = useSaveSchedule()
-  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<ScheduleInput>({ resolver: zodResolver(scheduleInputSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<ScheduleInput>({ resolver: zodResolverFor(scheduleInputSchema) })
 
   useEffect(() => {
     if (!opened || !doctor) return
     reset(
       schedule
-        ? { ...schedule, room: schedule.room ?? '' }
+        ? toFormValues<ScheduleInput>(schedule, ['room'])
         : { doctorId: doctor.id, weekdays: [1, 2, 3, 4, 5, 6], start: '10:00', end: '14:00', slotMinutes: 10, maxPatients: undefined, walkInQuota: undefined, room: '' },
     )
   }, [opened, doctor, schedule, reset])
@@ -145,6 +147,7 @@ export function ScheduleFormModal({ opened, onClose, doctor, schedule }: Props) 
             </Grid.Col>
           </Grid>
 
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

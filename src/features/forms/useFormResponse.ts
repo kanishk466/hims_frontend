@@ -202,7 +202,19 @@ export function useFormResponse(id: string | undefined, options: UseFormResponse
     if (conflictRef.current || pendingRef.current || lockedRef.current) {
       throw new Error(errorMessage ?? 'Save the form before finalizing.')
     }
-    const final = await finalizeResponse(id)
+    setFieldErrors({})
+    let final: FormResponse
+    try {
+      final = await finalizeResponse(id)
+    } catch (e) {
+      // The server names the fields that block finalize. They go on the form, and the caller still hears about it.
+      if (isApiError(e)) {
+        setFieldErrors(e.fieldErrors ?? {})
+        setErrorMessage(e.message)
+        setStatus('error')
+      }
+      throw e
+    }
     void qc.invalidateQueries({ queryKey: formQueryKey(id) })
     return final
   }

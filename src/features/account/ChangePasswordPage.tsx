@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Group, PasswordInput, Stack } from '@mantine/core'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
@@ -18,7 +19,7 @@ export function ChangePasswordPage() {
   const back = () => navigate(-1)
   const changePassword = useChangePassword()
   const { register, handleSubmit, setError, formState } = useForm<ChangePasswordInput>({
-    resolver: zodResolver(changePasswordSchema),
+    resolver: zodResolverFor(changePasswordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirm: '' },
   })
 
@@ -48,6 +49,7 @@ export function ChangePasswordPage() {
           />
           <PasswordInput label="New password" withAsterisk autoComplete="new-password" {...register('newPassword')} error={formState.errors.newPassword?.message} />
           <PasswordInput label="Confirm new password" withAsterisk autoComplete="new-password" {...register('confirm')} error={formState.errors.confirm?.message} />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Grid, Group, Modal, MultiSelect, NumberInput, SegmentedControl, Select, Stack, Switch, Tabs, Text, TextInput, Textarea } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { DatePickerInput } from '@mantine/dates'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
@@ -11,6 +13,9 @@ import { usePanels, useSavePanel, useValueList } from './queries'
 
 const toYmd = (d: Date | string | null) =>
   d ? (typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : ''
+
+/** Panel fields the server may send as null; they must reach the form as ''. */
+const PANEL_TEXT_KEYS = ['contactPerson', 'phone', 'email', 'address', 'gstin'] as const
 
 const blank = (): PanelInput => ({
   code: '',
@@ -41,12 +46,12 @@ export function PanelFormModal({ opened, onClose, panel }: { opened: boolean; on
   const { data: panels } = usePanels()
   const { data: documents } = useValueList('panelDocument')
   const [tab, setTab] = useState<string | null>('details')
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<PanelInput>({ resolver: zodResolver(panelInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<PanelInput>({ resolver: zodResolverFor(panelInputSchema) })
   const rateBasis = useWatch({ control, name: 'contract.rateBasis' })
   const priorApproval = useWatch({ control, name: 'requirements.priorApproval' })
 
   useEffect(() => {
-    if (opened) reset(panel ? { ...blank(), ...panel } : blank())
+    if (opened) reset(panel ? toFormValues<PanelInput>({ ...blank(), ...panel }, PANEL_TEXT_KEYS) : blank())
   }, [opened, panel, reset])
 
   const close = () => {
@@ -282,6 +287,7 @@ export function PanelFormModal({ opened, onClose, panel }: { opened: boolean; on
               </Stack>
             </Tabs.Panel>
           </Tabs>
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={close}>
               Cancel

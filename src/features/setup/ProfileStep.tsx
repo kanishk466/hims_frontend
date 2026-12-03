@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Avatar, Button, FileButton, Grid, Group, Loader, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { useHotkeys } from '@mantine/hooks'
 import { IconPhoto } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -9,6 +11,9 @@ import { INDIAN_STATES, MONTHS } from '@/lib/india'
 import { clinicProfileSchema, NABH_LABELS, NABH_STATUSES, type Clinic, type ClinicProfile } from '@/types/clinic'
 import { useClinicProfile, useUpdateClinicProfile } from './queries'
 import { StepFooter } from './StepFooter'
+
+/** Clinic fields the server may send as null; they must reach the form as ''. */
+const CLINIC_TEXT_KEYS = ['legalName', 'addressLine', 'city', 'state', 'pinCode', 'phone', 'email', 'registrationNo', 'gstin', 'pan', 'hfrId', 'website', 'logoDataUrl'] as const
 
 const toForm = (c: Clinic): ClinicProfile => ({
   name: c.name,
@@ -33,13 +38,13 @@ export function ProfileStep({ onNext, canEdit }: { onNext: () => void; canEdit: 
   const { data: clinic } = useClinicProfile()
   const save = useUpdateClinicProfile()
   const [logoError, setLogoError] = useState<string | null>(null)
-  const form = useForm<ClinicProfile>({ resolver: zodResolver(clinicProfileSchema) })
+  const form = useForm<ClinicProfile>({ resolver: zodResolverFor(clinicProfileSchema) })
   const { register, control, handleSubmit, reset, setError, setValue, formState } = form
   const logo = useWatch({ control, name: 'logoDataUrl' })
   const e = formState.errors
 
   useEffect(() => {
-    if (clinic) reset(toForm(clinic))
+    if (clinic) reset(toFormValues<ClinicProfile>(toForm(clinic), CLINIC_TEXT_KEYS))
   }, [clinic, reset])
 
   const submit = (next: boolean) =>
@@ -185,6 +190,7 @@ export function ProfileStep({ onNext, canEdit }: { onNext: () => void; canEdit: 
           </Stack>
         </fieldset>
 
+        <FormErrorSummary errors={formState.errors} />
         <StepFooter canEdit={canEdit} saving={save.isPending} onSkip={onNext} />
       </Stack>
     </form>

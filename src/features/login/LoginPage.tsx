@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Anchor, Button, Center, Divider, Group, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertTriangle, IconHeartbeat, IconLock, IconUsers } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -18,7 +19,7 @@ export function LoginPage() {
   const from = (location.state as { from?: string } | null)?.from ?? '/'
   const login = usePasswordLogin()
   const [forgot, setForgot] = useState(false)
-  const { register, handleSubmit, formState, getValues, setFocus } = useForm<SignInInput>({ resolver: zodResolver(signInSchema), defaultValues: { identifier: '', password: '' } })
+  const { register, handleSubmit, formState, getValues, setFocus } = useForm<SignInInput>({ resolver: zodResolverFor(signInSchema), defaultValues: { identifier: '', password: '' } })
 
   if (token && session) return <Navigate to={from} replace />
 
@@ -59,6 +60,7 @@ export function LoginPage() {
                   <Text size="sm">{isApiError(error) ? error.message : 'Could not sign in. Try again.'}</Text>
                 </Alert>
               )}
+              <FormErrorSummary errors={formState.errors} />
               <Button type="submit" size="md" loading={login.isPending}>
                 Sign in
               </Button>

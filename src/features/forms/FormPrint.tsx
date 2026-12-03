@@ -35,7 +35,7 @@ export function FormPrint({ view }: { view: PrintView }) {
       )}
 
       <Letterhead
-        c={{ ...clinic, state: '', gstin: undefined }}
+        c={{ ...clinic, state: '', gstin: '' }}
         extra={
           <div style={{ textAlign: 'right', fontSize: 11 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>{doctor.name}</div>

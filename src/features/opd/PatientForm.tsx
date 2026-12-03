@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Accordion, Alert, Button, Grid, Group, NumberInput, SegmentedControl, Select, Stack, TagsInput, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
@@ -29,6 +31,9 @@ const CHRONIC = ['Hypertension', 'Type 2 diabetes', 'Asthma', 'COPD', 'Hypothyro
 
 const toYmd = (d: Date | string | null) =>
   d ? (typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : ''
+
+/** Patient fields the server may send as null; they must reach the form as ''. */
+const PATIENT_TEXT_KEYS = ['altMobile', 'email', 'addressLine', 'city', 'pinCode', 'idProofNo', 'abhaNumber', 'guardianName'] as const
 
 function blank(prefill = ''): PatientInput {
   const digits = prefill.replace(/\D/g, '')
@@ -84,7 +89,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
   const { data: relations } = useValueList('relation')
   const { data: referrals } = useValueList('referralSource')
   const { data: allergies } = useValueList('allergy')
-  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolver(patientInputSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientInputSchema) })
   const [dob, dobApprox] = useWatch({ control, name: ['dob', 'dobApprox'] })
   const e = formState.errors
 
@@ -94,7 +99,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
     // accepts a string (or, for a couple of them, the literal ""); filter those nulls out so
     // blank()'s own "" defaults show through instead of failing validation on an untouched field.
     const nonNull = patient ? (Object.fromEntries(Object.entries(patient).filter(([, v]) => v !== null)) as Partial<PatientInput>) : null
-    reset(patient ? { ...blank(), ...nonNull, name: patient.temporary ? '' : patient.name } : blank(prefill))
+    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...nonNull, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : blank(prefill))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id, prefill])
 
@@ -326,6 +331,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
           <Text size="xs" c="dimmed">
             Ctrl+S or Enter saves
           </Text>
+          <FormErrorSummary errors={formState.errors} />
           <Group>
             <Button variant="default" onClick={onCancel}>
               Cancel

@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Grid, Group, Modal, MultiSelect, Select, Stack, Switch, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -14,11 +16,11 @@ export function ServiceFormModal({ opened, onClose, service }: { opened: boolean
   const save = useSaveService()
   const { data: departments } = useDepartments()
   const { data: services } = useServices()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolver(serviceInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolverFor(serviceInputSchema) })
   const group = useWatch({ control, name: 'group' })
 
   useEffect(() => {
-    if (opened) reset(service ? { ...blank, ...service, includedServiceIds: service.includedServiceIds ?? [] } : blank)
+    if (opened) reset(service ? toFormValues<ServiceInput>({ ...blank, ...service, includedServiceIds: service.includedServiceIds ?? [] }, ['sac']) : blank)
   }, [opened, service, reset])
 
   const onSubmit = handleSubmit((input) =>
@@ -148,6 +150,7 @@ export function ServiceFormModal({ opened, onClose, service }: { opened: boolean
               />
             </Grid.Col>
           </Grid>
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

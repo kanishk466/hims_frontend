@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Anchor, Badge, Button, CopyButton, Group, Image, List, Loader, Modal, PasswordInput, PinInput, Stack, Text, Tooltip } from '@mantine/core'
 import { IconAlertTriangle, IconCheck, IconCopy } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -21,8 +22,8 @@ export function MfaSettingsModal({ onClose }: { onClose: () => void }) {
   const [disabling, setDisabling] = useState(false)
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
 
-  const codeForm = useForm<MfaCodeInput>({ resolver: zodResolver(mfaCodeSchema), defaultValues: { code: '' } })
-  const disableForm = useForm<MfaDisableInput>({ resolver: zodResolver(mfaDisableSchema), defaultValues: { password: '' } })
+  const codeForm = useForm<MfaCodeInput>({ resolver: zodResolverFor(mfaCodeSchema), defaultValues: { code: '' } })
+  const disableForm = useForm<MfaDisableInput>({ resolver: zodResolverFor(mfaDisableSchema), defaultValues: { password: '' } })
 
   const startEnroll = () => {
     setEnrolling(true)
@@ -94,6 +95,7 @@ export function MfaSettingsModal({ onClose }: { onClose: () => void }) {
                     <Text size="sm">{isApiError(disable.error) ? disable.error.message : 'Could not turn it off.'}</Text>
                   </Alert>
                 )}
+                <FormErrorSummary errors={disableForm.formState.errors} />
                 <Group justify="flex-end">
                   <Button variant="default" onClick={() => setDisabling(false)}>
                     Cancel

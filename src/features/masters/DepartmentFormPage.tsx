@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Checkbox, ColorSwatch, Group, Input, Loader, SegmentedControl, Stack, TextInput, Tooltip, UnstyledButton } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { IconCheck } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -19,11 +21,11 @@ export function DepartmentFormPage() {
   const department = id ? (departments ?? []).find((d) => d.id === id) : null
 
   const save = useSaveDepartment()
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<DepartmentInput>({ resolver: zodResolver(departmentInputSchema) })
+  const { register, control, handleSubmit, reset, setError, formState } = useForm<DepartmentInput>({ resolver: zodResolverFor(departmentInputSchema) })
 
   useEffect(() => {
     if (!id || department) {
-      reset(department ? { name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty } : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false })
+      reset(department ? toFormValues<DepartmentInput>({ name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty }, ['code']) : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false })
     }
   }, [id, department, reset])
 
@@ -96,6 +98,7 @@ export function DepartmentFormPage() {
               </Input.Wrapper>
             )}
           />
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={back}>
               Cancel

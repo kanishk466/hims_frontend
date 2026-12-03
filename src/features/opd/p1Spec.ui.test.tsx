@@ -32,6 +32,7 @@ const newPatient = (o: Partial<PatientInput> = {}): PatientInput => ({
   dob: '1985-01-01',
   dobApprox: false,
   mobile: '9800000000',
+  email: '',
   category: 'general',
   allergies: [],
   chronicConditions: [],
@@ -47,6 +48,7 @@ async function loginAsCustom(name: string, permissions: string[]) {
   const created = await createUser({
     name,
     mobile: '9800011122',
+    email: '',
     designation: 'Test persona',
     roleIds: [role.id],
     active: true,

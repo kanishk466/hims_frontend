@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { mobileSchema, TIME_RE } from '@/lib/validators'
+import { TIME_RE, optionalEmail, optionalMobile, optionalPattern, optionalText } from '@/lib/validators'
 import type { IsoDateTime } from './common'
 
 /* ---------- Departments ---------- */
@@ -8,11 +8,8 @@ export const DEPARTMENT_TYPES = ['clinical', 'nonClinical'] as const
 
 export const departmentInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter the department name'),
-  code: z
-    .string()
-    .trim()
-    .regex(/^[A-Z0-9]{2,8}$/, '2–8 capital letters or numbers, e.g. GM')
-    .optional(),
+  /** Blank means "generate one" on create and "keep the current code" on edit. */
+  code: optionalPattern(/^[A-Z0-9]{2,8}$/, '2–8 capital letters or numbers, e.g. GM'),
   type: z.enum(DEPARTMENT_TYPES),
   queueColor: z.string().min(1),
   /** Casualty / emergency: its doctors take emergency registrations with E-tokens (OPD-14). */
@@ -48,7 +45,7 @@ export const doctorInputSchema = z
     feeNewPaise: z.number({ error: 'Enter the new-visit fee' }).int().min(0, 'Fee cannot be negative'),
     feeFollowUpPaise: z.number({ error: 'Enter the follow-up fee' }).int().min(0, 'Fee cannot be negative'),
     type: z.enum(DOCTOR_TYPES),
-    mobile: z.union([z.literal(''), mobileSchema]).optional(),
+    mobile: optionalMobile,
   })
   .refine((d) => d.feeFollowUpPaise <= d.feeNewPaise, {
     path: ['feeFollowUpPaise'],
@@ -81,7 +78,7 @@ export const scheduleInputSchema = z
     slotMinutes: z.number().int().min(5).max(60),
     maxPatients: z.number().int().min(1).max(200).optional(),
     walkInQuota: z.number().int().min(0).max(200).optional(),
-    room: z.string().trim().optional(),
+    room: optionalText,
   })
   .refine((s) => s.end > s.start, { path: ['end'], message: 'End time must be after start time' })
   .refine((s) => s.walkInQuota === undefined || s.maxPatients === undefined || s.walkInQuota <= s.maxPatients, {
@@ -182,7 +179,7 @@ export const serviceInputSchema = z
     departmentId: z.string().nullable().optional(),
     defaultRatePaise: z.number({ error: 'Enter the default rate' }).int().min(0),
     gstPercent: z.number().refine((v) => (GST_RATES as readonly number[]).includes(v), 'Choose a GST rate'),
-    sac: z.string().trim().optional(),
+    sac: optionalText,
     /** Cashier may type the price at billing time (e.g. dressing of varying size). */
     openPrice: z.boolean(),
     sampleType: z.string().optional().nullable(),
@@ -216,7 +213,7 @@ export const tariffInputSchema = z.object({
   patientCategory: z.string().nullable(),
   amountPaise: z.number({ error: 'Enter the rate' }).int().min(0),
   validFrom: dateSchema,
-  note: z.string().trim().optional(),
+  note: optionalText,
 })
 export type TariffInput = z.infer<typeof tariffInputSchema>
 
@@ -264,11 +261,11 @@ export const panelInputSchema = z
     name: z.string().trim().min(2, 'Enter the panel name'),
     type: z.enum(PANEL_TYPES),
     parentId: z.string().nullable().optional(),
-    contactPerson: z.string().trim().optional(),
-    phone: z.string().trim().optional(),
-    email: z.union([z.literal(''), z.email('Enter a valid email')]).optional(),
-    address: z.string().trim().optional(),
-    gstin: z.string().trim().optional(),
+    contactPerson: optionalText,
+    phone: optionalText,
+    email: optionalEmail,
+    address: optionalText,
+    gstin: optionalText,
     contract: z.object({
       validFrom: dateSchema,
       validTo: dateSchema,
@@ -317,8 +314,8 @@ export const drugInputSchema = z.object({
   generic: z.string().trim().min(2, 'Enter the generic (salt) name'),
   strength: z.string().trim().min(1, 'Enter the strength, e.g. 500 mg'),
   form: z.string().min(1, 'Choose the form'),
-  manufacturer: z.string().trim().optional(),
-  drugClass: z.string().trim().optional(),
+  manufacturer: optionalText,
+  drugClass: optionalText,
   schedule: z.enum(DRUG_SCHEDULES),
   highAlert: z.boolean(),
 })

@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Grid, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { IconInfoCircle } from '@tabler/icons-react'
@@ -32,7 +33,7 @@ export function TariffFormModal({ opened, onClose, from }: Props) {
   const { data: panels } = usePanels()
   const { data: visitTypes } = useValueList('visitType')
   const { data: categories } = useValueList('patientCategory')
-  const { control, register, handleSubmit, reset, setError, formState } = useForm<TariffInput>({ resolver: zodResolver(tariffInputSchema) })
+  const { control, register, handleSubmit, reset, setError, formState } = useForm<TariffInput>({ resolver: zodResolverFor(tariffInputSchema) })
 
   useEffect(() => {
     if (!opened) return
@@ -134,6 +135,7 @@ export function TariffFormModal({ opened, onClose, from }: Props) {
               You can propose rates; they apply after someone with Approve on Tariffs (usually Accounts) approves them.
             </Text>
           )}
+          <FormErrorSummary errors={formState.errors} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

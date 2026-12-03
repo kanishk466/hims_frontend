@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Anchor, Badge, Button, Center, Group, Loader, Paper, PasswordInput, Stack, Text, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { IconAlertTriangle, IconInfoCircle } from '@tabler/icons-react'
@@ -21,7 +22,7 @@ export function InvitePage() {
   const invite = useQuery({ queryKey: ['invite', token], queryFn: () => getInvite(token), retry: false })
   const accept = useMutation({ mutationFn: (input: AcceptInviteInput) => acceptInvite(token, input) })
   const { register, handleSubmit, formState, setError } = useForm<AcceptInviteInput>({
-    resolver: zodResolver(acceptInviteSchema),
+    resolver: zodResolverFor(acceptInviteSchema),
     defaultValues: { password: '', confirm: '' },
   })
 
@@ -77,6 +78,7 @@ export function InvitePage() {
               </Stack>
               <PasswordInput label="Choose a password" description="At least 8 characters" data-autofocus autoFocus {...register('password')} error={formState.errors.password?.message} />
               <PasswordInput label="Type it again" {...register('confirm')} error={formState.errors.confirm?.message} />
+              <FormErrorSummary errors={formState.errors} />
               <Button type="submit" loading={accept.isPending} fullWidth>
                 Accept invite and sign in
               </Button>

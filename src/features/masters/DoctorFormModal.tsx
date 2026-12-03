@@ -1,5 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Button, Grid, Group, Modal, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core'
+import { toFormValues } from '@/lib/formValues'
 import { useHotkeys } from '@mantine/hooks'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -39,12 +41,12 @@ const blank = (council: string, departmentId?: string): DoctorInput => ({
 export function DoctorFormModal({ opened, onClose, doctor }: Props) {
   const { data: departments } = useDepartments()
   const save = useSaveDoctor()
-  const { register, control, handleSubmit, reset, setError, getValues, setFocus, formState } = useForm<DoctorInput>({ resolver: zodResolver(doctorInputSchema) })
+  const { register, control, handleSubmit, reset, setError, getValues, setFocus, formState } = useForm<DoctorInput>({ resolver: zodResolverFor(doctorInputSchema) })
   const e = formState.errors
 
   useEffect(() => {
     if (!opened) return
-    if (doctor) reset({ ...doctor, mobile: doctor.mobile ?? '' })
+    if (doctor) reset(toFormValues<DoctorInput>(doctor, ['mobile']))
     else reset(blank('Maharashtra Medical Council', departments?.length === 1 ? departments[0]!.id : undefined))
   }, [opened, doctor, reset, departments])
 
@@ -156,6 +158,7 @@ export function DoctorFormModal({ opened, onClose, doctor }: Props) {
                 Save and add another
               </Button>
             )}
+            <FormErrorSummary errors={formState.errors} />
             <Button type="submit" loading={save.isPending}>
               Save
             </Button>

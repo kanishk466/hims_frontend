@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { detailFixture, obstetricSchema, templateFixture } from '@/test/fixtures/forms'
-import { failNextPutWithStale, formPuts, resetForms, seedForm } from '@/test/msw/handlers/forms'
+import { failNextFinalize, failNextPutWithStale, formPuts, resetForms, seedForm } from '@/test/msw/handlers/forms'
 import { useFormResponse } from './useFormResponse'
 
 const TEMPLATE = templateFixture({ id: 'tpl-obs', code: 'obstetric', name: 'Obstetric history', schema: obstetricSchema })
@@ -112,5 +112,36 @@ describe('useFormResponse read-only forms', () => {
     await waitFor(() => expect(result.current.response).toBeDefined())
     expect(result.current.readOnly).toBe(true)
     expect(result.current.values).toEqual({})
+  })
+})
+
+describe('useFormResponse finalize', () => {
+  it('puts the server field errors on the form and still rejects, so the caller can stop', async () => {
+    seedForm(detailFixture(TEMPLATE, { id: 'resp-f1', data: { pregnant: 'no' } }))
+    failNextFinalize({ bpSystolic: 'Enter the systolic BP' })
+    const { result } = renderHook(() => useFormResponse('resp-f1', { debounceMs: DEBOUNCE }), { wrapper: wrapper(newClient()) })
+    await waitFor(() => expect(result.current.response).toBeDefined())
+
+    await act(async () => {
+      await expect(result.current.finalize()).rejects.toThrow()
+    })
+
+    expect(result.current.fieldErrors).toEqual({ bpSystolic: 'Enter the systolic BP' })
+    expect(result.current.status).toBe('error')
+    expect(result.current.response?.status).toBe('draft')
+  })
+
+  it('clears the field errors once finalize goes through', async () => {
+    seedForm(detailFixture(TEMPLATE, { id: 'resp-f2', data: { pregnant: 'no' } }))
+    failNextFinalize({ bpSystolic: 'Enter the systolic BP' })
+    const { result } = renderHook(() => useFormResponse('resp-f2', { debounceMs: DEBOUNCE }), { wrapper: wrapper(newClient()) })
+    await waitFor(() => expect(result.current.response).toBeDefined())
+    await act(async () => {
+      await expect(result.current.finalize()).rejects.toThrow()
+    })
+    await act(async () => {
+      await result.current.finalize()
+    })
+    expect(result.current.fieldErrors).toEqual({})
   })
 })

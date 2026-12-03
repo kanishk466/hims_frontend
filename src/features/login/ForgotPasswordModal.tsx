@@ -1,4 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolverFor } from '@/lib/zodResolverFor'
+import { FormErrorSummary } from '@/components/FormErrorSummary'
 import { Alert, Button, Group, Modal, PasswordInput, PinInput, Stack, Text, TextInput } from '@mantine/core'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -13,7 +14,7 @@ export function ForgotPasswordModal({ initialIdentifier, onClose, onDone }: { in
   const request = useRequestPasswordReset()
   const reset = useResetPassword()
   const { register, control, handleSubmit, formState } = useForm<ResetPasswordInput>({
-    resolver: zodResolver(resetPasswordSchema),
+    resolver: zodResolverFor(resetPasswordSchema),
     defaultValues: { identifier, otp: '', password: '', confirm: '' },
   })
 
@@ -34,6 +35,7 @@ export function ForgotPasswordModal({ initialIdentifier, onClose, onDone }: { in
             </Text>
             <TextInput label="Username or mobile number" value={identifier} onChange={(e) => setIdentifier(e.currentTarget.value)} data-autofocus />
             {request.error && <Alert color="red">{isApiError(request.error) ? request.error.message : 'Could not send the code.'}</Alert>}
+            <FormErrorSummary errors={formState.errors} />
             <Group justify="flex-end">
               <Button variant="default" onClick={onClose}>
                 Cancel

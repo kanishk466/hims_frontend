@@ -21,6 +21,7 @@ const store = {
   voids: [] as { id: string; reason: string }[],
   outcomes: [] as { id: string; input: OutcomeInput }[],
   finalized: [] as string[],
+  finalizeFailure: null as Record<string, string> | null,
   nextId: 1,
 }
 
@@ -31,6 +32,11 @@ export function seedForm(detail: FormDetail): void {
 /** Makes the next PUT answer 409 "stale", as if another user had saved first. */
 export function failNextPutWithStale(): void {
   store.conflictOnNextPut = true
+}
+
+/** Makes the next finalize answer 422 with these field errors, as the server does when a field blocks it. */
+export function failNextFinalize(fieldErrors: Record<string, string>): void {
+  store.finalizeFailure = fieldErrors
 }
 
 /** Every PUT the client has sent since the last reset, oldest first. */
@@ -78,6 +84,7 @@ export function resetForms(): void {
   store.voids = []
   store.outcomes = []
   store.finalized = []
+  store.finalizeFailure = null
   store.nextId = 1
 }
 
@@ -188,6 +195,11 @@ export const formsHandlers: HttpHandler[] = [
     const id = String(params.id)
     const detail = store.details.get(id)
     if (!detail) return notFound()
+    if (store.finalizeFailure) {
+      const fieldErrors = store.finalizeFailure
+      store.finalizeFailure = null
+      return HttpResponse.json({ code: 'validation', message: 'Fix the highlighted fields before finalizing.', fieldErrors }, { status: 422 })
+    }
     store.finalized.push(id)
     const docNumber = detail.template.numberSeries ? `${detail.template.numberSeries}-${String(store.finalized.length).padStart(4, '0')}` : null
     detail.response = { ...detail.response, status: 'final', docNumber, finalizedAt: '2026-12-02T10:05:00.000Z' }
