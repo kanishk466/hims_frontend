@@ -16,7 +16,8 @@ export function AppProviders({ children, client = queryClient }: { children: Rea
     <MantineProvider theme={theme} defaultColorScheme="light" env={import.meta.env.MODE === 'test' ? 'test' : 'default'}>
       <QueryClientProvider client={client}>
         <ModalsProvider>
-          <Notifications position="bottom-right" limit={3} autoClose={3000} />
+          {/* BUG-014: top-right so a success toast never covers Continue / Save at the bottom. */}
+          <Notifications position="top-right" limit={3} autoClose={3000} />
           {children}
         </ModalsProvider>
         {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" />}

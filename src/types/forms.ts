@@ -110,6 +110,7 @@ export interface FormHistoryItem {
   finalizedAt: string | null
   confidential: boolean
   data: Record<string, unknown> | null
+  doctorName?: string
 }
 
 export interface PrintLetterheadClinic {

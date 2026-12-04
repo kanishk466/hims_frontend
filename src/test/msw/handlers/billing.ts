@@ -4,12 +4,13 @@ import { todayIST } from '@/lib/dates'
 import { checkDiscount, splitLines } from '@/lib/opd/billSplit'
 import { nextBillNo, nextCreditNoteNo, nextDebitNoteNo, nextReceiptNo } from '@/mock/numbers'
 import type { SupervisorPinInput, User } from '@/types/auth'
-import type { Bill, BillAllocation, BillDraftLine, BillLine, BillNote, BillNoteLine, CreditApproval, Receipt, Visit } from '@/types/opd'
+import type { Bill, BillDraftLine, BillLine, BillNote, BillNoteLine, CreditApproval, Receipt, Visit } from '@/types/opd'
 import { cancelBillInputSchema, creditNoteInputSchema, debitNoteInputSchema, decideNoteInputSchema, payLaterInputSchema, paymentInputSchema } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, notFound, requireClinic, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
 import { activeDayClose, advanceBalanceOf, applyClearance, brief, consultServiceOf, label, payerName, priceFor, settingsOf, toRow } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
+import { refundNeedsSecond } from './selfApproval.js'
 import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
 /** Highest discount % a user may give without approval (max over their active roles). */
@@ -18,6 +19,13 @@ function discountLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds'>): numb
   return Math.max(0, ...roles.map((r) => r.discountLimitPercent ?? 0))
 }
 const myLimit = (ctx: RequestContext) => discountLimitOf(ctx, ctx.user)
+
+/** BUG-032/034 — the same two rules the backend applies at the counter. */
+function selfApprovalOf(clinic: { opdSettings?: { singleUserMode?: boolean } } | undefined, requesterId: string, deciderId: string, reason: string | undefined) {
+  if (requesterId !== deciderId) return
+  if (clinic?.opdSettings?.singleUserMode && reason?.trim()) return
+  throw new ApiError(403, 'self', clinic?.opdSettings?.singleUserMode ? 'Type a reason to decide your own request.' : 'Needs another approver or a supervisor PIN.')
+}
 
 /** Highest unapproved balance a user may leave outstanding/pay-later without approval
  *  (max over their active roles) — P1 §4/§5.1/§5.2. */
@@ -65,12 +73,15 @@ interface BillDraftInput {
   discountPercent: number
   discountReason?: string
   supervisorOverride?: SupervisorPinInput
+  /** A supervisor's PIN for a bill that would pass the panel's credit limit (BUG-043). */
+  creditOverride?: SupervisorPinInput
 }
 
 interface BillPreview {
   lines: BillLine[]
   grossPaise: number
   panelPaise: number
+  panelCredit: { panelName: string; openPaise: number; limitPaise: number; thisBillPaise: number; exceeded: boolean } | null
   patientGrossPaise: number
   discountPaise: number
   patientNetPaise: number
@@ -99,7 +110,7 @@ function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPrev
     return { s, qty, rate, note, orderId: d.orderId }
   })
   const split = splitLines(
-    priced.map((p) => ({ amountPaise: p.rate * p.qty, group: p.s.group })),
+    priced.map((p) => ({ amountPaise: p.rate * p.qty, group: p.s.group, serviceId: p.s.id })),
     panel,
   )
   const lines: BillLine[] = priced.map((p, i) => ({
@@ -122,7 +133,18 @@ function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPrev
   const pct = Math.min(100, Math.max(0, draft.discountPercent || 0))
   const cat = categoryDiscount(ctx, v.category)
   const d = checkDiscount(patientGrossPaise, pct, Math.max(myLimit(ctx), cat.percent))
-  return { lines, grossPaise, panelPaise, patientGrossPaise, discountPaise: d.amountPaise, patientNetPaise: patientGrossPaise - d.amountPaise, discountNeedsApproval: pct > 0 && d.needsApproval }
+  const openPaise = panel ? ctx.db.bills.filter((b) => b.clinicId === v.clinicId && b.payerId === panel.id && b.status !== 'cancelled').reduce((t, b) => t + b.panelPaise, 0) : 0
+  const limitPaise = panel?.contract.creditLimitPaise ?? 0
+  return {
+    lines,
+    grossPaise,
+    panelPaise,
+    panelCredit: panel ? { panelName: panel.name, openPaise, limitPaise, thisBillPaise: panelPaise, exceeded: limitPaise > 0 && openPaise + panelPaise > limitPaise } : null,
+    patientGrossPaise,
+    discountPaise: d.amountPaise,
+    patientNetPaise: patientGrossPaise - d.amountPaise,
+    discountNeedsApproval: pct > 0 && d.needsApproval,
+  }
 }
 
 /** Runs whenever a bill is cleared (fully paid, or an approved outstanding/pay-later) —
@@ -237,7 +259,17 @@ export const billingHandlers: HttpHandler[] = [
         categoryDiscountPercent: cat.percent,
         categoryLabel: cat.label,
         myDiscountLimit: myLimit(ctx),
-        panel: panel ? { name: panel.name, copayPercent: panel.coverage.copayPercent, excluded: panel.coverage.excludedGroups, capPaise: panel.coverage.perVisitCapPaise } : null,
+        panel: panel
+          ? {
+              name: panel.name,
+              copayPercent: panel.coverage.copayPercent,
+              excluded: panel.coverage.excludedGroups,
+              excludedServiceIds: panel.coverage.excludedServiceIds ?? [],
+              capPaise: panel.coverage.perVisitCapPaise,
+              creditLimitPaise: panel.contract.creditLimitPaise,
+              openDuesPaise: ctx.db.bills.filter((b) => b.clinicId === v.clinicId && b.payerId === panel.id && b.status !== 'cancelled').reduce((s, b) => s + b.panelPaise, 0),
+            }
+          : null,
         bills: ctx.db.bills
           .filter((b) => b.visitId === visitId)
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -268,6 +300,19 @@ export const billingHandlers: HttpHandler[] = [
       const c = compute(ctx, v, draft)
       if (c.discountPaise > 0 && !draft.discountReason) throw new ApiError(400, 'invalid', 'Choose a discount reason.', { discountReason: 'Choose a reason' })
       if (draft.lines.some((l) => l.serviceId === consultServiceOf(v.clinicId)) && !consultationDue(ctx, v)) throw new ApiError(409, 'duplicate', 'The consultation is already billed for this visit.')
+      // BUG-043: open panel dues plus this bill may not pass the panel's credit limit without a supervisor PIN.
+      if (c.panelCredit?.exceeded) {
+        if (!draft.creditOverride) {
+          const { panelName, openPaise, thisBillPaise, limitPaise } = c.panelCredit
+          throw new ApiError(
+            403,
+            'panel_limit',
+            `This bill takes ${panelName}'s open dues to ₹${((openPaise + thisBillPaise) / 100).toFixed(2)}, above its ₹${(limitPaise / 100).toFixed(2)} credit limit — a supervisor PIN is needed.`,
+            { creditOverride: 'Ask a supervisor to approve' },
+          )
+        }
+        verifySupervisorOutstandingOverride(ctx, draft.creditOverride)
+      }
       const override = c.discountNeedsApproval && draft.supervisorOverride ? verifySupervisorOverride(ctx, draft.discountPercent, draft.supervisorOverride) : null
       const at = nowIso()
       const bill: Bill = {
@@ -318,14 +363,15 @@ export const billingHandlers: HttpHandler[] = [
   }),
 
   http.post(url('/opd/billing/:id/discount'), async ({ request, params }) => {
-    const { approve } = (await request.json()) as { approve: boolean }
+    const { approve, selfApprovalReason } = (await request.json()) as { approve: boolean; selfApprovalReason?: string }
     return respond(() => {
       const ctx = authenticateFromRequest(request)
       requirePermission(ctx, 'opd.billing.approve')
       const bill = findInClinic(ctx.db.bills, ctx, params.id as string, 'Bill')
       if (bill.discount?.status !== 'pending') throw new ApiError(409, 'not_pending', 'No discount is waiting for approval on this bill.')
       if (approve && bill.discount.percent > myLimit(ctx)) throw new ApiError(403, 'limit', `Your limit is ${myLimit(ctx)}%. Ask someone with a higher limit.`)
-      if (bill.discount.requestedBy === ctx.user.id && approve) throw new ApiError(403, 'self', 'You cannot approve your own discount request.')
+      const clinic = ctx.db.clinics.find((c) => c.id === bill.clinicId)
+      if (approve) selfApprovalOf(clinic, bill.discount.requestedBy, ctx.user.id, selfApprovalReason)
       bill.discount = { ...bill.discount, status: approve ? 'approved' : 'rejected', decidedBy: ctx.user.id, decidedByName: ctx.user.name, decidedAt: nowIso() }
       bill.patientNetPaise = bill.patientGrossPaise - (approve ? bill.discount.amountPaise : 0)
       if (bill.patientNetPaise === 0) {
@@ -510,6 +556,15 @@ export const billingHandlers: HttpHandler[] = [
     }, 201)
   }),
 
+  // BUG-032/034 — the two clinic rules, no permission: every counter screen reads them.
+  http.get(url('/opd/billing/settings'), ({ request }) =>
+    respond(() => {
+      const ctx = authenticateFromRequest(request)
+      const settings = settingsOf(ctx.db, requireClinic(ctx))
+      return { singleUserMode: settings.singleUserMode, refundApprovalAbovePaise: settings.refundApprovalAbovePaise }
+    })
+  ),
+
   http.post(url('/opd/billing/:id/cancel'), async ({ request, params }) => {
     const raw = await request.json()
     return respond(() => {
@@ -520,66 +575,99 @@ export const billingHandlers: HttpHandler[] = [
       if (bill.status === 'cancelled') throw new ApiError(409, 'state', 'Already cancelled.')
       const isAdmin = ctx.db.roles.some((r) => ctx.user.roleIds.includes(r.id) && r.templateKey === 'admin')
       assertCanTouchBillDay(ctx, bill.createdAt)
-      // P1 §5.8: a closed day blocks "cash refunds from cancellations" specifically — a
+      // P1 §5.8: a closed day blocks cash refunds from cancellations specifically — a
       // refundTo 'advance' cancellation moves no cash at all, so (like a credit/debit note)
       // it's allowed even on a closed day.
-      if (bill.paidPaise > 0 && data.refundTo === 'cash') assertDayOpen(ctx, bill.clinicId)
+      if (bill.paidPaise > 0 && data.refundTo !== 'advance') assertDayOpen(ctx, bill.clinicId)
       const closedDay = !!activeDayClose(ctx.db, bill.clinicId, todayIST(new Date(bill.createdAt)))
       if (settingsOf(ctx.db, bill.clinicId).billCancelSameDayOnly && todayIST(new Date(bill.createdAt)) !== todayIST() && !isAdmin && !closedDay) {
         throw new ApiError(403, 'not_same_day', 'Bills from earlier days can be cancelled only by the Clinic Admin.')
       }
+      // BUG-049: an earlier day is a closed period — its bills need a second person's PIN.
+      // BUG-034: so does a refund above the clinic's threshold; the amount is the bill's
+      // paid total, the same figure the cancel dialog checks.
+      const earlierDay = todayIST(new Date(bill.createdAt)) !== todayIST()
+      const cancelClinic = ctx.db.clinics.find((c) => c.id === bill.clinicId)
+      const needsSecond = earlierDay || (bill.paidPaise > 0 && data.refundTo !== 'advance' && refundNeedsSecond(cancelClinic, bill.paidPaise))
+      let cancelApprover: { id: string; name: string } | null = null
+      if (needsSecond) {
+        if (data.supervisorOverride) {
+          const supervisor = verifySupervisorCredentials(ctx, data.supervisorOverride)
+          cancelApprover = { id: supervisor.id, name: supervisor.name }
+        } else {
+          // BUG-032: single-user mode lets the one approver decide with a typed reason;
+          // otherwise throws 403 'self' (mirrors the backend's selfApprovalOf).
+          selfApprovalOf(cancelClinic, ctx.user.id, ctx.user.id, data.selfApprovalReason)
+        }
+      }
       const at = nowIso()
+      const refundedPaise = bill.paidPaise
       // Keep paidPaise = SUM(allocations) holding true going forward too (P1 §3.1, T10): a
-      // cancellation takes its earlier allocation(s) back off the bill in full, either as a
-      // cash refund (today's behaviour) or — P1 §5.7 — as money returned to the patient's
-      // advance instead, with no cash movement at all (same idea as a credit note's overpaid
-      // excess, step 5).
-      if (bill.paidPaise > 0 && data.refundTo === 'advance') {
-        const advanceAlloc: BillAllocation = {
-          id: crypto.randomUUID(),
-          clinicId: bill.clinicId,
-          patientId: bill.patientId,
-          billId: bill.id,
-          amountPaise: -bill.paidPaise,
-          source: 'advance',
-          receiptId: null,
-          noteId: null,
-          reason: `Bill ${bill.billNo} cancelled: refunded to advance`,
-          createdBy: ctx.user.id,
-          createdByName: ctx.user.name,
-          createdAt: at,
+      // cancellation takes its earlier allocation(s) back off the bill in full, by the mode
+      // the patient paid in (BUG-050), in cash, or — P1 §5.7 — to the patient's advance.
+      if (refundedPaise > 0) {
+        const paymentLines = ctx.db.receipts.filter((r) => r.billId === bill.id && r.kind === 'payment').flatMap((r) => r.lines)
+        const byMode = new Map<string, { amountPaise: number; reference?: string }>()
+        for (const l of paymentLines) {
+          const entry = byMode.get(l.mode) ?? { amountPaise: 0 }
+          entry.amountPaise += l.amountPaise
+          if (l.reference) entry.reference = l.reference
+          byMode.set(l.mode, entry)
         }
-        ctx.db.billAllocations.push(advanceAlloc)
-      } else if (bill.paidPaise > 0) {
-        const refund: Receipt = {
-          id: crypto.randomUUID(),
-          clinicId: bill.clinicId,
-          receiptNo: nextReceiptNo(ctx.db, bill.clinicId, todayIST()),
-          billId: bill.id,
-          patientId: bill.patientId,
-          lines: [{ mode: 'cash', amountPaise: -bill.paidPaise, reference: 'Refund' }],
-          totalPaise: -bill.paidPaise,
-          kind: 'refund',
-          receivedBy: ctx.user.id,
-          receivedByName: ctx.user.name,
-          at,
+        const receiptsTotal = [...byMode.values()].reduce((s, m) => s + m.amountPaise, 0)
+        const paidByReceipts = Math.min(refundedPaise, receiptsTotal)
+        const toAdvancePaise = refundedPaise - paidByReceipts
+        const saveAllocation = (amountPaise: number, source: 'receipt' | 'advance', receiptId: string | null, reason: string) =>
+          ctx.db.billAllocations.push({
+            id: crypto.randomUUID(),
+            clinicId: bill.clinicId,
+            patientId: bill.patientId,
+            billId: bill.id,
+            amountPaise,
+            source,
+            receiptId,
+            noteId: null,
+            reason,
+            createdBy: ctx.user.id,
+            createdByName: ctx.user.name,
+            createdAt: at,
+          })
+        if (data.refundTo === 'advance' || (data.refundTo === 'original' && paidByReceipts === 0)) {
+          saveAllocation(-refundedPaise, 'advance', null, `Bill ${bill.billNo} cancelled: refunded to advance`)
+        } else {
+          let refundLines: Receipt['lines']
+          if (data.refundTo === 'cash') {
+            refundLines = [{ mode: 'cash', amountPaise: -refundedPaise, reference: data.refundReference?.trim() || 'Refund' }]
+          } else {
+            const scale = receiptsTotal > 0 ? paidByReceipts / receiptsTotal : 0
+            refundLines = [...byMode.entries()].map(([mode, m]) => ({
+              mode,
+              amountPaise: -Math.round(m.amountPaise * scale),
+              reference: data.refundReference?.trim() || m.reference || 'Refund',
+            }))
+            const rounded = refundLines.reduce((s, l) => s + l.amountPaise, 0)
+            const diff = -paidByReceipts - rounded
+            if (diff !== 0 && refundLines.length) refundLines[0] = { ...refundLines[0]!, amountPaise: refundLines[0]!.amountPaise + diff }
+          }
+          const refundTotal = refundLines.reduce((s, l) => s + l.amountPaise, 0)
+          const refund: Receipt = {
+            id: crypto.randomUUID(),
+            clinicId: bill.clinicId,
+            receiptNo: nextReceiptNo(ctx.db, bill.clinicId, todayIST()),
+            billId: bill.id,
+            patientId: bill.patientId,
+            lines: refundLines,
+            totalPaise: refundTotal,
+            kind: 'refund',
+            receivedBy: ctx.user.id,
+            receivedByName: ctx.user.name,
+            at,
+          }
+          ctx.db.receipts.push(refund)
+          saveAllocation(refundTotal, 'receipt', refund.id, `Refund ${refund.receiptNo} (bill cancelled)`)
+          if (toAdvancePaise > 0) saveAllocation(-toAdvancePaise, 'advance', null, `Bill ${bill.billNo} cancelled: advance part returned`)
         }
-        ctx.db.receipts.push(refund)
-        const refundAlloc: BillAllocation = {
-          id: crypto.randomUUID(),
-          clinicId: bill.clinicId,
-          patientId: bill.patientId,
-          billId: bill.id,
-          amountPaise: -bill.paidPaise,
-          source: 'receipt',
-          receiptId: refund.id,
-          noteId: null,
-          reason: `Refund ${refund.receiptNo} (bill cancelled)`,
-          createdBy: ctx.user.id,
-          createdByName: ctx.user.name,
-          createdAt: at,
-        }
-        ctx.db.billAllocations.push(refundAlloc)
+        bill.paidPaise = 0
       }
       bill.status = 'cancelled'
       bill.cancelReason = data.reason.trim()
@@ -600,7 +688,9 @@ export const billingHandlers: HttpHandler[] = [
         action: 'cancel',
         entity: 'bill',
         entityId: bill.id,
-        summary: `Cancelled bill ${bill.billNo} (₹${(bill.grossPaise / 100).toFixed(2)}): ${data.reason.trim()}${bill.paidPaise ? `; ${data.refundTo === 'advance' ? 'moved' : 'refunded'} ₹${(bill.paidPaise / 100).toFixed(2)}${data.refundTo === 'advance' ? ' to advance' : ''}` : ''}`,
+        summary: `Cancelled bill ${bill.billNo} (₹${(bill.grossPaise / 100).toFixed(2)}): ${data.reason.trim()}${
+          refundedPaise ? `; ${data.refundTo === 'advance' ? 'moved' : 'refunded'} ₹${(refundedPaise / 100).toFixed(2)}${data.refundTo === 'advance' ? ' to advance' : data.refundTo === 'original' ? ' by the original mode' : ' by cash'}` : ''
+        }${cancelApprover ? `; earlier-day cancel approved by ${cancelApprover.name} via PIN` : ''}`,
       })
       return view(ctx, bill)
     })
@@ -716,7 +806,7 @@ export const billingHandlers: HttpHandler[] = [
         return { s, qty: l.qty, rate }
       })
       const split = splitLines(
-        priced.map((p) => ({ amountPaise: p.rate * p.qty, group: p.s.group })),
+        priced.map((p) => ({ amountPaise: p.rate * p.qty, group: p.s.group, serviceId: p.s.id })),
         panel,
       )
       const noteLines: BillNoteLine[] = priced.map((p, i) => ({
@@ -777,7 +867,8 @@ export const billingHandlers: HttpHandler[] = [
       const data = validate(decideNoteInputSchema, raw)
       const note = ctx.db.billNotes.find((n) => n.id === params.noteId && n.clinicId === ctx.clinicId) ?? notFound('Credit note')
       if (note.status !== 'pending') throw new ApiError(409, 'not_pending', 'This note is not waiting for approval.')
-      if (data.approve && note.requestedBy === ctx.user.id) throw new ApiError(403, 'self', 'You cannot approve your own credit note request.')
+      const noteClinic = ctx.db.clinics.find((c) => c.id === note.clinicId)
+      if (data.approve) selfApprovalOf(noteClinic, note.requestedBy, ctx.user.id, data.selfApprovalReason)
       const bill = findInClinic(ctx.db.bills, ctx, note.billId, 'Bill')
       if (data.approve && bill.status === 'cancelled') throw new ApiError(409, 'state', `Bill ${bill.billNo} is cancelled.`)
       // Re-check the line room now, in case another note on the same line was approved
@@ -792,6 +883,8 @@ export const billingHandlers: HttpHandler[] = [
         }
       }
       note.status = data.approve ? 'approved' : 'rejected'
+      // BUG-032: the reason a single-user-mode approver typed for their own note.
+      if (data.approve && note.requestedBy === ctx.user.id) note.selfApprovedReason = data.selfApprovalReason?.trim() || undefined
       note.decidedBy = ctx.user.id
       note.decidedByName = ctx.user.name
       note.decidedAt = nowIso()
@@ -881,8 +974,10 @@ export const billingHandlers: HttpHandler[] = [
       const date = new URL(request.url).searchParams.get('date') ?? todayIST()
       const visitsOfDay = new Set(ctx.db.visits.filter((v) => v.clinicId === clinicId && v.date === date).map((v) => v.id))
       const bills = ctx.db.bills.filter((b) => b.clinicId === clinicId && visitsOfDay.has(b.visitId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      // BUG-030: the same money the day-end My-counter totals — this cashier's receipts for
+      // the day, every kind (so refunds subtract), not only today's visits' bills.
       const collectedByMode: Record<string, number> = {}
-      for (const r of ctx.db.receipts.filter((x) => x.clinicId === clinicId && bills.some((b) => b.id === x.billId))) {
+      for (const r of ctx.db.receipts.filter((x) => x.clinicId === clinicId && x.receivedBy === ctx.user.id && todayIST(new Date(x.at)) === date)) {
         for (const l of r.lines) collectedByMode[l.mode] = (collectedByMode[l.mode] ?? 0) + l.amountPaise
       }
       const rows = bills.map((b) => {
@@ -901,6 +996,7 @@ export const billingHandlers: HttpHandler[] = [
           paidPaise: b.paidPaise,
           status: b.status,
           discountPending: b.discount?.status === 'pending',
+          discountRequestedBy: b.discount?.requestedBy ?? null,
           discountPercent: b.discount?.percent ?? 0,
           createdAt: b.createdAt,
           createdByName: b.createdByName,

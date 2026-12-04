@@ -4,11 +4,19 @@
  * controller, so their MSW handlers are combined here the same way.
  */
 import { http, type HttpHandler } from 'msw'
+import { z } from 'zod'
 import { clinicProfileSchema, integrationSettingsSchema, messageTemplatesSchema, printSettingsSchema, type IntegrationSettings, type MessageEvent } from '@/types/clinic'
 import { ApiError } from '@/api/client'
 import { computeSetupProgress } from '@/api/_setup'
 import { findInClinic, notFound, nowIso, requireClinic, requirePermission, validate, writeAudit } from '@/api/_server'
+import { settingsOf } from '@/api/_opd'
 import { authenticateFromRequest, respond, url } from './common.js'
+
+/** BUG-032/034 — the two OPD rules edited in Setup > Users and roles. */
+const opdRulesSchema = z.object({
+  singleUserMode: z.boolean(),
+  refundApprovalAbovePaise: z.number().int().min(0),
+})
 
 function render(body: string, vars: Record<string, string>): string {
   return body.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m)
@@ -60,6 +68,34 @@ export const setupHandlers: HttpHandler[] = [
       return { ok: true }
     }),
   ),
+
+  // BUG-032/034 — the two OPD rules edited in Setup > Users and roles.
+  http.get(url('/admin/setup/opd'), ({ request }) =>
+    respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'admin.setup.view')
+      const settings = settingsOf(ctx.db, requireClinic(ctx))
+      return { singleUserMode: settings.singleUserMode, refundApprovalAbovePaise: settings.refundApprovalAbovePaise }
+    })
+  ),
+
+  http.patch(url('/admin/setup/opd'), async ({ request }) => {
+    const raw = await request.json()
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'admin.setup.edit')
+      const data = validate(opdRulesSchema, raw)
+      const c = ctx.db.clinics.find((x) => x.id === requireClinic(ctx))!
+      c.opdSettings = { ...c.opdSettings, ...data }
+      writeAudit(ctx, {
+        action: 'edit',
+        entity: 'clinic',
+        entityId: c.id,
+        summary: `Updated OPD rules: single-user mode ${data.singleUserMode ? 'on' : 'off'}, refunds above ₹${(data.refundApprovalAbovePaise / 100).toFixed(2)} need a second person`,
+      })
+      return data
+    })
+  }),
 
   http.post(url('/admin/setup/complete'), ({ request }) =>
     respond(() => {

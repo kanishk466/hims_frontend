@@ -79,7 +79,7 @@ export function provisionClinic(db: DbShape, input: CreateClinicInput, opts: Pro
     trialEndsAt: input.plan === 'trial' ? new Date(now.getTime() + TRIAL_DAYS * 86_400_000).toISOString() : undefined,
     beds: input.beds,
     createdAt: at,
-    opdSettings: { ...DEFAULT_OPD_SETTINGS, upiId: `${input.code}@icici` },
+    opdSettings: { ...DEFAULT_OPD_SETTINGS },
     printSettings: { ...DEFAULT_PRINT_SETTINGS },
     integrations: { ...DEFAULT_INTEGRATION_SETTINGS },
     messageTemplates: { ...DEFAULT_MESSAGE_TEMPLATES },

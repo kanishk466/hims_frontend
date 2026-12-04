@@ -11,7 +11,7 @@ import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { addDays, todayIST } from '@/lib/dates'
 import { PANEL_TYPE_LABELS, PANEL_TYPES, panelInputSchema, SERVICE_GROUP_LABELS, SERVICE_GROUPS, type PanelInput } from '@/types/masters'
-import { usePanels, useSavePanel, useValueList } from './queries'
+import { usePanels, useSavePanel, useServices, useValueList } from './queries'
 
 const LIST_PATH = '/masters/panels'
 
@@ -32,7 +32,7 @@ const blank = (): PanelInput => ({
   address: '',
   gstin: '',
   contract: { validFrom: todayIST(), validTo: addDays(todayIST(), 364), rateBasis: 'panelTariff', adjustPercent: 0, creditLimitPaise: 0, creditDays: 30, billingCycle: 'monthly' },
-  coverage: { copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], perVisitCapPaise: 0 },
+  coverage: { copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], excludedServiceIds: [], perVisitCapPaise: 0 },
   requirements: { documents: [], priorApproval: false, approvalValidityDays: 0 },
 })
 
@@ -53,6 +53,7 @@ export function PanelFormPage() {
   const panel = id ? (panels ?? []).find((p) => p.id === id) : null
   const save = useSavePanel()
   const { data: documents } = useValueList('panelDocument')
+  const { data: services } = useServices()
   const [tab, setTab] = useState<string | null>('details')
   const { register, control, handleSubmit, reset, setError, formState } = useForm<PanelInput>({ resolver: zodResolverFor(panelInputSchema) })
   const rateBasis = useWatch({ control, name: 'contract.rateBasis' })
@@ -250,9 +251,27 @@ export function PanelFormPage() {
                     render={({ field }) => (
                       <MultiSelect
                         label="Not covered (patient pays in full)"
+                        description="Whole service groups, e.g. packages or miscellaneous."
                         data={SERVICE_GROUPS.map((g) => ({ value: g, label: SERVICE_GROUP_LABELS[g] }))}
                         value={field.value}
                         onChange={field.onChange}
+                        clearable
+                      />
+                    )}
+                  />
+                </Grid.Col>
+                <Grid.Col span={12}>
+                  <Controller
+                    control={control}
+                    name="coverage.excludedServiceIds"
+                    render={({ field }) => (
+                      <MultiSelect
+                        label="Or single services not covered"
+                        description="The patient pays these in full too, in addition to the groups above."
+                        data={(services ?? []).map((s) => ({ value: s.id, label: `${s.code} – ${s.name}` }))}
+                        value={field.value}
+                        onChange={field.onChange}
+                        searchable
                         clearable
                       />
                     )}
@@ -269,7 +288,7 @@ export function PanelFormPage() {
                   render={({ field }) => (
                     <MultiSelect
                       label="Documents needed at check-in"
-                      description="Billing is blocked until they are attached (build step 5). Add document types in Value lists → Panel documents."
+                      description="Check-in is blocked until they are attached. Add document types in Value lists → Panel documents."
                       data={(documents ?? []).map((d) => d.label)}
                       value={field.value}
                       onChange={field.onChange}

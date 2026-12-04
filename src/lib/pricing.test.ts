@@ -40,6 +40,23 @@ describe('price lookup', () => {
     expect(lookupPrice({ ...q, doctorId: 'drA', payerId: 'cghs', patientCategory: 'senior' }, service, tariffs).amountPaise).toBe(60000)
     expect(lookupPrice({ ...q, doctorId: 'drB', payerId: 'cghs', patientCategory: 'senior' }, service, tariffs).amountPaise).toBe(35000)
   })
+  it('charges nothing for a free follow-up, unless a rate is written for free follow-ups', () => {
+    // BUG-047: a doctor's own rate prices paid visits, not a free follow-up.
+    expect(lookupPrice({ ...q, doctorId: 'drA', visitType: 'freeFollowUp' }, service, tariffs)).toMatchObject({
+      amountPaise: 0,
+      explanation: expect.stringContaining('Free follow-up'),
+      matchedOn: [],
+    })
+    expect(lookupPrice({ ...q, visitType: 'freeFollowUp' }, service, []).amountPaise).toBe(0)
+    // A row written for free follow-ups still applies.
+    const withFree = [...tariffs, t(150, { doctorId: 'drA', visitType: 'freeFollowUp' })]
+    expect(lookupPrice({ ...q, doctorId: 'drA', visitType: 'freeFollowUp' }, service, withFree)).toMatchObject({
+      amountPaise: 15000,
+      source: 'tariff',
+      matchedOn: ['doctor', 'visitType'],
+    })
+  })
+
   it('applies hospital tariff ± % for panels on that basis', () => {
     const panel = { id: 'tpa', name: 'Medi Assist', contract: { rateBasis: 'hospitalTariff', adjustPercent: -10 } } as Panel
     const r = lookupPrice({ ...q, doctorId: 'drA', payerId: 'tpa' }, service, tariffs, panel)

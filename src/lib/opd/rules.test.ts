@@ -28,9 +28,17 @@ describe('visit type at check-in', () => {
   it('ignores cancelled and no-show visits', () => {
     expect(suggestVisitType([v('2026-11-20', 'new', 'drA', 'cancelled')], 'drA', '2026-11-22', rule).visitType).toBe('new')
   })
+  it('counts a visit completed today, so a same-day re-visit is a free follow-up (BUG-024)', () => {
+    expect(suggestVisitType([v('2026-11-22')], 'drA', '2026-11-22', rule)).toMatchObject({
+      visitType: 'freeFollowUp',
+      reason: 'Last paid visit today: within the 7-day free follow-up',
+    })
+    // A visit still open today does not count yet.
+    expect(suggestVisitType([v('2026-11-22', 'new', 'drA', 'checkedIn')], 'drA', '2026-11-22', rule).visitType).toBe('new')
+  })
 })
 
-const panel = (c: Partial<Panel['coverage']>) => ({ coverage: { copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], perVisitCapPaise: 0, ...c } }) as Pick<Panel, 'coverage'>
+const panel = (c: Partial<Panel['coverage']>) => ({ coverage: { copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], excludedServiceIds: [], perVisitCapPaise: 0, ...c } }) as Pick<Panel, 'coverage'>
 
 describe('panel split', () => {
   const lines = [
@@ -47,6 +55,19 @@ describe('panel split', () => {
       { panelPaise: 45000, patientPaise: 5000 },
       { panelPaise: 31500, patientPaise: 3500 },
       { panelPaise: 0, patientPaise: 149900 },
+    ])
+  })
+  it('a single service not covered is paid in full by the patient (BUG-045)', () => {
+    const r = splitLines(
+      [
+        { amountPaise: 50000, group: 'consultation', serviceId: 'svc-cons' },
+        { amountPaise: 35000, group: 'investigation', serviceId: 'svc-cbc' },
+      ],
+      panel({ excludedServiceIds: ['svc-cons'] }),
+    )
+    expect(r).toEqual([
+      { panelPaise: 0, patientPaise: 50000 },
+      { panelPaise: 35000, patientPaise: 0 },
     ])
   })
   it('fixed co-pay per visit and a per-visit cap', () => {

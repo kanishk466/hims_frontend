@@ -1,6 +1,6 @@
 import { ActionIcon, Badge, Button, Chip, ColorSwatch, Group, Loader, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { IconPlus, IconX } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useCan } from '@/auth/useCan'
 import { showApiError } from '@/lib/apiErrors'
 import { COMMON_DEPARTMENTS, type Department } from '@/types/masters'
@@ -16,40 +16,52 @@ export function DepartmentsStep({ onNext }: { onNext: () => void }) {
   const canRemove = useCan('masters.departments.cancel')
   const [custom, setCustom] = useState('')
   const [customError, setCustomError] = useState<string | null>(null)
+  // BUG-015: ticks apply locally at once and are saved one after the other, so two chips
+  // ticked quickly both reach the server (the second used to be swallowed while the first saved).
+  const [pending, setPending] = useState<Record<string, boolean>>({})
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   if (!all) return <Loader />
-  const active = all.filter((d) => d.active)
   const byName = new Map(all.map((d) => [d.name.toLowerCase(), d]))
-  const busy = save.isPending || setActive.isPending
+  const activeLower = new Set(all.filter((d) => d.active).map((d) => d.name.toLowerCase()))
+  for (const [name, on] of Object.entries(pending)) {
+    if (on) activeLower.add(name)
+    else activeLower.delete(name)
+  }
+  const active = all.filter((d) => activeLower.has(d.name.toLowerCase()))
+  const isActive = (name: string) => activeLower.has(name.toLowerCase())
+  const setPendingActive = (name: string, active: boolean) => setPending((x) => ({ ...x, [name.toLowerCase()]: active }))
+  const enqueue = (run: () => Promise<unknown>) => {
+    queue.current = queue.current.then(run).catch((e) => showApiError(e))
+  }
 
   const add = (name: string, type: Department['type'] = 'clinical', queueColor = 'teal') =>
-    save.mutate(
-      { input: { name, type, queueColor } },
-      { onError: (e) => showApiError(e) },
-    )
+    enqueue(() => save.mutateAsync({ input: { name, type, queueColor } }))
 
-  const remove = (d: Department) =>
-    setActive.mutate({ id: d.id, active: false }, { onError: (e) => showApiError(e) })
+  const remove = (d: Department) => enqueue(() => setActive.mutateAsync({ id: d.id, active: false }))
 
   const toggleTemplate = (t: (typeof COMMON_DEPARTMENTS)[number]) => {
-    const existing = byName.get(t.name.toLowerCase())
-    if (existing?.active) {
-      if (canRemove) remove(existing)
-    } else if (canCreate) add(t.name, t.type, t.queueColor)
+    if (isActive(t.name)) {
+      if (!canRemove) return
+      const existing = byName.get(t.name.toLowerCase())
+      setPendingActive(t.name, false)
+      if (existing) remove(existing)
+    } else if (canCreate) {
+      setPendingActive(t.name, true)
+      add(t.name, t.type, t.queueColor)
+    }
   }
 
   const addCustom = () => {
     const name = custom.trim()
     if (name.length < 2) return setCustomError('Enter a department name')
-    if (byName.get(name.toLowerCase())?.active) return setCustomError(`${name} is already added`)
+    if (isActive(name)) return setCustomError(`${name} is already added`)
     setCustomError(null)
-    save.mutate(
-      { input: { name, type: 'clinical', queueColor: 'teal' } },
-      {
-        onSuccess: () => setCustom(''),
-        onError: (e) => showApiError(e),
-      },
-    )
+    setPendingActive(name, true)
+    enqueue(async () => {
+      await save.mutateAsync({ input: { name, type: 'clinical', queueColor: 'teal' } })
+      setCustom('')
+    })
   }
 
   const templateNames = new Set(COMMON_DEPARTMENTS.map((t) => t.name.toLowerCase()))
@@ -77,9 +89,9 @@ export function DepartmentsStep({ onNext }: { onNext: () => void }) {
         </Group>
         <Group gap={8}>
           {COMMON_DEPARTMENTS.map((t) => {
-            const checked = !!byName.get(t.name.toLowerCase())?.active
+            const checked = isActive(t.name)
             return (
-              <Chip key={t.code} checked={checked} onChange={() => toggleTemplate(t)} disabled={busy || (checked ? !canRemove : !canCreate)} variant="outline">
+              <Chip key={t.code} checked={checked} onChange={() => toggleTemplate(t)} disabled={checked ? !canRemove : !canCreate} variant="outline">
                 {t.name}
               </Chip>
             )

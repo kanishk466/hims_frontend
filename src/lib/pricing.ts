@@ -82,13 +82,17 @@ function describe(t: Tariff): string {
 export function lookupPrice(q: PriceQuery, service: Service, tariffs: Tariff[], panel?: Panel | null): PriceResult {
   const isPanel = !!q.payerId && q.payerId !== 'cash'
   const payer = isPanel ? q.payerId! : 'cash'
+  // A free follow-up is free: only a rate row written for free follow-ups (visit type
+  // "Free follow-up") can charge for one. A doctor's, panel's or hospital's row written
+  // for other visit types prices paid visits, so it does not (BUG-047).
+  const priced = q.visitType === 'freeFollowUp' ? tariffs.filter((t) => t.visitType === 'freeFollowUp') : tariffs
 
   // Panel on "hospital tariff ± %": price as a cash patient, then adjust.
   if (isPanel && panel && panel.contract.rateBasis === 'hospitalTariff') {
-    const own = bestTariff(tariffs, q, payer)
+    const own = bestTariff(priced, q, payer)
     // A row written specifically for this panel still wins.
     if (own?.payerId === payer) return { amountPaise: own.amountPaise, source: 'tariff', tariffId: own.id, explanation: describe(own), matchedOn: matchedFields(own) }
-    const base = lookupPrice({ ...q, payerId: 'cash' }, service, tariffs)
+    const base = lookupPrice({ ...q, payerId: 'cash' }, service, priced)
     const pct = panel.contract.adjustPercent
     const amount = Math.round((base.amountPaise * (100 + pct)) / 100)
     return {
@@ -100,8 +104,10 @@ export function lookupPrice(q: PriceQuery, service: Service, tariffs: Tariff[], 
     }
   }
 
-  const t = bestTariff(tariffs, q, payer)
+  const t = bestTariff(priced, q, payer)
   if (t) return { amountPaise: t.amountPaise, source: 'tariff', tariffId: t.id, explanation: describe(t), matchedOn: matchedFields(t) }
+  // No rate at all for a free follow-up: it stays free, not the service's default fee.
+  if (q.visitType === 'freeFollowUp') return { amountPaise: 0, source: 'default', explanation: 'Free follow-up: no consultation fee within the free window', matchedOn: [] }
   return { amountPaise: service.defaultRatePaise, source: 'default', explanation: 'No matching tariff: the service’s default rate', matchedOn: [] }
 }
 

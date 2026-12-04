@@ -3,16 +3,17 @@ import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle, IconCash, IconCheck, IconClipboardCheck, IconDots, IconMessage, IconMinus, IconPlus, IconPrinter, IconQrcode, IconTrash, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { BillDraft } from '@/api/billing'
+import type { BillDraft, BillListRow } from '@/api/billing'
 import type { SendMessageResult } from '@/api/messages'
 import { isApiError } from '@/api/client'
 import { Can } from '@/auth/Can'
+import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
 import { MoneyInput } from '@/components/MoneyInput'
 import { PageHeader } from '@/components/PageHeader'
 import { QrCode } from '@/components/QrCode'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
-import { formatTime } from '@/lib/dates'
+import { formatTime, todayIST } from '@/lib/dates'
 import { matchesText } from '@/lib/filters'
 import { formatINR } from '@/lib/money'
 import { changeDue } from '@/lib/opd/billSplit'
@@ -20,7 +21,8 @@ import type { BillDraftLine, BillView, PaymentResult, VisitRow } from '@/types/o
 import { useServices, useValueList } from '../masters/queries'
 import { useIntegrationSettings } from '../setup/queries'
 import { PatientBadge } from './PatientBadge'
-import { useAdvanceBalance, useBillPreview, useBillingContext, useBills, useCancelBill, useCreateBill, useDecideDiscount, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
+import { useAdvanceBalance, useBillPreview, useBillingContext, useBillingSettings, useBills, useCancelBill, useCreateBill, useDecideDiscount, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
+import { NeedsAnotherApprover, SelfApprovalInput } from './SelfApprovalInput'
 import { AccountStrip } from './AccountStrip'
 import { CreditNoteModal, DebitNoteModal } from './CreditDebitNoteModal'
 import { MlcBadge } from './MlcBadge'
@@ -256,6 +258,12 @@ function BillingPanel({ visitId }: { visitId: string }) {
             {b.discount ? ` · discount ${b.discount.percent}% (${b.discount.status})` : ''}
             {b.cancelReason ? ` · cancelled: ${b.cancelReason}` : ''}
           </Text>
+          {/* BUG-048: an open bill shows what is still owed, not just what was billed. */}
+          {(b.status === 'unpaid' || b.status === 'partlyPaid') && (
+            <Text size="xs" c={b.paidPaise > 0 ? 'orange.8' : 'dimmed'} aria-label={`Paid and balance on bill ${b.billNo}`}>
+              Paid {formatINR(b.paidPaise)} · balance {formatINR(b.patientNetPaise + (b.adjustmentPaise ?? 0) - b.paidPaise)}
+            </Text>
+          )}
           {b.creditApproval && (
             <Text size="xs" c="orange.8">
               {formatINR(b.creditApproval.amountPaise)} {b.creditApproval.kind === 'payLater' ? 'deferred' : 'kept outstanding'} · {b.creditApproval.reason} · approved by {b.creditApproval.approvedByName}
@@ -264,9 +272,9 @@ function BillingPanel({ visitId }: { visitId: string }) {
         </Card>
       ))}
 
-      {ctx.suggested.length > 0 || ctx.bills.every((b) => b.status !== 'unpaid' && b.status !== 'partlyPaid') ? (
-        <BillBuilder key={ctx.suggested.map((s) => s.orderId ?? s.serviceId).join()} visitId={visitId} ctx={ctx} onCreated={(b) => (b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? setPaying(b) : null)} />
-      ) : null}
+      {/* BUG-031: nothing left to put on a bill means no empty "New bill" — a consultation
+       *  already on an active bill stays there until that bill is paid or cancelled. */}
+      {ctx.suggested.length > 0 ? <BillBuilder key={ctx.suggested.map((s) => s.orderId ?? s.serviceId).join()} visitId={visitId} ctx={ctx} onCreated={(b) => (b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? setPaying(b) : null)} /> : null}
       {paying && <PaymentModal bill={paying} upiId={ctx.upiId} onClose={() => setPaying(null)} />}
       {payingLater && <PayLaterModal bill={payingLater} onClose={() => setPayingLater(null)} />}
       {cancelling && <CancelBillModal bill={cancelling} onClose={() => setCancelling(null)} />}
@@ -386,12 +394,22 @@ function BillBuilder({ visitId, ctx, onCreated }: { visitId: string; ctx: NonNul
   const [overrideOpen, setOverrideOpen] = useState(false)
   const [supUsername, setSupUsername] = useState('')
   const [supPin, setSupPin] = useState('')
+  const [creditOpen, setCreditOpen] = useState(false)
+  const [creditUsername, setCreditUsername] = useState('')
+  const [creditPin, setCreditPin] = useState('')
   const draft: BillDraft = { lines, discountPercent: pct, discountReason: reason ?? undefined }
   const { data: preview, error } = useBillPreview(visitId, draft)
   const add = (serviceId: string | null) => serviceId && setLines((l) => [...l, { serviceId, qty: 1 }])
   const save = () =>
     create.mutate(
-      { visitId, draft: overrideOpen && supUsername && supPin ? { ...draft, supervisorOverride: { username: supUsername, pin: supPin } } : draft },
+      {
+        visitId,
+        draft: {
+          ...draft,
+          ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
+          ...(creditOpen && creditUsername && creditPin ? { creditOverride: { username: creditUsername, pin: creditPin } } : {}),
+        },
+      },
       {
         onSuccess: (b) => {
           notifySaved(
@@ -495,12 +513,57 @@ function BillBuilder({ visitId, ctx, onCreated }: { visitId: string; ctx: NonNul
                   {preview.discountPaise ? ` · discount −${formatINR(preview.discountPaise)}` : ''}
                 </Text>
                 <Text size="xl" fw={800} aria-label="To collect">
-                  {formatINR(preview.discountNeedsApproval ? preview.patientGrossPaise : preview.patientNetPaise)}
+                  {formatINR(preview.patientNetPaise)}
                 </Text>
+                {preview.discountNeedsApproval && (
+                  <Text size="xs" c="yellow.8">
+                    after approval ({formatINR(preview.patientGrossPaise)} until approved)
+                  </Text>
+                )}
               </Stack>
             )}
           </Grid.Col>
         </Grid>
+        {preview?.panelCredit?.exceeded && (
+          <Alert color="orange" icon={<IconAlertTriangle />} p="xs">
+            <Stack gap="xs">
+              <Group justify="space-between">
+                <Text size="sm">
+                  {preview.panelCredit.panelName} has {formatINR(preview.panelCredit.openPaise)} open dues already; this bill takes it to {formatINR(preview.panelCredit.openPaise + preview.panelCredit.thisBillPaise)}, above its {formatINR(preview.panelCredit.limitPaise)} credit limit. A supervisor must approve it.
+                </Text>
+                {!creditOpen && (
+                  <Button size="compact-xs" variant="default" onClick={() => setCreditOpen(true)}>
+                    Use a supervisor's PIN
+                  </Button>
+                )}
+              </Group>
+              {creditOpen && (
+                <Group gap="xs" align="center" wrap="wrap">
+                  <TextInput
+                    size="xs"
+                    placeholder="Supervisor's username"
+                    value={creditUsername}
+                    onChange={(e) => setCreditUsername(e.currentTarget.value)}
+                    aria-label="Supervisor's username for the panel credit limit"
+                    w={180}
+                  />
+                  <PinInput size="xs" length={4} type="number" value={creditPin} onChange={setCreditPin} aria-label="Supervisor's PIN for the panel credit limit" />
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    onClick={() => {
+                      setCreditOpen(false)
+                      setCreditUsername('')
+                      setCreditPin('')
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </Group>
+              )}
+            </Stack>
+          </Alert>
+        )}
         {preview?.discountNeedsApproval && (
           <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
             <Stack gap="xs">
@@ -751,17 +814,18 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
             )}
           </Group>
         )}
-        {upiRow && upiRow.amountPaise > 0 && (
+        {/* BUG-040: a QR needs a real UPI id — never show one with a placeholder or blank id. */}
+        {upiRow && upiRow.amountPaise > 0 && upiId.trim() && (
           <Card withBorder radius="md" p="sm">
             <Group>
-              <QrCode value={`upi://pay?pa=${upiId}&pn=${encodeURIComponent('Hospital')}&am=${(upiRow.amountPaise / 100).toFixed(2)}&tn=${encodeURIComponent(bill.billNo)}&cu=INR`} label="UPI payment QR code" size={140} />
+              <QrCode value={`upi://pay?pa=${upiId.trim()}&pn=${encodeURIComponent('Hospital')}&am=${(upiRow.amountPaise / 100).toFixed(2)}&tn=${encodeURIComponent(bill.billNo)}&cu=INR`} label="UPI payment QR code" size={140} />
               <Stack gap={4}>
                 <Group gap={6}>
                   <IconQrcode size={16} />
                   <Text fw={600}>Patient scans to pay {formatINR(upiRow.amountPaise)}</Text>
                 </Group>
                 <Text size="sm" c="dimmed">
-                  UPI ID {upiId}. Enter the UTR from the patient’s app as the reference.
+                  UPI ID {upiId.trim()}. Enter the UTR from the patient’s app as the reference.
                 </Text>
                 <Text size="xs" c="dimmed">
                   Demo: the live system confirms the payment through the gateway.
@@ -774,7 +838,7 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
           <Button variant="default" onClick={onClose}>
             Close
           </Button>
-          <Button
+                    <Button
             size="md"
             onClick={submit}
             loading={pay.isPending}
@@ -873,35 +937,81 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
   const { data: reasons } = useValueList('cancelReason')
   const cancel = useCancelBill()
   const [reason, setReason] = useState<string | null>(null)
-  const [refundTo, setRefundTo] = useState<'cash' | 'advance'>('cash')
+  // BUG-049: a bill from an earlier day corrects a closed period, so it needs a second
+  // person's PIN. BUG-050: the money goes back the way it came by default.
+  const earlierDay = bill.visit.date !== todayIST()
+  const paidModes = [...new Set(bill.receipts.filter((r) => r.kind === 'payment').flatMap((r) => r.lines.map((l) => l.mode)))]
+  const [refundTo, setRefundTo] = useState<'original' | 'cash' | 'advance'>(paidModes.length ? 'original' : 'advance')
+  const [refundReference, setRefundReference] = useState('')
+  const [supUsername, setSupUsername] = useState('')
+  const [supPin, setSupPin] = useState('')
+  const [selfReason, setSelfReason] = useState('')
+  // BUG-034: a refund above the clinic's threshold needs a second person or a
+  // supervisor PIN, exactly like an earlier-day bill's cancellation.
+  const { data: settings } = useBillingSettings()
+  // No cash leaves when the money goes to the patient's advance, so the refund threshold
+  // does not apply to that choice (the earlier-day rule still does).
+  const needsSecond = bill.paidPaise > 0 && refundTo !== 'advance' && bill.paidPaise > (settings?.refundApprovalAbovePaise ?? 0)
+  const secondNeeded = earlierDay || needsSecond
+  const secondGiven = (!!supUsername.trim() && supPin.length === 4) || !!selfReason.trim()
+  const pinMissing = secondNeeded && !secondGiven
+  const submit = () =>
+    cancel.mutate(
+      {
+        billId: bill.id,
+        input: {
+          reason: reason!,
+          refundTo,
+          ...(refundTo === 'original' && refundReference.trim() ? { refundReference: refundReference.trim() } : {}),
+          ...(secondNeeded && supUsername.trim() && supPin.length === 4 ? { supervisorOverride: { username: supUsername.trim(), pin: supPin } } : {}),
+          ...(selfReason.trim() ? { selfApprovalReason: selfReason.trim() } : {}),
+        },
+      },
+      { onSuccess: () => { notifySaved(`Bill ${bill.billNo} cancelled.`); onClose() }, onError: (e) => showApiError(e) },
+    )
   return (
     <Modal opened onClose={onClose} title={`Cancel bill ${bill.billNo}?`}>
       <Stack>
         <Text size="sm">The bill stays on record as cancelled.</Text>
+        {secondNeeded && (
+          <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
+            <Stack gap="xs">
+              <Text size="sm">
+                {earlierDay
+                  ? `This bill is from ${bill.visit.date}. Cancelling an earlier day's bill needs a supervisor's PIN.`
+                  : `A refund above ${formatINR(settings?.refundApprovalAbovePaise ?? 0)} needs a second person or a supervisor's PIN.`}
+              </Text>
+              {settings?.singleUserMode && needsSecond && !earlierDay && <SelfApprovalInput value={selfReason} onChange={setSelfReason} />}
+              <Group gap="xs" align="center" wrap="wrap">
+                <TextInput size="xs" placeholder="Supervisor's username" value={supUsername} onChange={(e) => setSupUsername(e.currentTarget.value)} aria-label="Supervisor's username" w={180} />
+                <PinInput size="xs" length={4} type="number" value={supPin} onChange={setSupPin} aria-label="Supervisor's PIN" />
+              </Group>
+            </Stack>
+          </Alert>
+        )}
         {bill.paidPaise > 0 && (
-          <Radio.Group value={refundTo} onChange={(v) => setRefundTo(v as 'cash' | 'advance')} label={`${formatINR(bill.paidPaise)} was already paid — where should it go?`}>
+          <Radio.Group value={refundTo} onChange={(v) => setRefundTo(v as 'original' | 'cash' | 'advance')} label={`${formatINR(bill.paidPaise)} was already paid — where should it go?`}>
             <Group mt={4}>
+              {paidModes.length > 0 && <Radio value="original" label={`Refund by ${paidModes.join(' / ')} (the mode it was paid in)`} />}
               <Radio value="cash" label="Refund in cash (a refund receipt)" />
               <Radio value="advance" label="Patient's advance (no cash moves)" />
             </Group>
           </Radio.Group>
+        )}
+        {refundTo === 'original' && paidModes.some((m) => m !== 'cash') && (
+          <TextInput
+            label="Refund reference"
+            placeholder="UTR / approval code (leave blank to reuse the payment's)"
+            value={refundReference}
+            onChange={(e) => setRefundReference(e.currentTarget.value)}
+          />
         )}
         <Select label="Reason" withAsterisk data={(reasons ?? []).map((r) => ({ value: r.label, label: r.label }))} value={reason} onChange={setReason} data-autofocus />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Keep bill
           </Button>
-          <Button
-            color="red"
-            disabled={!reason}
-            loading={cancel.isPending}
-            onClick={() =>
-              cancel.mutate(
-                { billId: bill.id, input: { reason: reason!, refundTo } },
-                { onSuccess: () => { notifySaved(`Bill ${bill.billNo} cancelled.`); onClose() }, onError: (e) => showApiError(e) },
-              )
-            }
-          >
+          <Button color="red" disabled={!reason || pinMissing} loading={cancel.isPending} onClick={submit}>
             Cancel bill
           </Button>
         </Group>
@@ -912,7 +1022,6 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
 
 function ApprovalsCard() {
   const { data: bills } = useBills()
-  const decide = useDecideDiscount()
   const pending = (bills?.rows ?? []).filter((b) => b.discountPending && b.status !== 'cancelled')
   return (
     <Card withBorder radius="md" style={{ borderColor: 'var(--mantine-color-yellow-4)' }}>
@@ -920,21 +1029,51 @@ function ApprovalsCard() {
         Discounts waiting for your approval
       </Text>
       {pending.map((b) => (
-        <Group key={b.id} justify="space-between" py={4}>
+        <Group key={b.id} justify="space-between" py={4} align="flex-end" wrap="nowrap">
           <Text size="sm">
             {b.patientName} · {b.billNo} · <b>{b.discountPercent}%</b> on {formatINR(b.patientNetPaise)} · asked by {b.createdByName}
           </Text>
-          <Group gap="xs">
-            <Button size="xs" color="teal" onClick={() => decide.mutate({ billId: b.id, approve: true }, { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) })}>
-              Approve
-            </Button>
-            <Button size="xs" variant="default" onClick={() => decide.mutate({ billId: b.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}>
-              Reject
-            </Button>
-          </Group>
+          <ApproveDiscount bill={b} />
         </Group>
       ))}
     </Card>
+  )
+}
+
+/** BUG-032: the requester's own discount is hidden until someone else can decide it, or
+ *  (single-user mode) decided by them with a typed reason. */
+function ApproveDiscount({ bill }: { bill: BillListRow }) {
+  const decide = useDecideDiscount()
+  const { data: settings } = useBillingSettings()
+  const { data: session } = useSession()
+  const me = session?.user.id
+  const mine = !!me && bill.discountRequestedBy === me
+  const blocked = mine && !settings?.singleUserMode
+  const [reason, setReason] = useState('')
+  return (
+    <Group gap="xs" align="flex-end" wrap="nowrap">
+      {mine && settings?.singleUserMode && <SelfApprovalInput value={reason} onChange={setReason} />}
+      {blocked ? (
+        <NeedsAnotherApprover />
+      ) : (
+        <Button
+          size="xs"
+          color="teal"
+          disabled={mine && !reason.trim()}
+          onClick={() =>
+            decide.mutate(
+              { billId: bill.id, approve: true, selfReason: mine ? reason.trim() : undefined },
+              { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) },
+            )
+          }
+        >
+          Approve
+        </Button>
+      )}
+      <Button size="xs" variant="default" onClick={() => decide.mutate({ billId: bill.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}>
+        Reject
+      </Button>
+    </Group>
   )
 }
 

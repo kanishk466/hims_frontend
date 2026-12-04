@@ -5,7 +5,7 @@ import { toFormValues } from '@/lib/formValues'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { isApiError } from '@/api/client'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
@@ -92,8 +92,12 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
   const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientInputSchema) })
   const [dob, dobApprox] = useWatch({ control, name: ['dob', 'dobApprox'] })
   const e = formState.errors
+  const dirty = useRef(false)
+  dirty.current = formState.isDirty
 
   useEffect(() => {
+    // BUG-038: don't clear a field the user already typed while the defaults were still settling.
+    if (dirty.current) return
     // Optional string fields (salutation, addressLine, city, pinCode, altMobile, email, idProofNo,
     // abhaNumber, guardianName) come back `null` from the API when unset, but the schema only
     // accepts a string (or, for a couple of them, the literal ""); filter those nulls out so

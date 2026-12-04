@@ -142,7 +142,7 @@ export function PanelsPage() {
                             </Menu.Item>
                           )}
                           {canTariffs && (
-                            <Menu.Item leftSection={<IconReceipt2 size={16} />} component={Link} to="/masters/services?tab=tariffs">
+                            <Menu.Item leftSection={<IconReceipt2 size={16} />} component={Link} to={`/masters/services?tab=tariffs&payer=${p.id}`}>
                               Panel rates
                             </Menu.Item>
                           )}

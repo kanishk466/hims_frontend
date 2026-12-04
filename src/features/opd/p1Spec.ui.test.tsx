@@ -195,7 +195,7 @@ describe('P1 frontend review: UI tests with MSW (spec exact numbers)', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'A flat amount' }))
     await userEvent.type(within(dialog).getByLabelText(/Discount amount/), '300')
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Doctor’s courtesy' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Billing error' }))
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Approve now' }))
     await userEvent.type(within(dialog).getByLabelText("Supervisor's username"), 'kavita.shah')

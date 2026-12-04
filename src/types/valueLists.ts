@@ -54,6 +54,8 @@ export const VALUE_LIST_TYPES: ValueListType[] = [
     fields: [{ key: 'needsApproval', label: 'Needs supervisor approval', type: 'boolean' }],
   },
   { key: 'cancelReason', label: 'Cancellation / refund reasons', group: 'Visits & billing', description: 'Chosen when a bill or visit is cancelled.', fields: [] },
+  { key: 'creditNoteReason', label: 'Credit note reasons', group: 'Visits & billing', description: 'Chosen when a credit note is raised (BUG-036).', fields: [] },
+  { key: 'debitNoteReason', label: 'Debit note reasons', group: 'Visits & billing', description: 'Chosen when a debit note is added (BUG-036).', fields: [] },
   {
     key: 'frequency',
     label: 'Dose frequencies',

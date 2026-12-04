@@ -10,6 +10,7 @@
  */
 import { Alert, Button, Group, Indicator, Stack, Tabs, Text } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useCan } from '@/auth/useCan'
 import { Can } from '@/auth/Can'
@@ -85,9 +86,14 @@ interface FormTabPanelProps {
 }
 
 function FormTabPanel({ visitId, label, template, response, previous }: FormTabPanelProps) {
+  const [noChangePending, setNoChangePending] = useState(false)
+  // BUG-028: while "No change" is in flight, keep the previous read-only view instead of swapping to an editable draft.
+  if (noChangePending && previous && template) {
+    return <PreviousForm visitId={visitId} template={template} previous={previous} noChangePending />
+  }
   if (response) return <OpenForm visitId={visitId} responseId={response.id} />
   if (!template) return null
-  if (previous) return <PreviousForm visitId={visitId} template={template} previous={previous} />
+  if (previous) return <PreviousForm visitId={visitId} template={template} previous={previous} onNoChangePending={setNoChangePending} />
   return <StartForm visitId={visitId} label={label} templateId={template.id} />
 }
 
@@ -108,19 +114,21 @@ function StartForm({ visitId, label, templateId }: { visitId: string; label: str
 }
 
 /** The patient's last final response, read-only, with "No change" (carry it forward and finalize) and "Update" (open a draft). */
-function PreviousForm({ visitId, template, previous }: { visitId: string; template: TemplateSummary; previous: FormHistoryItem }) {
+function PreviousForm({ visitId, template, previous, onNoChangePending, noChangePending: forcedPending }: { visitId: string; template: TemplateSummary; previous: FormHistoryItem; onNoChangePending?: (v: boolean) => void; noChangePending?: boolean }) {
   const detail = useFormTemplate(template.id)
   const create = useCreateFormResponse(visitId)
   const finalize = useFinalizeFormResponse(visitId)
   const canNoChange = useCan(['opd.forms.create', 'opd.forms.edit'], 'all')
   const canUpdate = useCan('opd.forms.create')
-
   async function noChange() {
+    onNoChangePending?.(true)
     try {
       const draft = await create.mutateAsync(template.id)
       await finalize.mutateAsync(draft.response.id)
     } catch (e) {
       showApiError(e)
+    } finally {
+      onNoChangePending?.(false)
     }
   }
 
@@ -136,9 +144,10 @@ function PreviousForm({ visitId, template, previous }: { visitId: string; templa
 
   return (
     <Stack gap="xs">
+      {forcedPending && <Text size="sm" c="dimmed">Finalizing…</Text>}
       <Group justify="space-between">
         <Text size="sm" c="dimmed">
-          {previous.finalizedAt ? `Last recorded ${formatDate(previous.finalizedAt)}` : 'Last recorded'}
+          {previous.finalizedAt ? `Last recorded ${formatDate(previous.finalizedAt)}${previous.doctorName ? ` · ${previous.doctorName}` : ''}` : 'Last recorded'}
         </Text>
         <Group gap="xs">
           {canNoChange && (

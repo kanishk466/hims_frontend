@@ -11,6 +11,7 @@ import { updateIntegrationSettings } from './integrations'
 import { getMessageTemplates, sendMessage, updateMessageTemplates } from './messages'
 import { createPatient, searchPatients, updatePatient, verifyAbha } from './patients'
 import { getReceiptPrintView, searchReceipts } from './receipts'
+import { updateOpdRules } from './setup'
 import { setOverridePin } from './users'
 import { saveVitals } from './vitals'
 import { callNext, callVisit, checkIn, getVisit, listVisits, previewCheckIn, referVisit, tvBoard } from './visits'
@@ -149,11 +150,14 @@ describe('discounts and cancellation', () => {
     const pending = (await listBills()).rows.find((r) => r.discountPending)!
     await expect(takePayment(pending.id, { lines: [{ mode: 'cash', amountPaise: 1 }] })).rejects.toMatchObject({ code: 'pending_discount' })
     await expect(decideDiscount(pending.id, true)).rejects.toMatchObject({ status: 403 })
-    await loginAs('admin') // 20% limit: not enough for 30%
-    await expect(decideDiscount(pending.id, true)).rejects.toMatchObject({ code: 'limit' })
+    // BUG-032: the Clinic Admin's limit is now 100%, so 30% goes through without a second approver.
+    await loginAs('admin')
+    expect((await decideDiscount(pending.id, true)).discount?.status).toBe('approved')
   })
 
   it('senior citizens get the category discount without approval; cancelling refunds', async () => {
+    await loginAs('admin')
+    await setOverridePin('user-accounts', { pin: '4321' })
     await loginAs('frontOffice')
     const p = await createPatient(newPatient({ name: 'Vasant Gore', mobile: '9844400011', dob: '1950-01-01', category: 'senior' }))
     const v = await checkIn({ patientId: p.id, doctorId: 'doc-harish', visitType: 'new', payerId: 'cash', category: 'senior' })
@@ -166,7 +170,10 @@ describe('discounts and cancellation', () => {
     await takePayment(b.id, { lines: [{ mode: 'cash', amountPaise: 45000 }] })
     await expect(cancelBill(b.id, { reason: 'Wrong service', refundTo: 'cash' })).rejects.toMatchObject({ status: 403 }) // cashier has no cancel
     await loginAs('admin')
-    const cancelled = await cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'cash' })
+    // BUG-034: a cash refund above the clinic's threshold (default ₹0 = always) needs a
+    // second person — the Admin's own permission is not enough.
+    await expect(cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'cash' })).rejects.toMatchObject({ code: 'self' })
+    const cancelled = await cancelBill(b.id, { reason: 'Wrong service billed', refundTo: 'cash', supervisorOverride: { username: 'kavita.shah', pin: '4321' } })
     expect(cancelled.receipts.map((r) => r.totalPaise)).toEqual([45000, -45000])
     expect((await getBillingContext(v.id)).suggested).toHaveLength(1)
   })
@@ -357,6 +364,22 @@ describe('patient advance (P1 §5.4)', () => {
       refundAdvance(p.id, { amountPaise: 90000, mode: 'cash', reason: 'Too much', supervisorOverride: { username: 'kavita.shah', pin: '4321' } }),
     ).rejects.toMatchObject({ code: 'amount' })
   })
+
+  it('BUG-034: an advance refund above the threshold needs a second person even for an approver', async () => {
+    await loginAs('frontOffice')
+    const p = await createPatient(newPatient({ name: 'Rohit Salvi', mobile: '9844400123' }))
+    await loginAs('cashier')
+    await depositAdvance(p.id, { lines: [{ mode: 'cash', amountPaise: 50000 }] })
+    // The Admin holds opd.advance.approve, but with the default threshold (₹0 = always) that
+    // is not enough on its own.
+    await loginAs('admin')
+    await expect(refundAdvance(p.id, { amountPaise: 10000, mode: 'cash', reason: 'Patient asked' })).rejects.toMatchObject({ code: 'forbidden' })
+    // Single-user mode: a typed reason stands in for the second person.
+    await updateOpdRules({ singleUserMode: true, refundApprovalAbovePaise: 0 })
+    const refund = await refundAdvance(p.id, { amountPaise: 10000, mode: 'cash', reason: 'Patient asked', selfApprovalReason: 'Only approver today' })
+    expect(refund.totalPaise).toBe(-10000)
+    await updateOpdRules({ singleUserMode: false, refundApprovalAbovePaise: 0 })
+  })
 })
 
 describe('settlement (P1 §5.3)', () => {
@@ -487,11 +510,24 @@ describe('credit and debit notes (P1 §5.5/§5.6)', () => {
     expect(ownNote.status).toBe('pending')
     await expect(decideNote(ownNote.id, true)).rejects.toMatchObject({ code: 'self' })
 
+    // BUG-032: single-user mode lets the requester decide their own note, but only with a
+    // typed reason — the reason is stored for the report.
+    await loginAs('admin')
+    await updateOpdRules({ singleUserMode: true, refundApprovalAbovePaise: 0 })
+    await loginAs('accounts')
+    await expect(decideNote(ownNote.id, true, undefined, '  ')).rejects.toMatchObject({ code: 'self' })
+    const selfDecided = await decideNote(ownNote.id, true, undefined, 'Only approver in the clinic today')
+    expect(selfDecided.status).toBe('approved')
+    expect(selfDecided.selfApprovedReason).toBe('Only approver in the clinic today')
+    await loginAs('admin')
+    await updateOpdRules({ singleUserMode: false, refundApprovalAbovePaise: 0 })
+
     // But Accounts can approve the cashier's note — it takes effect on the bill at once.
     const decided = await decideNote(pending.id, true)
     expect(decided.status).toBe('approved')
     const afterApproval = await getBill(bill.id)
-    expect(afterApproval.adjustmentPaise).toBe(-decided.patientPaise)
+    // Both `ownNote` (self-approved above) and `pending` now affect the bill.
+    expect(afterApproval.adjustmentPaise).toBe(-(ownNote.patientPaise + decided.patientPaise))
 
     // The printable note view carries the bill and patient through.
     const printView = await getNotePrintView(decided.id)

@@ -1,4 +1,5 @@
 import { Alert, Badge, Button, Card, Chip, Collapse, Grid, Group, Loader, Menu, Modal, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { IconArrowLeft, IconCheck, IconChevronDown, IconCopy, IconDeviceFloppy, IconPrinter, IconShare, IconTemplate } from '@tabler/icons-react'
@@ -121,10 +122,16 @@ function ConsultationView({ c }: { c: Consultation }) {
     }
   }, [saveNow])
 
+  // BUG-023: say why completion is blocked, and put the cursor in Diagnosis.
+  const focusDiagnosis = () => {
+    document.getElementById('section-diagnosis')?.scrollIntoView({ behavior: 'smooth' })
+    document.getElementById('diagnosis-search')?.focus()
+  }
   const completeAndPrint = () => {
     if (!note.diagnoses.length) {
       setDiagError('Add at least one diagnosis')
-      document.getElementById('section-diagnosis')?.scrollIntoView({ behavior: 'smooth' })
+      notifications.show({ color: 'red', title: 'Add a diagnosis', message: 'Add at least one diagnosis before completing the consultation.' })
+      focusDiagnosis()
       return
     }
     dirty.current = false
@@ -137,6 +144,10 @@ function ConsultationView({ c }: { c: Consultation }) {
         },
         onError: (e) => {
           dirty.current = true
+          if (isApiError(e) && e.code === 'diagnosis') {
+            setDiagError('Add at least one diagnosis')
+            focusDiagnosis()
+          }
           showApiError(e)
         },
       },

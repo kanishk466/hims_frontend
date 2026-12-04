@@ -6,7 +6,8 @@ import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatINR } from '@/lib/money'
 import { useValueList } from '../masters/queries'
-import { useDepositAdvance, useRefundAdvance } from './queries'
+import { useBillingSettings, useDepositAdvance, useRefundAdvance } from './queries'
+import { SelfApprovalInput } from './SelfApprovalInput'
 
 /** P1 §5.4/§6 screen 9 — deposit money into a patient's advance, not tied to any one bill. */
 export function DepositAdvanceModal({ patientId, patientName, onClose }: { patientId: string; patientName: string; onClose: () => void }) {
@@ -60,7 +61,13 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
   const [overrideOpen, setOverrideOpen] = useState(false)
   const [supUsername, setSupUsername] = useState('')
   const [supPin, setSupPin] = useState('')
+  const [selfReason, setSelfReason] = useState('')
   const [approvalError, setApprovalError] = useState<string | null>(null)
+  // BUG-034: above the clinic threshold the same person cannot approve and pay out; a
+  // second person or a supervisor PIN is needed. Single-user mode allows the reason.
+  const { data: settings } = useBillingSettings()
+  const needsSecond = (amountPaise ?? 0) > (settings?.refundApprovalAbovePaise ?? 0)
+  const decided = (!!supUsername && supPin.length === 4) || !needsSecond || !!selfReason.trim()
   const submit = () =>
     refund.mutate(
       {
@@ -70,6 +77,7 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
           mode,
           reason,
           ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
+          ...(selfReason.trim() ? { selfApprovalReason: selfReason.trim() } : {}),
         },
       },
       {
@@ -104,13 +112,20 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
               </Text>
             )}
             <Group justify="space-between">
-              <Text size="sm">{approvalError ? 'A supervisor can approve it.' : 'An advance refund always needs approval — yours or a supervisor’s PIN.'}</Text>
+              <Text size="sm">
+                {approvalError
+                  ? 'A supervisor can approve it.'
+                  : needsSecond
+                    ? `A refund above ${formatINR(settings?.refundApprovalAbovePaise ?? 0)} needs a second person or a supervisor’s PIN.`
+                    : 'An advance refund always needs approval — yours or a supervisor’s PIN.'}
+              </Text>
               {!overrideOpen && (
                 <Button size="compact-xs" variant="default" onClick={() => setOverrideOpen(true)}>
                   Use a supervisor's PIN
                 </Button>
               )}
             </Group>
+            {settings?.singleUserMode && needsSecond && <SelfApprovalInput value={selfReason} onChange={setSelfReason} />}
             {overrideOpen && (
               <Group gap="xs" align="center" wrap="wrap">
                 <TextInput size="xs" placeholder="Supervisor's username" value={supUsername} onChange={(e) => setSupUsername(e.currentTarget.value)} aria-label="Supervisor's username" w={180} />
@@ -137,7 +152,7 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
           <Button
             onClick={submit}
             loading={refund.isPending}
-            disabled={!amountPaise || amountPaise > advancePaise || !reason.trim()}
+            disabled={!amountPaise || amountPaise > advancePaise || !reason.trim() || !decided}
           >
             Refund {amountPaise ? formatINR(amountPaise) : ''}
           </Button>

@@ -2,6 +2,7 @@ import { Alert, Anchor, Avatar, Badge, Card, Center, Container, Group, Kbd, Load
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { isApiError } from '@/api/client'
 import { useDemoUsers, useLogin, useSession } from '@/auth/queries'
 import { showApiError } from '@/lib/apiErrors'
 import { initials } from '@/lib/text'
@@ -21,7 +22,7 @@ const PERSONA_COLOR: Record<DemoPersona, string> = {
 
 export function DemoLoginPage() {
   const { token, data: session } = useSession()
-  const { data: users, isPending, isError } = useDemoUsers()
+  const { data: users, isPending, isError, error } = useDemoUsers()
   const login = useLogin()
   const navigate = useNavigate()
   const location = useLocation()
@@ -39,6 +40,8 @@ export function DemoLoginPage() {
   useHotkeys(cards.slice(0, 9).map((u, i) => [String(i + 1), () => pick(u)]))
 
   if (token && session) return <Navigate to={from} replace />
+  // BUG-003: demo login is disabled on this server — there is no picker to show.
+  if (isApiError(error) && error.status === 404) return <Navigate to="/login" replace />
 
   // Group the other users by clinic for the table below the cards.
   const byClinic = new Map<string, DemoUser[]>()

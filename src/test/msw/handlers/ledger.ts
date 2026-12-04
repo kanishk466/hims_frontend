@@ -12,6 +12,7 @@ import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
 import { activeDayClose, advanceBalanceOf, applyClearance, brief } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
+import { refundNeedsSecond } from './selfApproval.js'
 import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
 /** Blocks new advance deposits/refunds once the day has been closed — same rule as billing's
@@ -102,11 +103,22 @@ export const ledgerHandlers: HttpHandler[] = [
       const mode = ctx.db.valueListItems.find((v) => v.clinicId === patient.clinicId && v.type === 'paymentMode' && v.code === data.mode && v.active)
       if (!mode) throw new ApiError(400, 'invalid', `Unknown payment mode ${data.mode}.`)
 
+      // BUG-034: above the clinic's threshold even a normal approver needs a second
+      // person or a supervisor PIN — in single-user mode, a typed reason is enough.
+      const clinic = ctx.db.clinics.find((c) => c.id === patient.clinicId)
+      const aboveThreshold = refundNeedsSecond(clinic, data.amountPaise)
+      const singleUserMode = clinic?.opdSettings?.singleUserMode ?? false
       let approver: { id: string; name: string } | null = null
-      if (!ctx.permissions.has('opd.advance.approve')) {
-        if (!data.supervisorOverride) throw new ApiError(403, 'forbidden', 'An advance refund needs approval.', { supervisorOverride: 'Ask a supervisor to approve' })
-        const supervisor = verifySupervisorCredentials(ctx, data.supervisorOverride, 'opd.advance.approve')
-        approver = { id: supervisor.id, name: supervisor.name }
+      if (!ctx.permissions.has('opd.advance.approve') || (aboveThreshold && !data.selfApprovalReason?.trim())) {
+        if (!data.supervisorOverride && !(singleUserMode && data.selfApprovalReason?.trim())) {
+          throw new ApiError(403, 'forbidden', aboveThreshold ? 'A refund above the threshold needs a second person or a supervisor PIN.' : 'An advance refund needs approval.', {
+            supervisorOverride: 'Ask a supervisor to approve',
+          })
+        }
+        if (data.supervisorOverride) {
+          const supervisor = verifySupervisorCredentials(ctx, data.supervisorOverride, 'opd.advance.approve')
+          approver = { id: supervisor.id, name: supervisor.name }
+        }
       }
 
       const balance = advanceBalanceOf(ctx.db, patient.clinicId, patient.id)
@@ -148,11 +160,54 @@ export const ledgerHandlers: HttpHandler[] = [
       const bills = openBillsOf(ctx, patient.clinicId, patient.id)
       const outstandingPaise = bills.reduce((s, b) => s + b.balance, 0)
       const advancePaise = advanceBalanceOf(ctx.db, patient.clinicId, patient.id)
-      const recent = ctx.db.receipts
-        .filter((r) => r.clinicId === patient.clinicId && r.patientId === patient.id)
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .slice(0, 20)
-        .map((r) => ({ kind: r.kind, amountPaise: r.totalPaise, at: r.at, summary: `Receipt ${r.receiptNo}` }))
+      // BUG-035: one ledger — bills, receipts, notes and cancellations — with a running
+      // balance of the patient's net position, instead of receipts alone.
+      const allBills = ctx.db.bills.filter((b) => b.clinicId === patient.clinicId && b.patientId === patient.id)
+      type Entry = { kind: string; label: string; amountPaise: number; at: string; summary: string }
+      const entries: Entry[] = []
+      for (const b of allBills) {
+        entries.push({ kind: 'bill', label: 'Bill', amountPaise: b.patientNetPaise, at: b.createdAt, summary: `Bill ${b.billNo} raised` })
+        if (b.status === 'cancelled' && b.cancelledAt) {
+          entries.push({
+            kind: 'cancellation',
+            label: 'Bill cancelled',
+            amountPaise: -(b.patientNetPaise + (b.adjustmentPaise ?? 0)),
+            at: b.cancelledAt,
+            summary: `Bill ${b.billNo} cancelled${b.cancelReason ? `: ${b.cancelReason}` : ''}`,
+          })
+        }
+      }
+      const receiptLabels: Record<string, string> = { payment: 'Payment', refund: 'Refund', advance: 'Advance deposit', advanceRefund: 'Advance refund' }
+      for (const r of ctx.db.receipts.filter((x) => x.clinicId === patient.clinicId && x.patientId === patient.id)) {
+        const billNo = r.billId ? allBills.find((b) => b.id === r.billId)?.billNo : undefined
+        entries.push({
+          kind: r.kind,
+          label: receiptLabels[r.kind] ?? r.kind,
+          amountPaise: -r.totalPaise,
+          at: r.at,
+          summary: `Receipt ${r.receiptNo}${billNo ? ` · bill ${billNo}` : ''}`,
+        })
+      }
+      for (const n of ctx.db.billNotes.filter((x) => x.clinicId === patient.clinicId && x.patientId === patient.id && x.status === 'approved')) {
+        const credit = n.kind === 'credit'
+        entries.push({
+          kind: credit ? 'creditNote' : 'debitNote',
+          label: credit ? 'Credit note' : 'Debit note',
+          amountPaise: credit ? -n.patientPaise : n.patientPaise,
+          at: n.decidedAt ?? n.createdAt,
+          summary: `${n.noteNo}${n.reason ? ` · ${n.reason}` : ''}`,
+        })
+      }
+      for (const a of ctx.db.billAllocations.filter((x) => x.clinicId === patient.clinicId && x.patientId === patient.id && x.source === 'advance' && x.amountPaise > 0)) {
+        entries.push({ kind: 'advanceUse', label: 'From advance', amountPaise: 0, at: a.createdAt, summary: `₹${(a.amountPaise / 100).toFixed(2)} from advance` })
+      }
+      entries.sort((a, b) => a.at.localeCompare(b.at))
+      let balancePaise = 0
+      const ledger = entries.map((e) => {
+        balancePaise += e.amountPaise
+        return { ...e, balancePaise }
+      })
+      const recent = ledger.slice(-25).reverse()
       return { outstandingPaise, advancePaise, bills, recent }
     })
   }),
@@ -225,6 +280,9 @@ export const ledgerHandlers: HttpHandler[] = [
           bill.status = 'paid'
           bill.clearance = 'paid'
           applyClearance(ctx, bill)
+        } else {
+          // BUG-048: a part payment leaves the bill partly paid.
+          bill.status = 'partlyPaid'
         }
       }
 

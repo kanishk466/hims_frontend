@@ -1,6 +1,18 @@
 /** Clinic setup wizard endpoints (GET /setup/progress, hospital profile). */
 import type { Clinic, ClinicProfile, SetupProgress } from '@/types/clinic'
+import type { OpdSettings } from '@/types/opd'
 import { request } from './client'
+
+/** BUG-032/034 — the two OPD rules edited in Setup > Users and roles. */
+export type OpdRules = Pick<OpdSettings, 'singleUserMode' | 'refundApprovalAbovePaise'>
+
+export function getOpdRules(): Promise<OpdRules> {
+  return request('/admin/setup/opd')
+}
+
+export function updateOpdRules(input: OpdRules): Promise<OpdRules> {
+  return request('/admin/setup/opd', { method: 'PATCH', body: input })
+}
 
 export function getSetupProgress(): Promise<SetupProgress> {
   return request('/admin/setup/progress')

@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { PageHeader } from '@/components/PageHeader'
 import { showApiError } from '@/lib/apiErrors'
-import { formatDay, todayIST } from '@/lib/dates'
+import { formatDay, formatTime, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import type { PatientBrief, VisitRow } from '@/types/opd'
 import { useDoctors, usePanels, useValueList } from '../masters/queries'
@@ -216,7 +216,7 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
             )}
             {preview.alreadyToday && (
               <Alert color="orange" icon={<IconAlertTriangle />}>
-                This patient is already checked in with this doctor today.
+                Already seen today{preview.alreadyTodayAt ? ` at ${formatTime(preview.alreadyTodayAt)}` : ''} with this doctor. Complete or cancel that visit before checking in again.
               </Alert>
             )}
             <Card bg="gray.0" radius="md" p="sm">
@@ -245,7 +245,7 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
               </Group>
             </Card>
             {preview.panelNeeds.documents.length > 0 && (
-              <Checkbox.Group label="Documents checked" description={`${panel?.name} needs these before billing`} value={docs} onChange={setDocs}>
+              <Checkbox.Group label="Documents checked" description={`${panel?.name} needs these at check-in`} value={docs} onChange={setDocs}>
                 <Group mt={6}>
                   {preview.panelNeeds.documents.map((d) => (
                     <Checkbox key={d} value={d} label={d} />
@@ -254,12 +254,26 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
               </Checkbox.Group>
             )}
             {preview.panelNeeds.priorApproval && <TextInput label="Prior-approval number" withAsterisk value={approvalNo} onChange={(e) => setApprovalNo(e.currentTarget.value)} />}
+            {preview.panelCredit?.exceeded && (
+              <Text size="xs" c="orange.8">
+                {panel?.name} has {formatINR(preview.panelCredit.openDuesPaise)} open dues already; this visit takes it past its {formatINR(preview.panelCredit.creditLimitPaise)} credit limit. Billing will need a supervisor's PIN.
+              </Text>
+            )}
           </>
         )}
 
         <Group justify="space-between">
           <Text size="xs" c="dimmed">
-            Ctrl+Enter checks in
+            {docsMissing.length > 0 || (!!preview?.panelNeeds.priorApproval && !approvalNo) ? (
+              <Text span size="xs" c="orange.8">
+                {docsMissing.length > 0 ? `Attach ${docsMissing.join(', ')}` : ''}
+                {docsMissing.length > 0 && preview?.panelNeeds.priorApproval && !approvalNo ? ' and ' : ''}
+                {preview?.panelNeeds.priorApproval && !approvalNo ? 'enter the prior-approval number' : ''}
+                {' '}before check-in
+              </Text>
+            ) : (
+              'Ctrl+Enter checks in'
+            )}
           </Text>
           <Button
             size="md"

@@ -10,6 +10,7 @@ import {
   getApprovalsInbox,
   getBill,
   getBillingContext,
+  getBillingSettings,
   getNotePrintView,
   listBills,
   payLater,
@@ -103,13 +104,19 @@ export const useBill = (id: string | null | undefined) => useQuery({ queryKey: [
 export const useCreateBill = () => useOpdMutation(({ visitId, draft }: { visitId: string; draft: BillDraft }) => createBill(visitId, draft))
 export const useTakePayment = () => useOpdMutation(({ billId, input }: { billId: string; input: PaymentInput }) => takePayment(billId, input))
 export const usePayLater = () => useOpdMutation(({ billId, input }: { billId: string; input: PayLaterInput }) => payLater(billId, input))
-export const useDecideDiscount = () => useOpdMutation(({ billId, approve }: { billId: string; approve: boolean }) => decideDiscount(billId, approve))
+export const useDecideDiscount = () =>
+  useOpdMutation(({ billId, approve, selfReason }: { billId: string; approve: boolean; selfReason?: string }) => decideDiscount(billId, approve, selfReason))
+/** BUG-032/034: single-user mode and the refund threshold, on every counter screen. */
+export const useBillingSettings = () => useQuery({ queryKey: ['billingSettings'], queryFn: getBillingSettings })
 export const useCancelBill = () => useOpdMutation(({ billId, input }: { billId: string; input: CancelBillInput }) => cancelBill(billId, input))
 
 /* Credit/debit notes + approvals inbox (P1 §5.5/§5.6/§6 screens 6/7) */
 export const useCreateCreditNote = () => useOpdMutation(({ billId, input }: { billId: string; input: CreditNoteInput }) => createCreditNote(billId, input))
 export const useCreateDebitNote = () => useOpdMutation(({ billId, input }: { billId: string; input: DebitNoteInput }) => createDebitNote(billId, input))
-export const useDecideNote = () => useOpdMutation(({ noteId, approve, reason }: { noteId: string; approve: boolean; reason?: string }) => decideNote(noteId, approve, reason))
+export const useDecideNote = () =>
+  useOpdMutation(({ noteId, approve, reason, selfReason }: { noteId: string; approve: boolean; reason?: string; selfReason?: string }) =>
+    decideNote(noteId, approve, reason, selfReason),
+  )
 export const useApprovalsInbox = () => useQuery({ queryKey: ['approvals'], queryFn: getApprovalsInbox })
 export const useNotePrintView = (noteId: string | null | undefined) => useQuery({ queryKey: ['notes', 'print', noteId], queryFn: () => getNotePrintView(noteId!), enabled: !!noteId })
 

@@ -33,7 +33,7 @@ describe('DocumentPreview', () => {
     expect(previewText(container)).not.toMatch(/\{\{|\}\}/)
     expect(previewText(container)).toContain('Sunita Patil')
     expect(previewText(container)).toMatch(/\(\s*3 days\)/)
-    expect(previewText(container)).toContain('fit to resume duty from 2026-12-04')
+    expect(previewText(container)).toContain('fit to resume duty from 04-Dec-2026')
   })
 
   it('escapes typed values, so markup in a name is shown as text', () => {

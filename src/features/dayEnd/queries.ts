@@ -16,6 +16,9 @@ export const useMyCounter = (enabled: boolean) => useQuery({ queryKey: ['dayEnd'
 export const useDayEnd = (date: string, enabled: boolean) => useQuery({ queryKey: ['dayEnd', 'day', date], queryFn: () => getDayEnd(date), enabled })
 export const useClosing = (id: string | undefined) => useQuery({ queryKey: ['dayEnd', 'closing', id], queryFn: () => getClosing(id!), enabled: !!id })
 export const useSubmitClosing = () => useDayEndMutation((input: ClosingInput) => submitClosing(input))
-export const useDecideClosing = () => useDayEndMutation(({ id, accept, note }: { id: string; accept: boolean; note?: string }) => decideClosing(id, accept, note))
+export const useDecideClosing = () =>
+  useDayEndMutation(({ id, accept, note, selfReason }: { id: string; accept: boolean; note?: string; selfReason?: string }) =>
+    decideClosing(id, accept, note, selfReason),
+  )
 export const useCloseDay = () => useDayEndMutation((date: string) => closeDay(date))
 export const useReopenDay = () => useDayEndMutation(({ date, reason }: { date: string; reason: string }) => reopenDay(date, reason))

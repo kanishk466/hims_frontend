@@ -768,6 +768,18 @@
     "action": "view"
   },
   {
+    "code": "reports.panelDues.print",
+    "module": "reports",
+    "screen": "panelDues",
+    "action": "print"
+  },
+  {
+    "code": "reports.panelDues.view",
+    "module": "reports",
+    "screen": "panelDues",
+    "action": "view"
+  },
+  {
     "code": "reports.receiptCollection.print",
     "module": "reports",
     "screen": "receiptCollection",

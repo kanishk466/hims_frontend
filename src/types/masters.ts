@@ -280,6 +280,8 @@ export const panelInputSchema = z
       copayPercent: z.number().min(0).max(100),
       copayFixedPaise: z.number().int().min(0),
       excludedGroups: z.array(z.enum(SERVICE_GROUPS)),
+      /** Single services that are not covered either (BUG-045). */
+      excludedServiceIds: z.array(z.string()),
       perVisitCapPaise: z.number().int().min(0),
     }),
     requirements: z.object({

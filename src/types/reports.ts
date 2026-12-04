@@ -14,6 +14,7 @@ export const REPORT_KEYS = [
   'advanceUtilization',
   'creditDebitNotes',
   'refundDetails',
+  'panelDues',
 ] as const
 export type ReportKey = (typeof REPORT_KEYS)[number]
 
@@ -34,13 +35,14 @@ export const REPORTS: ReportInfo[] = [
   { key: 'discounts', title: 'Discounts and cancelled bills', description: 'Every discount and cancelled bill, with who asked and who approved.', audience: 'MD, audit · monthly' },
   { key: 'diagnoses', title: 'Top diagnoses', description: 'Most frequent ICD-10 diagnoses.', audience: 'Medical director · monthly' },
   // P1 §7 (docs/specs/P1-patient-ledger.md, section 9 step 8) — patient-ledger reports.
-  { key: 'billRegister', title: 'OPD bill register', description: 'Every bill: gross, discount, notes, net, paid and balance.', audience: 'Accounts · daily' },
+  { key: 'billRegister', title: 'OPD bill register', description: 'Every bill: gross, panel and patient share, discount, notes, net, paid, patient balance and panel due.', audience: 'Accounts · daily' },
   { key: 'billCollectionDetail', title: 'Bill collection detail', description: 'Every bill with the receipts and advance allocations that paid it.', audience: 'Accounts · daily' },
   { key: 'receiptCollection', title: 'Receipt-wise collection', description: 'Every receipt — payment, advance deposit, refund, advance refund — one row each.', audience: 'Accounts · daily' },
   { key: 'outstanding', title: 'Outstanding', description: 'Patient-wise ageing of unpaid balances: 0–30, 31–60, 61–90, 90+ days.', audience: 'Accounts, MD · weekly' },
   { key: 'advanceUtilization', title: 'Advance utilization', description: 'Deposits, used, refunded and balance per patient.', audience: 'Accounts · weekly' },
   { key: 'creditDebitNotes', title: 'Credit/debit note report', description: 'Every credit and debit note, with who asked and who approved.', audience: 'Accounts, MD · monthly' },
   { key: 'refundDetails', title: 'Refund details', description: 'Every cash refund — bill cancellations and advance refunds alike.', audience: 'Accounts · monthly' },
+  { key: 'panelDues', title: 'Panel dues', description: 'Bills with a panel share still due, per panel, with the age in days.', audience: 'Accounts, credit manager · weekly' },
 ]
 
 export interface ReportQuery {

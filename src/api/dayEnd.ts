@@ -19,9 +19,14 @@ export function submitClosing(input: ClosingInput): Promise<CashClosing> {
   return request('/opd/day-end/closings', { method: 'POST', body: input })
 }
 
-/** Accounts: accept a handover, or send it back to be counted again (with a note). */
-export function decideClosing(id: string, accept: boolean, note?: string): Promise<CashClosing> {
-  return request(`/opd/day-end/closings/${id}/decide`, { method: 'POST', body: { accept, note } })
+/** Accounts: accept a handover, or send it back to be counted again (with a note).
+ *  `selfApprovalReason` lets the cashier accept their own handover in single-user mode
+ *  (BUG-032). */
+export function decideClosing(id: string, accept: boolean, note?: string, selfApprovalReason?: string): Promise<CashClosing> {
+  return request(`/opd/day-end/closings/${id}/decide`, {
+    method: 'POST',
+    body: { accept, note, ...(selfApprovalReason ? { selfApprovalReason } : {}) },
+  })
 }
 
 export function getDayEnd(date: string): Promise<DayEndView> {

@@ -5,7 +5,7 @@ import { toFormValues } from '@/lib/formValues'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { isApiError } from '@/api/client'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
@@ -89,11 +89,17 @@ export function PatientFormModal({ opened, onClose, patient, prefill, onSaved, o
   const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientInputSchema) })
   const [dob, dobApprox] = useWatch({ control, name: ['dob', 'dobApprox'] })
   const e = formState.errors
+  const dirty = useRef(false)
+  dirty.current = formState.isDirty
 
   useEffect(() => {
     if (!opened) return
+    // BUG-038: don't clear a field the user already typed while the defaults were still settling.
+    if (dirty.current) return
     reset(patient ? toFormValues<PatientInput>({ ...blank(), ...patient, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : blank(prefill))
-  }, [opened, patient, prefill, reset])
+    // Reset only when the record (or prefill) changes, not on every new patient object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, patient?.id, prefill, reset])
 
   const close = () => {
     setDups(null)

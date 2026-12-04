@@ -44,7 +44,7 @@ export function ReceiptPrint() {
           <table>
             <tbody>
               <Total label="Total" value={b.grossPaise} />
-              {b.panelPaise > 0 && <Total label={`Payable by ${b.payerName}`} value={-b.panelPaise} />}
+              {b.panelPaise > 0 && <Total label={`Billed to ${b.payerName}`} value={b.panelPaise} />}
               {b.discount && ['auto', 'approved'].includes(b.discount.status) && <Total label={`Discount (${b.discount.reason})`} value={-b.discount.amountPaise} />}
               <Total label="Patient pays" value={b.patientNetPaise} bold />
               <Total label="Paid" value={b.paidPaise} />

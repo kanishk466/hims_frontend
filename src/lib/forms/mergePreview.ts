@@ -48,7 +48,11 @@ export function previewMergeValues(schema: FormSchema, data: Readonly<Record<str
     'doc.number': ctx.docNumber ?? '',
     'doc.date': ctx.docDate ? formatDmy(ctx.docDate) : '',
   }
-  return { ...fixed, ...fieldMergeValues(schema, data) }
+  const fields = fieldMergeValues(schema, data)
+  if (fields['f.signerType'] === 'Patient' && (!fields['f.guardianName'] || fields['f.guardianName'].trim() === '')) {
+    fields['f.guardianName'] = p.name ?? ''
+  }
+  return { ...fixed, ...fields }
 }
 
 export { FIXED_MERGE_FIELDS }

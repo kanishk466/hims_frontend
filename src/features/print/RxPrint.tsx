@@ -187,7 +187,7 @@ export function RxPrint() {
         views.map((v, i) =>
           v.data ? (
             <div key={i} style={{ pageBreakBefore: 'always' }}>
-              <FormPrint view={v.data} />
+              <FormPrint view={v.data} embedded />
             </div>
           ) : null,
         )}

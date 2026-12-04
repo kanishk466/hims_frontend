@@ -10,7 +10,8 @@ const month = { from: addDays(today, -29), to: today }
 const n = (v: unknown) => Number(v)
 
 describe('OPD reports', () => {
-  // 14 reports now (P1 §7 added 7 more) — past the 5s default under a loaded, parallel run.
+  // 15 reports now (P1 §7 added 7 more, P2 panel dues one) — past the 5s default under a
+  // loaded, parallel run (it alone takes ~10s; a full run shares the CPU with every other file).
   it(
     'every report runs for the MD over 30 days and has rows',
     async () => {
@@ -21,7 +22,7 @@ describe('OPD reports', () => {
         expect(r.rows.length, key).toBeGreaterThan(0)
       }
     },
-    15000,
+    30000,
   )
 
   it('footfall matches a hand count of the visits', async () => {

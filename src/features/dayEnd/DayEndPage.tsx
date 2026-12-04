@@ -4,12 +4,15 @@ import { IconCheck, IconLock, IconLockOpen, IconPrinter, IconX } from '@tabler/i
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Can } from '@/auth/Can'
+import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
 import { MoneyInput } from '@/components/MoneyInput'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { addDays, formatDateTime, formatDay, formatTime, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
+import { useBillingSettings } from '../opd/queries'
+import { NeedsAnotherApprover, SelfApprovalInput } from '../opd/SelfApprovalInput'
 import { DENOMINATIONS, type CashClosing, type DayEndView, type MyCounter } from '@/types/dayEnd'
 import { useCloseDay, useDayEnd, useDecideClosing, useMyCounter, useReopenDay, useSubmitClosing } from './queries'
 
@@ -258,7 +261,6 @@ function DayPanel() {
   const [date, setDate] = useState(today)
   const { data: view } = useDayEnd(date, true)
   const canApprove = useCan('opd.dayEnd.approve')
-  const decide = useDecideClosing()
   const close = useCloseDay()
   const [reject, setReject] = useState<CashClosing | null>(null)
   const [reopen, setReopen] = useState(false)
@@ -370,14 +372,7 @@ function DayPanel() {
                   </Table.Td>
                   <Table.Td ta="right">
                     {k.status === 'submitted' && canApprove ? (
-                      <Group gap={6} justify="flex-end" wrap="nowrap">
-                        <Button size="compact-sm" color="teal" leftSection={<IconCheck size={14} />} onClick={() => decide.mutate({ id: k.id, accept: true }, { onSuccess: () => notifySaved(`Accepted ${c.name}'s handover.`), onError: (e) => showApiError(e) })}>
-                          Accept
-                        </Button>
-                        <Button size="compact-sm" variant="default" leftSection={<IconX size={14} />} onClick={() => setReject(k)}>
-                          Send back
-                        </Button>
-                      </Group>
+                      <AcceptHandover closing={k} onReject={() => setReject(k)} />
                     ) : (
                       <Badge variant="light" color={STATUS_COLOR[k.status]}>
                         {STATUS_LABEL[k.status]}
@@ -493,5 +488,43 @@ function ReopenModal({ date, onClose }: { date: string; onClose: () => void }) {
         </Group>
       </Stack>
     </Modal>
+  )
+}
+
+/** BUG-032: a cashier cannot accept their own handover — it waits for another approver,
+ *  unless the clinic is in single-user mode, when they may accept it with a typed reason. */
+function AcceptHandover({ closing, onReject }: { closing: CashClosing; onReject: () => void }) {
+  const decide = useDecideClosing()
+  const { data: settings } = useBillingSettings()
+  const { data: session } = useSession()
+  const me = session?.user.id
+  const mine = !!me && closing.cashierId === me
+  const blocked = mine && !settings?.singleUserMode
+  const [reason, setReason] = useState('')
+  return (
+    <Group gap={6} justify="flex-end" align="flex-end" wrap="nowrap">
+      {mine && settings?.singleUserMode && <SelfApprovalInput value={reason} onChange={setReason} />}
+      {blocked ? (
+        <NeedsAnotherApprover />
+      ) : (
+        <Button
+          size="compact-sm"
+          color="teal"
+          leftSection={<IconCheck size={14} />}
+          disabled={mine && !reason.trim()}
+          onClick={() =>
+            decide.mutate(
+              { id: closing.id, accept: true, selfReason: mine ? reason.trim() : undefined },
+              { onSuccess: () => notifySaved(`Accepted ${closing.cashierName}'s handover.`), onError: (e) => showApiError(e) },
+            )
+          }
+        >
+          Accept
+        </Button>
+      )}
+      <Button size="compact-sm" variant="default" leftSection={<IconX size={14} />} onClick={onReject}>
+        Send back
+      </Button>
+    </Group>
   )
 }

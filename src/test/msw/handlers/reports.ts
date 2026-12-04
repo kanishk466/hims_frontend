@@ -429,8 +429,12 @@ function billRegister(ctx: RequestContext, q: ReportQuery): ReportResult {
   const rows: ReportRow[] = bills.map((b) => {
     const v = s.visitById.get(b.visitId)!
     const discountPaise = b.discount && ['auto', 'approved'].includes(b.discount.status) ? b.discount.amountPaise : 0
-    const net = b.patientNetPaise + (b.adjustmentPaise ?? 0)
-    const balance = b.status === 'cancelled' ? 0 : net - b.paidPaise
+    // BUG-039: a bill has a patient share and a panel share; 'paid' is the patient's part only.
+    const cancelled = b.status === 'cancelled'
+    const panelShare = cancelled ? 0 : b.panelPaise
+    const patientNet = b.patientNetPaise + (b.adjustmentPaise ?? 0)
+    const net = patientNet + panelShare
+    const patientBalance = cancelled ? 0 : patientNet - b.paidPaise
     return {
       date: dateOf(b.createdAt),
       billNo: b.billNo,
@@ -438,11 +442,15 @@ function billRegister(ctx: RequestContext, q: ReportQuery): ReportResult {
       patient: patient(b.patientId)?.name ?? '',
       doctor: s.doctorName(v.doctorId),
       gross: b.grossPaise,
+      panel: panelShare,
+      patientShare: b.patientGrossPaise,
       discount: discountPaise,
       notes: b.adjustmentPaise ?? 0,
       net,
       paid: b.paidPaise,
-      balance,
+      patientBalance,
+      panelDue: panelShare,
+      balance: patientBalance,
       status: b.status,
     }
   })
@@ -455,7 +463,8 @@ function billRegister(ctx: RequestContext, q: ReportQuery): ReportResult {
       { label: 'Bills', value: rows.length, format: 'int' },
       { label: 'Gross', value: sum('gross'), format: 'inr' },
       { label: 'Net', value: sum('net'), format: 'inr' },
-      { label: 'Outstanding', value: sum('balance'), format: 'inr' },
+      { label: 'Patient outstanding', value: sum('patientBalance'), format: 'inr' },
+      { label: 'Panel due', value: sum('panelDue'), format: 'inr' },
     ],
     chartTitle: 'Bills by status',
     chart: { kind: 'bar', dataKey: 'status', format: 'int', series: [{ name: 'count', label: 'Bills', color: 'teal.6' }], data: [...byStatus.entries()].map(([status, count]) => ({ status, count })) },
@@ -466,16 +475,19 @@ function billRegister(ctx: RequestContext, q: ReportQuery): ReportResult {
       { key: 'patient', label: 'Patient', format: 'text' },
       { key: 'doctor', label: 'Doctor', format: 'text' },
       { key: 'gross', label: 'Gross', format: 'inr' },
+      { key: 'panel', label: 'Panel share', format: 'inr' },
+      { key: 'patientShare', label: 'Patient share', format: 'inr' },
       { key: 'discount', label: 'Discount', format: 'inr' },
       { key: 'notes', label: 'Notes', format: 'inr' },
       { key: 'net', label: 'Net', format: 'inr' },
-      { key: 'paid', label: 'Paid', format: 'inr' },
-      { key: 'balance', label: 'Balance', format: 'inr' },
+      { key: 'paid', label: 'Paid by patient', format: 'inr' },
+      { key: 'patientBalance', label: 'Patient balance', format: 'inr' },
+      { key: 'panelDue', label: 'Panel due', format: 'inr' },
       { key: 'status', label: 'Status', format: 'text' },
     ],
     rows,
-    totals: { billNo: 'Total', gross: sum('gross'), discount: sum('discount'), notes: sum('notes'), net: sum('net'), paid: sum('paid'), balance: sum('balance') },
-    note: 'By bill date. "Notes" = net effect of approved credit/debit notes. A cancelled bill always shows a zero balance.',
+    totals: { billNo: 'Total', gross: sum('gross'), panel: sum('panel'), patientShare: sum('patientShare'), discount: sum('discount'), notes: sum('notes'), net: sum('net'), paid: sum('paid'), patientBalance: sum('patientBalance'), panelDue: sum('panelDue') },
+    note: 'By bill date. Net = patient share + panel share. "Paid by patient" is the patient’s own part only; what the panel owes is the panel due, shown separately. "Notes" = net effect of approved credit/debit notes. A cancelled bill always shows a zero balance and a zero panel due.',
   })
 }
 
@@ -847,6 +859,61 @@ function refundDetails(ctx: RequestContext, q: ReportQuery): ReportResult {
   })
 }
 
+/* ---------- 15. Panel dues (P2 §6 open shares — BUG-039) ---------- */
+function panelDues(ctx: RequestContext, q: ReportQuery): ReportResult {
+  const s = scope(ctx, q)
+  const panelName = (id: string) => ctx.db.panels.find((p) => p.id === id)?.name ?? '?'
+  const bills = ctx.db.bills.filter((b) => b.clinicId === s.clinicId && b.status !== 'cancelled' && b.payerId !== 'cash' && b.panelPaise > 0 && s.billOk(b) && dateOf(b.createdAt) <= q.to)
+  const rows: ReportRow[] = bills.map((b) => {
+    const v = s.visitById.get(b.visitId)!
+    const p = ctx.db.patients.find((x) => x.id === b.patientId)
+    return {
+      date: dateOf(b.createdAt),
+      billNo: b.billNo,
+      uhid: p?.uhid ?? '',
+      patient: p?.name ?? '',
+      panel: panelName(b.payerId),
+      approvalNo: v.panelApprovalNo ?? '',
+      panelShare: b.panelPaise,
+      ageDays: Math.max(0, dayjs(q.to).diff(dayjs(dateOf(b.createdAt)), 'day')),
+    }
+  })
+  rows.sort((a, b) => String(a.panel).localeCompare(String(b.panel)) || String(a.date).localeCompare(String(b.date)) || String(a.billNo).localeCompare(String(b.billNo)))
+  const sum = (k: string) => rows.reduce((t, r) => t + (r[k] as number), 0)
+  const byPanel = new Map<string, number>()
+  for (const r of rows) byPanel.set(String(r.panel), (byPanel.get(String(r.panel)) ?? 0) + (r.panelShare as number))
+  const oldest = rows.reduce((m, r) => Math.max(m, r.ageDays as number), 0)
+  return result(ctx, 'panelDues', q, {
+    tiles: [
+      { label: 'Panel due', value: sum('panelShare'), format: 'inr', hint: `${rows.length} bills` },
+      { label: 'Panels', value: byPanel.size, format: 'int' },
+      { label: 'Oldest bill', value: oldest, format: 'int', hint: 'days' },
+      { label: 'Over 30 days', value: rows.filter((r) => (r.ageDays as number) > 30).reduce((t, r) => t + (r.panelShare as number), 0), format: 'inr' },
+    ],
+    chartTitle: 'Panel due by panel',
+    chart: {
+      kind: 'bar',
+      dataKey: 'panel',
+      format: 'inr',
+      series: [{ name: 'due', label: 'Panel due', color: 'grape.6' }],
+      data: [...byPanel.entries()].map(([panel, due]) => ({ panel, due })).sort((a, b) => b.due - a.due),
+    },
+    columns: [
+      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'billNo', label: 'Bill', format: 'text' },
+      { key: 'uhid', label: 'UHID', format: 'text' },
+      { key: 'patient', label: 'Patient', format: 'text' },
+      { key: 'panel', label: 'Panel', format: 'text' },
+      { key: 'approvalNo', label: 'Approval no.', format: 'text' },
+      { key: 'panelShare', label: 'Panel share', format: 'inr' },
+      { key: 'ageDays', label: 'Age (days)', format: 'int' },
+    ],
+    rows,
+    totals: { billNo: 'Total', panelShare: sum('panelShare') },
+    note: 'The chart totals each panel. Every non-cancelled bill with a panel share, as of the range’s "to" date; age is counted from the bill date to it. Cancelled bills are left out. Panel invoices and settlements come later (P2).',
+  })
+}
+
 const BUILDERS: Record<ReportKey, (ctx: RequestContext, q: ReportQuery) => ReportResult> = {
   footfall,
   collection,
@@ -862,6 +929,7 @@ const BUILDERS: Record<ReportKey, (ctx: RequestContext, q: ReportQuery) => Repor
   advanceUtilization,
   creditDebitNotes,
   refundDetails,
+  panelDues,
 }
 
 const REPORT_VIEW_PERMS = REPORTS.map((r) => `reports.${r.key}.view` as Permission)

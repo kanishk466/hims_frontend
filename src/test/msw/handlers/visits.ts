@@ -1,6 +1,6 @@
 /** HTTP-shaped twin of src/api/visits.ts's old mock logic (Stage 6c-ii). */
 import { http, type HttpHandler } from 'msw'
-import { todayIST } from '@/lib/dates'
+import { formatTime, todayIST } from '@/lib/dates'
 import { splitLines } from '@/lib/opd/billSplit'
 import { sessionsOn } from '@/lib/opd/slots'
 import { suggestVisitType } from '@/lib/opd/visitType'
@@ -65,8 +65,14 @@ export const visitsHandlers: HttpHandler[] = [
       const vt = visitType ?? s.visitType
       const price = priceFor(ctx.db, { clinicId, doctorId, visitType: vt, payerId, category, date: today }, consultServiceOf(clinicId))
       const panel = payerId !== 'cash' ? ctx.db.panels.find((p) => p.id === payerId) ?? null : null
-      const [split] = splitLines([{ amountPaise: price.amountPaise, group: 'consultation' }], panel)
+      const [split] = splitLines([{ amountPaise: price.amountPaise, group: 'consultation', serviceId: consultServiceOf(clinicId) }], panel)
+      const openDuesPaise = panel
+        ? ctx.db.bills.filter((b) => b.clinicId === clinicId && b.payerId === panel.id && b.status !== 'cancelled').reduce((t, b) => t + b.panelPaise, 0)
+        : 0
       const leave = ctx.db.leaves.find((l) => l.clinicId === clinicId && l.active && (l.doctorId === doctorId || !l.doctorId) && l.from <= today && l.to >= today)
+      // Only an open visit today blocks another check-in; a completed or cancelled one
+      // lets the patient come back the same day (BUG-024).
+      const openToday = history.find((v) => v.date === today && v.doctorId === doctorId && !['cancelled', 'noShow', 'completed'].includes(v.status))
       return {
         visitType: s.visitType,
         reason: s.reason,
@@ -75,10 +81,19 @@ export const visitsHandlers: HttpHandler[] = [
         patientPaysPaise: split!.patientPaise,
         panelPaysPaise: split!.panelPaise,
         priceNote: price.explanation,
-        alreadyToday: history.some((v) => v.date === today && v.doctorId === doctorId && !['cancelled', 'noShow'].includes(v.status)),
+        alreadyToday: !!openToday,
+        alreadyTodayAt: openToday ? openToday.checkedInAt : null,
         onLeave: leave ? leave.reason : null,
         hasSessionToday: sessionsOn(ctx.db.schedules, doctorId, today).length > 0,
         panelNeeds: { documents: panel?.requirements.documents ?? [], priorApproval: panel?.requirements.priorApproval ?? false },
+        panelCredit: panel
+          ? {
+              openDuesPaise,
+              creditLimitPaise: panel.contract.creditLimitPaise,
+              thisVisitPaise: split!.panelPaise,
+              exceeded: panel.contract.creditLimitPaise > 0 && openDuesPaise + split!.panelPaise > panel.contract.creditLimitPaise,
+            }
+          : null,
       }
     }),
   ),
@@ -103,7 +118,7 @@ export const visitsHandlers: HttpHandler[] = [
         if (panel.requirements.priorApproval && !data.panelApprovalNo) throw new ApiError(400, 'approval', `${panel.name} needs a prior-approval number.`, { panelApprovalNo: 'Enter the approval number' })
       }
       const dup = ctx.db.visits.find((v) => v.clinicId === clinicId && v.patientId === data.patientId && v.doctorId === data.doctorId && v.date === today && !['cancelled', 'noShow', 'completed'].includes(v.status))
-      if (dup) throw new ApiError(409, 'already_checked_in', `Already checked in with ${doctor.name} today (token ${dup.token}).`)
+      if (dup) throw new ApiError(409, 'already_checked_in', `Already seen today at ${formatTime(dup.checkedInAt)} with ${doctor.name} (token ${dup.token}). Complete or cancel that visit first.`)
 
       let priority = false
       if (data.appointmentId) {

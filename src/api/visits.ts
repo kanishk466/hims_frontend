@@ -7,12 +7,16 @@ export interface CheckInPreview extends VisitSuggestion {
   patientPaysPaise: number
   panelPaysPaise: number
   priceNote: string
-  /** Visits today with this doctor already (to warn about double check-in). */
+  /** An open visit today with this doctor (to warn about a second check-in). */
   alreadyToday: boolean
+  /** When that open visit checked in (ISO) — the "already seen today at 10:30" message (BUG-024). */
+  alreadyTodayAt: string | null
   onLeave: string | null
   hasSessionToday: boolean
   /** Documents and approval the payer needs at check-in. */
   panelNeeds: { documents: string[]; priorApproval: boolean }
+  /** P2 §6 credit exposure: the panel's open dues plus this visit's panel share vs its limit (BUG-043). */
+  panelCredit: { openDuesPaise: number; creditLimitPaise: number; thisVisitPaise: number; exceeded: boolean } | null
 }
 
 /** What check-in will do for this patient + doctor + payer: visit type, fee, split, warnings. */

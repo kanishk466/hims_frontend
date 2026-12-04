@@ -38,13 +38,13 @@ describe('sick-leave preview', () => {
   it('shows "She" for a female patient, with no raw merge tokens left', () => {
     expect(unknownMergeFields(sickLeaveSeed.body, sickLeaveSeed.schema)).toEqual([])
     const out = mergeBody(sickLeaveSeed.body, previewMergeValues(sickLeaveSeed.schema, leave, ctx('F')))
-    expect(out).toContain('She is fit to resume duty from 2026-12-04')
+    expect(out).toContain('She is fit to resume duty from 04-Dec-2026')
     expect(out).toContain('Asha Rao, aged 36')
     expect(out).not.toMatch(/\{\{|\}\}/)
   })
 
   it('shows "He" for a male patient', () => {
     const out = mergeBody(sickLeaveSeed.body, previewMergeValues(sickLeaveSeed.schema, leave, ctx('M')))
-    expect(out).toContain('He is fit to resume duty from 2026-12-04')
+    expect(out).toContain('He is fit to resume duty from 04-Dec-2026')
   })
 })

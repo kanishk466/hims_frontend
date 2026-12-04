@@ -10,7 +10,7 @@ import { sanitizeBody } from '@/lib/forms/render'
 import type { PrintView } from '@/types/forms'
 import { Letterhead } from '../print/Letterhead'
 
-export function FormPrint({ view }: { view: PrintView }) {
+export function FormPrint({ view, embedded = false }: { view: PrintView; embedded?: boolean }) {
   const { clinic, doctor } = view.letterhead
   return (
     <div className="form-print" style={{ position: 'relative', fontSize: 12 }}>
@@ -34,32 +34,36 @@ export function FormPrint({ view }: { view: PrintView }) {
         </div>
       )}
 
-      <Letterhead
-        c={{ ...clinic, state: '', gstin: '' }}
-        extra={
-          <div style={{ textAlign: 'right', fontSize: 11 }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{doctor.name}</div>
-            <div>{doctor.qualification}</div>
-            <div>{doctor.departmentName}</div>
-            <div className="muted">
-              Reg. no. {doctor.registrationNo} ({doctor.council})
-            </div>
-          </div>
-        }
-      />
+      {!embedded && (
+        <>
+          <Letterhead
+            c={{ ...clinic, state: '', gstin: '' }}
+            extra={
+              <div style={{ textAlign: 'right', fontSize: 11 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{doctor.name}</div>
+                <div>{doctor.qualification}</div>
+                <div>{doctor.departmentName}</div>
+                <div className="muted">
+                  Reg. no. {doctor.registrationNo} ({doctor.council})
+                </div>
+              </div>
+            }
+          />
 
-      <table style={{ fontSize: 11, width: '100%' }}>
-        <tbody>
-          <tr>
-            <td>
-              <b>{view.patient.name}</b> · {view.patient.ageYears} Y · {view.patient.gender} · {view.patient.uhid}
-            </td>
-            <td className="num">
-              {view.visit ? `${view.visit.visitNo} · ${formatDay(view.visit.date)}` : ''}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+          <table style={{ fontSize: 11, width: '100%' }}>
+            <tbody>
+              <tr>
+                <td>
+                  <b>{view.patient.name}</b> · {view.patient.ageYears} Y · {view.patient.gender} · {view.patient.uhid}
+                </td>
+                <td className="num">
+                  {view.visit ? `${view.visit.visitNo} · ${formatDay(view.visit.date)}` : ''}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
 
       <div style={{ textAlign: 'center', fontWeight: 700, margin: '10px 0' }}>
         {view.templateName}
@@ -86,9 +90,11 @@ export function FormPrint({ view }: { view: PrintView }) {
         ))
       )}
 
-      <div className="muted" style={{ marginTop: 16, fontSize: 10 }}>
-        Printed {formatDateTime(view.printedAt)}
-      </div>
+      {!embedded && (
+        <div className="muted" style={{ marginTop: 16, fontSize: 10 }}>
+          Printed {formatDateTime(view.printedAt)}
+        </div>
+      )}
     </div>
   )
 }

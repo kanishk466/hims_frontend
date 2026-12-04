@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { todayIST, addDays } from '@/lib/dates'
 import { loginAs } from '@/test/utils'
+import { setOverridePin } from './users'
 import { cancelBill, createBill, listBills, takePayment } from './billing'
 import { checkIn } from './visits'
 import { getAdvanceBalance } from './ledger'
@@ -89,16 +90,21 @@ describe('day-end closing', () => {
     expect((await getDayEnd(today)).closed).toBeNull()
   })
 
-  it('a bill from a closed day can be cancelled only by Accounts', async () => {
+  it('a bill from a closed day can be cancelled only by the Admin, and only with a supervisor PIN (BUG-049)', async () => {
     await loginAs('admin')
     const old = (await listBills(addDays(today, -3))).rows.find((b) => b.status === 'paid')
     if (!old) return
     await loginAs('cashier')
-    await expect(cancelBill(old.id, { reason: 'WRONG', refundTo: 'cash' })).rejects.toMatchObject({ status: 403 })
-    await loginAs('accounts')
-    const cancelled = await cancelBill(old.id, { reason: 'WRONG', refundTo: 'cash' })
+    await expect(cancelBill(old.id, { reason: 'WRONG', refundTo: 'original' })).rejects.toMatchObject({ status: 403 })
+    await loginAs('admin')
+    // An earlier day is a closed period: a second person's PIN is needed.
+    await expect(cancelBill(old.id, { reason: 'WRONG', refundTo: 'original' })).rejects.toMatchObject({ code: 'self' })
+    await setOverridePin('user-accounts', { pin: '4321' }) // Accounts: holds opd.billing.approve
+    const cancelled = await cancelBill(old.id, { reason: 'WRONG', refundTo: 'original', supervisorOverride: { username: 'kavita.shah', pin: '4321' } })
     expect(cancelled.status).toBe('cancelled')
     expect(cancelled.receipts.some((r) => r.kind === 'refund' && r.at.slice(0, 10) >= addDays(today, -1))).toBe(true)
+    // BUG-050: the refund went back by the mode it was paid in, as a refund receipt.
+    expect(cancelled.paidPaise).toBe(0)
   })
 
   it('cancelling with refundTo "advance" moves no cash and works even once today is closed; "cash" still needs the day open (P1 §5.7)', async () => {

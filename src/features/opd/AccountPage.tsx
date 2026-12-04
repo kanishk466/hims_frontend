@@ -17,6 +17,19 @@ const STATUS_COLOR: Record<string, string> = {
   cancelled: 'gray',
 }
 
+/** BUG-035: the one ledger mixes charges and money back, so each line is tagged by kind. */
+const LEDGER_COLOR: Record<string, string> = {
+  bill: 'blue',
+  payment: 'teal',
+  refund: 'red',
+  advance: 'grape',
+  advanceRefund: 'red',
+  creditNote: 'teal',
+  debitNote: 'orange',
+  cancellation: 'gray',
+  advanceUse: 'gray',
+}
+
 /** P1 §6 screen 4 — the full patient account page: every bill with a live balance, recent
  *  ledger history, and the actions (settle / deposit / refund advance / print statement)
  *  that act on the whole account rather than one bill. */
@@ -98,12 +111,13 @@ export function AccountPage() {
               <Table.Th className="num">Net</Table.Th>
               <Table.Th className="num">Paid</Table.Th>
               <Table.Th className="num">Balance</Table.Th>
+              <Table.Th className="num">Billed to panel</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {!account?.bills.length && (
               <Table.Tr>
-                <Table.Td colSpan={6}>
+                <Table.Td colSpan={7}>
                   <Text c="dimmed" ta="center" py="md">
                     No bills with an outstanding balance.
                   </Text>
@@ -124,6 +138,7 @@ export function AccountPage() {
                 <Table.Td className="num" fw={600}>
                   {formatINR(b.balance)}
                 </Table.Td>
+                <Table.Td className="num">{b.panelPaise ? formatINR(b.panelPaise) : '—'}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -140,17 +155,32 @@ export function AccountPage() {
           </Alert>
         ) : (
           <Table verticalSpacing={8}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Date</Table.Th>
+                <Table.Th>Activity</Table.Th>
+                <Table.Th className="num">Amount</Table.Th>
+                <Table.Th className="num">Balance</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
             <Table.Tbody>
               {account.recent.map((l, i) => (
-                <Table.Tr key={i}>
+                <Table.Tr key={`${l.at}-${i}`}>
                   <Table.Td>{formatDateTime(l.at)}</Table.Td>
-                  <Table.Td>{l.summary}</Table.Td>
                   <Table.Td>
-                    <Badge size="sm" variant="light" color={l.kind === 'refund' || l.kind === 'advanceRefund' ? 'red' : 'teal'}>
-                      {l.kind}
-                    </Badge>
+                    <Group gap={6} wrap="nowrap">
+                      <Badge size="sm" variant="light" color={LEDGER_COLOR[l.kind] ?? 'gray'}>
+                        {l.label}
+                      </Badge>
+                      <Text size="sm">{l.summary}</Text>
+                    </Group>
                   </Table.Td>
-                  <Table.Td className="num">{formatINR(l.amountPaise)}</Table.Td>
+                  <Table.Td className="num" c={l.amountPaise < 0 ? 'teal.8' : l.amountPaise > 0 ? 'red.8' : 'dimmed'}>
+                    {l.amountPaise === 0 ? '—' : l.amountPaise < 0 ? `−${formatINR(-l.amountPaise)}` : formatINR(l.amountPaise)}
+                  </Table.Td>
+                  <Table.Td className="num" fw={600}>
+                    {formatINR(l.balancePaise)}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

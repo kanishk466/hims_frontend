@@ -9,6 +9,8 @@ import type { Panel } from '@/types/masters'
 export interface SplitInput {
   amountPaise: number
   group: string
+  /** The service on the line: a panel may exclude single services too (BUG-045). */
+  serviceId?: string
 }
 
 export interface SplitLine {
@@ -19,8 +21,9 @@ export interface SplitLine {
 export function splitLines(lines: SplitInput[], panel: Pick<Panel, 'coverage'> | null): SplitLine[] {
   if (!panel) return lines.map((l) => ({ panelPaise: 0, patientPaise: l.amountPaise }))
   const { copayPercent, copayFixedPaise, excludedGroups, perVisitCapPaise } = panel.coverage
+  const excludedServices = panel.coverage.excludedServiceIds ?? []
   const out = lines.map((l) => {
-    if ((excludedGroups as string[]).includes(l.group)) return { panelPaise: 0, patientPaise: l.amountPaise }
+    if ((excludedGroups as string[]).includes(l.group) || (l.serviceId && excludedServices.includes(l.serviceId))) return { panelPaise: 0, patientPaise: l.amountPaise }
     const patient = Math.round((l.amountPaise * copayPercent) / 100)
     return { panelPaise: l.amountPaise - patient, patientPaise: patient }
   })

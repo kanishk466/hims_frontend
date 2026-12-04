@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/api/client'
-import { usePasswordLogin, useSession } from '@/auth/queries'
+import { useDemoUsers, usePasswordLogin, useSession } from '@/auth/queries'
 import { signInSchema, type SignInInput } from '@/types/auth'
 import { goPastLogin } from './goPastLogin'
 import { ForgotPasswordModal } from './ForgotPasswordModal'
@@ -18,6 +18,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
   const login = usePasswordLogin()
+  // BUG-003: ask the server once whether demo login is enabled, and only then offer the picker.
+  const demo = useDemoUsers()
   const [forgot, setForgot] = useState(false)
   const { register, handleSubmit, formState, getValues, setFocus } = useForm<SignInInput>({ resolver: zodResolverFor(signInSchema), defaultValues: { identifier: '', password: '' } })
 
@@ -70,13 +72,17 @@ export function LoginPage() {
             </Stack>
           </form>
         </Paper>
-        <Divider label="Trying the demo?" labelPosition="center" />
-        <Button component={Link} to="/login/demo" state={location.state} variant="light" leftSection={<IconUsers size={18} />}>
-          Pick a demo user (no password)
-        </Button>
-        <Text size="xs" c="dimmed" ta="center">
-          Every demo user’s password is <b>demo@123</b>, e.g. <b>sanjay.kulkarni</b> (Clinic Admin) or <b>vikram.rao</b> (Doctor). Sign in as <b>rohan.mehta</b> (Platform Super Admin) to provision a brand-new clinic and walk through its setup wizard.
-        </Text>
+        {demo.isSuccess && (
+          <>
+            <Divider label="Trying the demo?" labelPosition="center" />
+            <Button component={Link} to="/login/demo" state={location.state} variant="light" leftSection={<IconUsers size={18} />}>
+              Pick a demo user (no password)
+            </Button>
+            <Text size="xs" c="dimmed" ta="center">
+              Every demo user’s password is <b>demo@123</b>, e.g. <b>sanjay.kulkarni</b> (Clinic Admin) or <b>vikram.rao</b> (Doctor). Sign in as <b>rohan.mehta</b> (Platform Super Admin) to provision a brand-new clinic and walk through its setup wizard.
+            </Text>
+          </>
+        )}
       </Stack>
       {forgot && <ForgotPasswordModal initialIdentifier={getValues('identifier')} onClose={() => setForgot(false)} onDone={(result) => goPastLogin(navigate, result, from)} />}
     </Center>

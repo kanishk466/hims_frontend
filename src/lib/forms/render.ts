@@ -49,7 +49,12 @@ export function sanitizeBody(html: string): string {
  * A missing value becomes an empty string.
  */
 export function mergeBody(body: string, context: Readonly<Record<string, string>>): string {
-  return sanitizeBody(body).replace(MERGE_RE, (_all, name: string) => escapeHtml(context[name] ?? ''))
+  const sanitized = sanitizeBody(body)
+  const withConditionals = sanitized.replace(/\{\{#if\s+([A-Za-z][A-Za-z0-9_.]*)\s*\}\}([\s\S]*?)\{\{\/if\}\}/g, (_all, name: string, inner: string) => {
+    const val = context[name] ?? ''
+    return val.trim() !== '' ? inner : ''
+  })
+  return withConditionals.replace(MERGE_RE, (_all, name: string) => escapeHtml(context[name] ?? ''))
 }
 
 /** Text form of one stored value, for merge fields and the structured print lines. */
@@ -67,7 +72,13 @@ export function fieldMergeValues(schema: FormSchema, data: Readonly<Record<strin
   const out: Record<string, string> = {}
   for (const { field } of allFields(schema)) {
     if (field.type === 'info') continue
-    out[`f.${field.key}`] = valueText(data[field.key])
+    const v = data[field.key]
+    const isDate = field.type === 'date' || (field.type === 'computed' && field.fn === 'addDays')
+    if (isDate && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      out[`f.${field.key}`] = formatDmy(v)
+    } else {
+      out[`f.${field.key}`] = valueText(v)
+    }
   }
   return out
 }

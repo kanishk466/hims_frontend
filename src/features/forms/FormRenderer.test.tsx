@@ -61,7 +61,7 @@ describe('FormRenderer: chained showIf and calculated fields', () => {
 
   it('shows the calculated EDD from the LMP', () => {
     renderWithProviders(<Harness schema={obstetricSchema} initial={{ pregnant: 'yes', lmp: '2026-01-01' }} />)
-    expect(screen.getByLabelText('Estimated date of delivery')).toHaveValue('2026-10-08')
+    expect(screen.getByLabelText('Estimated date of delivery')).toHaveValue('08-Oct-2026')
   })
 
   it('hides EDD when the LMP is hidden, even though its own section is visible', () => {

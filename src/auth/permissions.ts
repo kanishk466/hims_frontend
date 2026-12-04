@@ -77,6 +77,8 @@ export const PERMISSION_CATALOGUE = [
       { key: 'diagnoses', label: 'Top diagnoses', actions: ['view', 'print'] },
       { key: 'billRegister', label: 'OPD bill register', actions: ['view', 'print'] },
       { key: 'billCollectionDetail', label: 'Bill collection detail', actions: ['view', 'print'] },
+      // P2 panel dues (BUG-039) — the insurer's unpaid share per panel.
+      { key: 'panelDues', label: 'Panel dues', actions: ['view', 'print'] },
       { key: 'receiptCollection', label: 'Receipt-wise collection', actions: ['view', 'print'] },
       { key: 'outstanding', label: 'Outstanding', actions: ['view', 'print'] },
       { key: 'advanceUtilization', label: 'Advance utilization', actions: ['view', 'print'] },

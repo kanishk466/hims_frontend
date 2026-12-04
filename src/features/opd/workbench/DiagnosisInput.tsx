@@ -58,6 +58,7 @@ export function DiagnosisInput({ value, onChange, error, readOnly }: { value: Di
         <Combobox store={combobox} onOptionSubmit={add}>
           <Combobox.Target>
             <TextInput
+              id="diagnosis-search"
               placeholder="Search ICD-10: type a code (J06) or words (fever, diabetes)"
               leftSection={<IconSearch size={16} />}
               aria-label="Search diagnosis"

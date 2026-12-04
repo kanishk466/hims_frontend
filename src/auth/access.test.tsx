@@ -1,7 +1,10 @@
 import { useSessionStore } from '@/auth/sessionStore'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { url } from '@/test/msw/handlers/common'
+import { mswServer } from '@/test/msw/server'
 import { loginAs, renderRoute, renderWithProviders } from '@/test/utils'
 import { Can } from './Can'
 import { useSession } from './queries'
@@ -76,5 +79,17 @@ describe('menu and routes', () => {
     renderRoute('/login')
     await userEvent.click(await screen.findByRole('link', { name: /Pick a demo user/ }))
     expect(await screen.findByText('Choose a demo user')).toBeInTheDocument()
+  })
+
+  it('hides the demo picker when the server has demo login disabled (BUG-003)', async () => {
+    useSessionStore.getState().clear()
+    mswServer.use(
+      http.get(url('/auth/demo-users'), () =>
+        HttpResponse.json({ code: 'not_found', message: 'This login method is not available.' }, { status: 404 }),
+      ),
+    )
+    renderRoute('/login')
+    await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Pick a demo user/ })).toBeNull())
   })
 })

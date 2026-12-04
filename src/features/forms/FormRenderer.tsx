@@ -229,15 +229,26 @@ function FieldInput({ field, value, calculated, onChange, onChangeRaw, readOnly,
     case 'yesNoRows':
       return <YesNoRows field={field} value={value} onChangeRaw={onChangeRaw} readOnly={readOnly} rowErrors={rowErrors} />
 
-    case 'computed':
+    case 'computed': {
+      let display = ''
+      if (calculated !== null && calculated !== undefined) {
+        if (typeof calculated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(calculated)) {
+          const [y, m, d] = calculated.split('-')
+          const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+          display = `${d}-${months[Number(m)-1]}-${y}`
+        } else {
+          display = String(calculated)
+        }
+      }
       return (
         <TextInput
           label={field.label}
           description={field.help ?? 'Calculated'}
           readOnly
-          value={calculated === null || calculated === undefined ? '' : String(calculated)}
+          value={display}
         />
       )
+    }
 
     case 'info':
       return (

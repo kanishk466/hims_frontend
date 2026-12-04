@@ -22,7 +22,9 @@ const viewAll = (prefix: string) => CLINIC_PERMISSIONS.filter((c) => c.startsWit
 export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
     key: 'admin',
-    discountLimitPercent: 20,
+    // BUG-032: 100% by default — a one-person clinic cannot get a discount above its
+    // own limit approved by a second person.
+    discountLimitPercent: 100,
     name: 'Clinic Admin',
     description: 'Full access to the clinic: setup, users, masters and all OPD screens.',
     permissions: [...CLINIC_PERMISSIONS],
@@ -109,6 +111,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       'opd.dayEnd.view', 'opd.dayEnd.approve', 'opd.dayEnd.print',
       'reports.collection.view', 'reports.collection.print', 'reports.discounts.view', 'reports.discounts.print', 'reports.doctorRevenue.view', 'reports.doctorRevenue.print',
       'reports.billRegister.view', 'reports.billRegister.print', 'reports.billCollectionDetail.view', 'reports.billCollectionDetail.print',
+      'reports.panelDues.view', 'reports.panelDues.print',
       'reports.receiptCollection.view', 'reports.receiptCollection.print', 'reports.outstanding.view', 'reports.outstanding.print',
       'reports.advanceUtilization.view', 'reports.advanceUtilization.print', 'reports.creditDebitNotes.view', 'reports.creditDebitNotes.print',
       'reports.refundDetails.view', 'reports.refundDetails.print',

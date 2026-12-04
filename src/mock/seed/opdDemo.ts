@@ -209,7 +209,7 @@ export function seedOpdDemo(db: DbShape, clinicId: string, now: Date) {
       const pr = lookupPrice({ serviceId: sid, doctorId: v.doctorId, visitType: v.visitType, payerId: v.payerId, patientCategory: v.category, date: v.date }, s, tariffs, panel)
       return { s, pr }
     })
-    const split = splitLines(priced.map((x) => ({ amountPaise: x.pr.amountPaise, group: x.s.group })), panel)
+    const split = splitLines(priced.map((x) => ({ amountPaise: x.pr.amountPaise, group: x.s.group, serviceId: x.s.id })), panel)
     const lines = priced.map((x, i) => ({
       id: `${v.id}-l${i}`,
       serviceId: x.s.id,

@@ -255,8 +255,10 @@ function TariffsTab() {
   const { data: services } = useServices()
   const { data: panels } = usePanels()
   const { data: doctors } = useDoctors()
+  const [search] = useSearchParams()
   const [serviceId, setServiceId] = useState<string | null>(null)
-  const [payerId, setPayerId] = useState<string | null>(null)
+  // BUG-046: "Panel rates" opens this tab already filtered to the panel it was opened from.
+  const [payerId, setPayerId] = useState<string | null>(search.get('payer'))
   const [doctorId, setDoctorId] = useState<string | null>(null)
   const [history, setHistory] = useState(false)
   const { data: rows, isFetching } = useTariffs({ serviceId: serviceId ?? undefined, payerId: payerId ?? undefined, doctorId: doctorId ?? undefined, history })
@@ -292,7 +294,7 @@ function TariffsTab() {
             <Switch label="Show history" checked={history} onChange={(e) => setHistory(e.currentTarget.checked)} />
           </Group>
           <Can permission="masters.tariffs.create">
-            <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/masters/services/tariffs/new')}>
+            <Button leftSection={<IconPlus size={16} />} onClick={() => navigate(`/masters/services/tariffs/new${payerId && payerId !== 'any' ? `?payerId=${payerId}` : ''}`)}>
               Add rate
             </Button>
           </Can>

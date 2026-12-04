@@ -2,12 +2,15 @@ import { Alert, Button, Card, Group, Loader, Stack, Text, TextInput } from '@man
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Can } from '@/auth/Can'
+import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { useApprovalsInbox, useDecideDiscount, useDecideNote } from './queries'
+import type { BillNote, BillView } from '@/types/opd'
+import { useApprovalsInbox, useBillingSettings, useDecideDiscount, useDecideNote } from './queries'
+import { NeedsAnotherApprover, SelfApprovalInput } from './SelfApprovalInput'
 
 /** P1 §6 screen 7 — the two genuinely pending states in this system: a discount above the
  *  requester's own limit, and a credit note. Outstanding, pay-later and advance refunds are
@@ -21,7 +24,7 @@ import { useApprovalsInbox, useDecideDiscount, useDecideNote } from './queries'
  *  awaiting someone else's decision, and the reverse. */
 export function ApprovalsInboxPage() {
   const { data, isPending } = useApprovalsInbox()
-  const decideDiscount = useDecideDiscount()
+  // Also used by the reject-confirm panel below; the approve button lives in NoteDecision.
   const decideNote = useDecideNote()
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
@@ -56,14 +59,7 @@ export function ApprovalsInboxPage() {
                   </Text>{' '}
                   · {b.patient.name} · <b>{b.discount?.percent}%</b> on {formatINR(b.patientNetPaise)} · asked by {b.discount?.requestedByName}
                 </Text>
-                <Group gap="xs">
-                  <Button size="xs" color="teal" onClick={() => decideDiscount.mutate({ billId: b.id, approve: true }, { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) })}>
-                    Approve
-                  </Button>
-                  <Button size="xs" variant="default" onClick={() => decideDiscount.mutate({ billId: b.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}>
-                    Reject
-                  </Button>
-                </Group>
+                <DiscountDecision bill={b} />
               </Group>
             ))}
           </Stack>
@@ -92,16 +88,7 @@ export function ApprovalsInboxPage() {
                     <Button size="xs" variant="default" component="a" href={`/print/note/${n.id}`} target="_blank">
                       Print
                     </Button>
-                    <Button
-                      size="xs"
-                      color="teal"
-                      onClick={() => decideNote.mutate({ noteId: n.id, approve: true }, { onSuccess: () => notifySaved(`${n.noteNo} approved.`), onError: (e) => showApiError(e) })}
-                    >
-                      Approve
-                    </Button>
-                    <Button size="xs" variant="default" onClick={() => setRejecting(rejecting === n.id ? null : n.id)}>
-                      Reject
-                    </Button>
+                    <NoteDecision note={n} rejecting={rejecting === n.id} onRejecting={() => setRejecting(rejecting === n.id ? null : n.id)} />
                   </Group>
                 </Group>
                 {rejecting === n.id && (
@@ -135,5 +122,83 @@ export function ApprovalsInboxPage() {
       )}
       </Can>
     </Stack>
+  )
+}
+
+/** BUG-032: the requester's own discount is hidden until someone else can decide it, or
+ *  (single-user mode) decided by them with a typed reason. */
+function DiscountDecision({ bill }: { bill: BillView }) {
+  const decide = useDecideDiscount()
+  const { data: settings } = useBillingSettings()
+  const { data: session } = useSession()
+  const me = session?.user.id
+  const mine = !!me && bill.discount?.requestedBy === me
+  const blocked = mine && !settings?.singleUserMode
+  const [reason, setReason] = useState('')
+  return (
+    <Group gap="xs" align="flex-end" wrap="nowrap">
+      {mine && settings?.singleUserMode && <SelfApprovalInput value={reason} onChange={setReason} />}
+      {blocked ? (
+        <NeedsAnotherApprover />
+      ) : (
+        <Button
+          size="xs"
+          color="teal"
+          disabled={mine && !reason.trim()}
+          onClick={() =>
+            decide.mutate(
+              { billId: bill.id, approve: true, selfReason: mine ? reason.trim() : undefined },
+              { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) },
+            )
+          }
+        >
+          Approve
+        </Button>
+      )}
+      <Button
+        size="xs"
+        variant="default"
+        onClick={() => decide.mutate({ billId: bill.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}
+      >
+        Reject
+      </Button>
+    </Group>
+  )
+}
+
+/** BUG-032: same rule for a credit note — the requester's own note waits for someone
+ *  else, unless single-user mode lets them decide it with a typed reason. */
+function NoteDecision({ note, rejecting, onRejecting }: { note: BillNote; rejecting: boolean; onRejecting: () => void }) {
+  const decide = useDecideNote()
+  const { data: settings } = useBillingSettings()
+  const { data: session } = useSession()
+  const me = session?.user.id
+  const mine = !!me && note.requestedBy === me
+  const blocked = mine && !settings?.singleUserMode
+  const [reason, setReason] = useState('')
+  return (
+    <Group gap="xs" align="flex-end" wrap="nowrap">
+      {mine && settings?.singleUserMode && <SelfApprovalInput value={reason} onChange={setReason} />}
+      {blocked ? (
+        <NeedsAnotherApprover />
+      ) : (
+        <Button
+          size="xs"
+          color="teal"
+          disabled={mine && !reason.trim()}
+          onClick={() =>
+            decide.mutate(
+              { noteId: note.id, approve: true, selfReason: mine ? reason.trim() : undefined },
+              { onSuccess: () => notifySaved(`${note.noteNo} approved.`), onError: (e) => showApiError(e) },
+            )
+          }
+        >
+          Approve
+        </Button>
+      )}
+      <Button size="xs" variant="default" onClick={onRejecting} aria-expanded={rejecting}>
+        Reject
+      </Button>
+    </Group>
   )
 }

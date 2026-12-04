@@ -273,7 +273,7 @@ function seedSunriseBilling(db: DbShape, clinicId: string, now: Date) {
     billingCycle: 'monthly',
     ...o,
   })
-  const coverage = (o: Partial<Panel['coverage']>): Panel['coverage'] => ({ copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], perVisitCapPaise: 0, ...o })
+  const coverage = (o: Partial<Panel['coverage']>): Panel['coverage'] => ({ copayPercent: 0, copayFixedPaise: 0, excludedGroups: [], excludedServiceIds: [], perVisitCapPaise: 0, ...o })
   const panel = (id: string, code: string, name: string, type: Panel['type'], extra: Partial<Panel>): Panel => ({
     id,
     clinicId,

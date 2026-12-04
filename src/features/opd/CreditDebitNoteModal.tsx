@@ -1,13 +1,14 @@
 import { Alert, Button, Group, Modal, NumberInput, PinInput, Radio, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { IconAlertTriangle, IconCheck, IconPrinter } from '@tabler/icons-react'
 import { useState } from 'react'
+import type { BillDraft } from '@/api/billing'
 import { Can } from '@/auth/Can'
 import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatINR } from '@/lib/money'
 import type { BillNote, BillView } from '@/types/opd'
 import { useServices, useValueList } from '../masters/queries'
-import { useCreateCreditNote, useCreateDebitNote } from './queries'
+import { useBillPreview, useCreateCreditNote, useCreateDebitNote } from './queries'
 
 function NoteSuccess({ note, onClose }: { note: BillNote; onClose: () => void }) {
   return (
@@ -36,7 +37,7 @@ function NoteSuccess({ note, onClose }: { note: BillNote; onClose: () => void })
  *  patient share, after the bill is already made. Pending unless a supervisor's PIN decides
  *  it on the spot (optional — unlike an advance refund, approval isn't mandatory here). */
 export function CreditNoteModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
-  const { data: reasons } = useValueList('discountReason')
+  const { data: reasons } = useValueList('creditNoteReason')
   const create = useCreateCreditNote()
   const [mode, setMode] = useState<'lines' | 'discount'>('lines')
   const [qtys, setQtys] = useState<Record<string, number>>({})
@@ -171,13 +172,17 @@ export function CreditNoteModal({ bill, onClose }: { bill: BillView; onClose: ()
  *  screen is only shown to someone who already holds `opd.creditNotes.approve`. */
 export function DebitNoteModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
   const { data: services } = useServices()
-  const { data: reasons } = useValueList('discountReason')
+  const { data: reasons } = useValueList('debitNoteReason')
   const create = useCreateDebitNote()
   const [lines, setLines] = useState<{ serviceId: string; qty: number; ratePaise?: number }[]>([])
   const [reason, setReason] = useState<string | null>(null)
   const [result, setResult] = useState<BillNote | null>(null)
   const add = (serviceId: string | null) => serviceId && setLines((l) => [...l, { serviceId, qty: 1 }])
   const svc = (id: string) => services?.find((s) => s.id === id)
+  // BUG-051: price the added services the same way the note will — rate, panel share and
+  // patient share per line, and the total, before it is raised.
+  const draft: BillDraft = { lines, discountPercent: 0 }
+  const { data: preview } = useBillPreview(bill.visitId, draft)
   const submit = () =>
     create.mutate(
       { billId: bill.id, input: { lines, reason: reason! } },
@@ -209,25 +214,45 @@ export function DebitNoteModal({ bill, onClose }: { bill: BillView; onClose: () 
           aria-label="Add a service"
         />
         <Table verticalSpacing={6}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Service</Table.Th>
+              <Table.Th className="num">Qty</Table.Th>
+              <Table.Th className="num">Rate</Table.Th>
+              <Table.Th className="num">Panel</Table.Th>
+              <Table.Th className="num">Patient</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
           <Table.Tbody>
             {lines.map((l, i) => {
               const s = svc(l.serviceId)
+              const priced = preview?.lines[i]
               return (
                 <Table.Tr key={`${l.serviceId}-${i}`}>
                   <Table.Td>{s?.name}</Table.Td>
                   <Table.Td className="num">
                     <NumberInput size="xs" w={80} min={1} value={l.qty} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: Number(v) || 1 } : x)))} aria-label="Quantity" />
                   </Table.Td>
-                  {s?.openPrice && (
-                    <Table.Td>
+                  <Table.Td className="num">
+                    {s?.openPrice ? (
                       <MoneyInput size="xs" w={110} value={l.ratePaise} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ratePaise: v } : x)))} aria-label="Rate" />
-                    </Table.Td>
-                  )}
+                    ) : (
+                      <Text size="sm">{priced ? formatINR(priced.ratePaise) : '—'}</Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td className="num">{priced ? formatINR(priced.panelPaise) : '—'}</Table.Td>
+                  <Table.Td className="num">{priced ? formatINR(priced.patientPaise) : '—'}</Table.Td>
                 </Table.Tr>
               )
             })}
           </Table.Tbody>
         </Table>
+        {preview && (
+          <Text size="sm" ta="right">
+            Total {formatINR(preview.grossPaise)}
+            {preview.panelPaise ? ` · panel ${formatINR(preview.panelPaise)}` : ''} · patient {formatINR(preview.patientNetPaise)}
+          </Text>
+        )}
         <Select label="Reason" data={(reasons ?? []).map((r) => ({ value: r.code, label: r.label }))} value={reason} onChange={setReason} clearable withAsterisk />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>

@@ -19,6 +19,16 @@ describe('setup wizard (UI)', () => {
     expect(await within(nav).findByText('1 active')).toBeInTheDocument()
   })
 
+  it('saves two departments ticked in quick succession (BUG-015)', async () => {
+    await loginAsUser(SEED_IDS.lotusAdmin)
+    renderRoute('/admin/setup')
+    const nav = await screen.findByRole('navigation', { name: 'Setup steps' })
+    await userEvent.click(within(nav).getByText('Departments'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Paediatrics' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'General Medicine' }))
+    expect(await screen.findByText('2 selected')).toBeInTheDocument()
+  })
+
   it('shows the checklist on the dashboard until setup is done', async () => {
     await loginAsUser(SEED_IDS.lotusAdmin)
     renderRoute('/dashboard')

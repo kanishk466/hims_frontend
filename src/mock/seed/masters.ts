@@ -48,6 +48,18 @@ const LISTS: Record<string, Row[]> = {
     ['HARDSHIP', 'Financial hardship', { needsApproval: true }],
   ],
   cancelReason: [['WRONGPT', 'Wrong patient selected'], ['WRONGSVC', 'Wrong service billed'], ['LEFT', 'Patient left without consultation'], ['DUP', 'Duplicate bill'], ['DRNA', 'Doctor not available']],
+  // BUG-036: credit and debit notes get their own reason lists.
+  creditNoteReason: [
+    ['BILLING_ERROR', 'Billing error'],
+    ['NOT_GIVEN', 'Service not given'],
+    ['DUPLICATE', 'Duplicate charge'],
+    ['GOODWILL', 'Goodwill / courtesy'],
+  ],
+  debitNoteReason: [
+    ['ADDED_LATER', 'Service added later'],
+    ['RATE_FIX', 'Rate correction'],
+    ['MISSED', 'Missed charge'],
+  ],
   frequency: [
     ['OD', 'OD (once a day)', { perDay: 1 }],
     ['BD', 'BD (twice a day)', { perDay: 2 }],

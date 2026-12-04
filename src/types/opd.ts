@@ -26,6 +26,13 @@ export interface OpdSettings {
   upiId: string
   /** Day-end: a cash shortage or excess above this needs a reason. */
   cashVarianceTolerancePaise: number
+  /** BUG-032: off by default; when on, the only approver may decide their own request
+   *  with a typed reason (shown in the audit log and the Discounts / Credit-debit note
+   *  reports). */
+  singleUserMode: boolean
+  /** BUG-034: a refund above this (in paise) needs a second person or a supervisor PIN.
+   *  0 = always, the default. Applies to advance refunds and bill-cancel refunds. */
+  refundApprovalAbovePaise: number
 }
 
 export const DEFAULT_OPD_SETTINGS: OpdSettings = {
@@ -34,8 +41,10 @@ export const DEFAULT_OPD_SETTINGS: OpdSettings = {
   appointmentPriority: true,
   vitalsMandatory: false,
   billCancelSameDayOnly: true,
-  upiId: 'hospital@upi',
+  upiId: '',
   cashVarianceTolerancePaise: 1000,
+  singleUserMode: false,
+  refundApprovalAbovePaise: 0,
 }
 
 /* ---------- Patient ---------- */
@@ -415,6 +424,8 @@ export interface DiscountRequest {
   decidedBy?: string
   decidedByName?: string
   decidedAt?: IsoDateTime
+  /** BUG-032: typed when the requester approved it themself in single-user mode. */
+  selfReason?: string
 }
 
 /** P1 §5.1/§5.2 — a bill is "cleared" (consultation may start, orders go to lab) once it's
@@ -557,6 +568,8 @@ export interface BillNote {
   decidedBy: string | null
   decidedByName: string | null
   decidedAt: IsoDateTime | null
+  /** BUG-032: typed when the requester approved it themself in single-user mode. */
+  selfApprovedReason?: string | null
   createdAt: IsoDateTime
 }
 
@@ -597,12 +610,17 @@ export const payLaterInputSchema = z.object({
 export type PayLaterInput = z.infer<typeof payLaterInputSchema>
 
 /** P1 §5.7 — refundTo decides where a paid bill's money goes back to on cancellation:
- *  'cash' (default, today's behaviour — a refund Receipt) or 'advance' (no cash moves at
- *  all, the money becomes the patient's advance, same idea as a credit note's overpaid
- *  excess in step 5). */
+ *  'original' (BUG-050: the mode it was paid in, UPI keeping its reference — the default),
+ *  'cash' (a cash refund Receipt) or 'advance' (no cash moves at all, the money becomes the
+ *  patient's advance). BUG-049: an earlier day's bill needs a supervisor's PIN. */
 export const cancelBillInputSchema = z.object({
   reason: z.string().trim().min(1, 'Choose a reason'),
-  refundTo: z.enum(['cash', 'advance']).default('cash'),
+  refundTo: z.enum(['original', 'cash', 'advance']).default('original'),
+  refundReference: z.string().trim().optional(),
+  supervisorOverride: supervisorPinSchema.optional(),
+  /** BUG-032: typed when the same person approves an earlier-day cancellation or a
+   *  refund above the threshold in single-user mode. */
+  selfApprovalReason: optionalText,
 })
 export type CancelBillInput = z.infer<typeof cancelBillInputSchema>
 
@@ -629,6 +647,8 @@ export const advanceRefundInputSchema = z.object({
   mode: z.string().min(1),
   reason: z.string().trim().min(1, 'Choose a reason'),
   supervisorOverride: supervisorPinSchema.optional(),
+  /** BUG-032: typed when the same person approves it in single-user mode. */
+  selfApprovalReason: optionalText,
 })
 export type AdvanceRefundInput = z.infer<typeof advanceRefundInputSchema>
 
@@ -697,6 +717,8 @@ export type DebitNoteInput = z.infer<typeof debitNoteInputSchema>
 export const decideNoteInputSchema = z.object({
   approve: z.boolean(),
   reason: optionalText,
+  /** BUG-032: typed when the requester approves it themself in single-user mode. */
+  selfApprovalReason: optionalText,
 })
 export type DecideNoteInput = z.infer<typeof decideNoteInputSchema>
 

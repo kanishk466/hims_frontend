@@ -5,7 +5,7 @@ import { DatePickerInput } from '@mantine/dates'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCan } from '@/auth/useCan'
 import { FormPage } from '@/components/FormPage'
 import { MoneyInput } from '@/components/MoneyInput'
@@ -27,6 +27,9 @@ const toYmd = (d: Date | string | null) =>
  */
 export function TariffFormPage() {
   const { fromId } = useParams()
+  const [search] = useSearchParams()
+  // BUG-046: opened from Panels → "Panel rates", so the payer is already chosen.
+  const defaultPayerId = search.get('payerId')
   const navigate = useNavigate()
   const { data: allRows } = useTariffs({ history: true })
   const from = fromId ? (allRows ?? []).find((r) => r.id === fromId) : null
@@ -45,9 +48,9 @@ export function TariffFormPage() {
     reset(
       from
         ? { serviceId: from.serviceId, doctorId: from.doctorId, visitType: from.visitType, payerId: from.payerId, patientCategory: from.patientCategory, amountPaise: from.amountPaise, validFrom: addDays(todayIST(), 1), note: '' }
-        : { serviceId: '', doctorId: null, visitType: null, payerId: null, patientCategory: null, amountPaise: 0, validFrom: todayIST(), note: '' },
+        : { serviceId: '', doctorId: null, visitType: null, payerId: defaultPayerId, patientCategory: null, amountPaise: 0, validFrom: todayIST(), note: '' },
     )
-  }, [from, reset])
+  }, [from, reset, defaultPayerId])
 
   const onSubmit = handleSubmit((input) =>
     create.mutate(input, {

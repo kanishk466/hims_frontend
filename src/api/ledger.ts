@@ -29,12 +29,18 @@ export interface PatientAccountBill {
   adjustments: number
   paid: number
   balance: number
+  /** What the panel owes on this bill — "billed to panel", never the patient's balance. */
+  panelPaise: number
   status: string
 }
 
 export interface PatientAccountLedgerLine {
   kind: string
+  label: string
+  /** Signed: money owed to the clinic positive, money back to the patient negative. */
   amountPaise: number
+  /** Running balance after this line (BUG-035). */
+  balancePaise: number
   at: string
   summary: string
 }

@@ -14,7 +14,16 @@ export interface BillingContext {
   categoryDiscountPercent: number
   categoryLabel: string
   myDiscountLimit: number
-  panel: { name: string; copayPercent: number; excluded: string[]; capPaise: number } | null
+  panel: {
+    name: string
+    copayPercent: number
+    excluded: string[]
+    excludedServiceIds: string[]
+    capPaise: number
+    creditLimitPaise: number
+    /** Panel share already due on this panel's other open bills (BUG-043). */
+    openDuesPaise: number
+  } | null
   bills: BillView[]
   paymentTiming: 'before' | 'after'
   upiId: string
@@ -30,12 +39,16 @@ export interface BillDraft {
   discountReason?: string
   /** A supervisor's PIN, in place of leaving the discount pending for later approval. */
   supervisorOverride?: SupervisorPinInput
+  /** A supervisor's PIN for a bill that would take the panel past its credit limit. */
+  creditOverride?: SupervisorPinInput
 }
 
 export interface BillPreview {
   lines: BillLine[]
   grossPaise: number
   panelPaise: number
+  /** This bill's panel share against the panel's credit limit and its open dues. */
+  panelCredit: { panelName: string; openPaise: number; limitPaise: number; thisBillPaise: number; exceeded: boolean } | null
   patientGrossPaise: number
   discountPaise: number
   patientNetPaise: number
@@ -51,9 +64,21 @@ export function createBill(visitId: string, draft: BillDraft): Promise<BillView>
   return request(`/opd/billing/visits/${visitId}`, { method: 'POST', body: draft })
 }
 
-/** Approve or reject a discount above the requester's limit (OPD-05). */
-export function decideDiscount(billId: string, approve: boolean): Promise<BillView> {
-  return request(`/opd/billing/${billId}/discount`, { method: 'POST', body: { approve } })
+/** Approve or reject a discount above the requester's limit (OPD-05). `selfApprovalReason`
+ *  lets the requester decide their own request in single-user mode (BUG-032). */
+export function decideDiscount(billId: string, approve: boolean, selfApprovalReason?: string): Promise<BillView> {
+  return request(`/opd/billing/${billId}/discount`, { method: 'POST', body: { approve, ...(selfApprovalReason ? { selfApprovalReason } : {}) } })
+}
+
+/** BUG-032/034 — the two clinic rules the counter screens need: whether one person may
+ *  decide their own request (single-user mode), and the refund threshold. */
+export interface BillingSettings {
+  singleUserMode: boolean
+  refundApprovalAbovePaise: number
+}
+
+export function getBillingSettings(): Promise<BillingSettings> {
+  return request('/opd/billing/settings')
 }
 
 /** P1 §5.1/§5.4 — a `Receipt` when money physically moved, or the updated `BillView` when the
@@ -69,9 +94,10 @@ export function payLater(billId: string, input: PayLaterInput): Promise<BillView
 
 /**
  * Cancel with a reason (OPD-05): the bill stays, marked cancelled; a paid bill's money
- * comes back either as a refund receipt (`refundTo: 'cash'`, the default) or straight into
- * the patient's advance with no cash movement at all (`refundTo: 'advance'`, P1 §5.7). Same
- * day only, unless the user is a Clinic Admin.
+ * comes back by the mode it was paid in (`refundTo: 'original'`, the default — BUG-050), as
+ * a cash refund receipt (`refundTo: 'cash'`) or straight into the patient's advance with no
+ * cash movement at all (`refundTo: 'advance'`, P1 §5.7). Same day only, unless the user is a
+ * Clinic Admin — and an earlier day's bill always needs a supervisor's PIN (BUG-049).
  */
 export function cancelBill(billId: string, input: CancelBillInput): Promise<BillView> {
   return request(`/opd/billing/${billId}/cancel`, { method: 'POST', body: input })
@@ -94,6 +120,8 @@ export interface BillListRow {
   paidPaise: number
   status: Bill['status']
   discountPending: boolean
+  /** BUG-032: hidden Approve/Reject for the requester's own ask. */
+  discountRequestedBy: string | null
   discountPercent: number
   createdAt: string
   createdByName: string
@@ -122,9 +150,13 @@ export function createDebitNote(billId: string, input: DebitNoteInput): Promise<
   return request(`/opd/billing/${billId}/debit-notes`, { method: 'POST', body: input })
 }
 
-/** Approve or reject a pending credit note (P1 §6 screen 7). */
-export function decideNote(noteId: string, approve: boolean, reason?: string): Promise<BillNote> {
-  return request(`/opd/billing/credit-notes/${noteId}/decide`, { method: 'POST', body: { approve, reason } })
+/** Approve or reject a pending credit note (P1 §6 screen 7). `selfApprovalReason` lets the
+ *  requester decide their own note in single-user mode (BUG-032). */
+export function decideNote(noteId: string, approve: boolean, reason?: string, selfApprovalReason?: string): Promise<BillNote> {
+  return request(`/opd/billing/credit-notes/${noteId}/decide`, {
+    method: 'POST',
+    body: { approve, reason, ...(selfApprovalReason ? { selfApprovalReason } : {}) },
+  })
 }
 
 /** P1 §6 screen 7 — the two genuinely pending states: a discount above the requester's own

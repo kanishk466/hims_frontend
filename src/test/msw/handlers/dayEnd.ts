@@ -69,7 +69,8 @@ function buildView(ctx: RequestContext, date: string) {
   })
   const { byMode, refundsPaise, paymentsPaise, advanceDepositsPaise, advanceRefundsPaise } = totalsByMode(ctx.db, clinicId, dayReceipts)
   const bills = ctx.db.bills.filter((b) => b.clinicId === clinicId && dateOf(b.createdAt) === date)
-  const cancelled = bills.filter((b) => b.status === 'cancelled')
+  // BUG-049: a cancellation counts on the day it happened, not the day its bill was raised.
+  const cancelled = ctx.db.bills.filter((b) => b.clinicId === clinicId && b.status === 'cancelled' && !!b.cancelledAt && dateOf(b.cancelledAt) === date)
   const live = bills.filter((b) => b.status !== 'cancelled')
   const openVisits = ctx.db.visits.filter((v) => v.clinicId === clinicId && v.date === date && !v.emergency && !['completed', 'cancelled', 'noShow'].includes(v.status)).length
   const closed = activeDayClose(ctx.db, clinicId, date)
@@ -187,7 +188,7 @@ export const dayEndHandlers: HttpHandler[] = [
   }),
 
   http.post(url('/opd/day-end/closings/:id/decide'), async ({ request, params }) => {
-    const raw = (await request.json()) as { accept: boolean; note?: string }
+    const raw = (await request.json()) as { accept: boolean; note?: string; selfApprovalReason?: string }
     return respond(() => {
       const ctx = authenticateFromRequest(request)
       requirePermission(ctx, 'opd.dayEnd.approve')
@@ -195,7 +196,14 @@ export const dayEndHandlers: HttpHandler[] = [
       const c = ctx.db.cashClosings.find((x) => x.id === (params.id as string) && x.clinicId === requireClinic(ctx))
       if (!c) throw new ApiError(404, 'not_found', 'Closing not found.')
       if (c.status !== 'submitted') throw new ApiError(409, 'state', `This closing is already ${c.status}.`)
-      if (c.cashierId === ctx.user.id) throw new ApiError(403, 'own', 'You cannot accept your own cash handover. Ask another approver.')
+      // BUG-032: one person cannot accept their own handover, unless the clinic is in
+      // single-user mode and they type a reason.
+      const singleUserMode = ctx.db.clinics.find((x) => x.id === c.clinicId)?.opdSettings?.singleUserMode ?? false
+      if (c.cashierId === ctx.user.id && !(singleUserMode && raw.selfApprovalReason?.trim())) {
+        throw new ApiError(403, 'own', 'You cannot accept your own cash handover. Ask another approver.', {
+          selfApprovalReason: singleUserMode ? 'Type why you are accepting your own handover' : 'Ask another approver',
+        })
+      }
       if (!accept && !note?.trim()) throw new ApiError(400, 'invalid', 'Say why it is sent back.', { note: 'Enter a note' })
       c.status = accept ? 'accepted' : 'rejected'
       c.decidedBy = ctx.user.id
