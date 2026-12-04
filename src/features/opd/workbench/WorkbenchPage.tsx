@@ -13,13 +13,40 @@ import { useCallNext, useCallVisit, useVisits } from '../queries'
 import { MlcBadge } from '../MlcBadge'
 import { VisitStatusBadge } from '../VisitStatusBadge'
 
+const PICKED_DOCTOR_KEY = 'hms.workbench.doctorId'
+
+function readPickedDoctor(): string | null {
+  try {
+    return window.localStorage.getItem(PICKED_DOCTOR_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writePickedDoctor(id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(PICKED_DOCTOR_KEY, id)
+    else window.localStorage.removeItem(PICKED_DOCTOR_KEY)
+  } catch {
+    // Storage can be unavailable (private mode); the pick then lasts for this visit only.
+  }
+}
+
 /** OPD Spec screen 8: today's patients for the doctor, call next, open the consultation. */
 export function WorkbenchPage() {
   const { data: session } = useSession()
   const myDoctor = session?.user.doctorId ?? null
-  const [picked, setPicked] = useState<string | null>(null)
-  const doctorId = myDoctor ?? picked
+  // BUG-061: remember the last doctor picked here (per browser), so coming back to the
+  // workbench does not ask again. A doctor login always sees their own queue.
+  const [picked, setPickedState] = useState<string | null>(() => readPickedDoctor())
+  const setPicked = (id: string | null) => {
+    setPickedState(id)
+    writePickedDoctor(id)
+  }
   const { data: doctors } = useDoctors()
+  // A remembered id from another clinic or a removed doctor is ignored.
+  const pickedValid = picked && (!doctors || doctors.some((d) => d.id === picked)) ? picked : null
+  const doctorId = myDoctor ?? pickedValid
   const { data: visits } = useVisits({ doctorId: doctorId ?? undefined }, 4000)
   const canCall = useCan('opd.queue.edit')
   const callNext = useCallNext()
@@ -43,7 +70,7 @@ export function WorkbenchPage() {
                 value: d.id,
                 label: d.name,
               }))}
-              value={picked}
+              value={pickedValid}
               onChange={setPicked}
               searchable
               w={240}

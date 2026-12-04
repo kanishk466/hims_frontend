@@ -59,16 +59,21 @@ interface SectionCardProps {
 
 function SectionCard({ section, visibleKeys, values, calculated, onChange, readOnly, fieldErrors }: SectionCardProps) {
   const fields = section.fields.filter((f) => visibleKeys.has(f.key))
+  // BUG-018: a section whose only field carries the same label would show it twice.
+  const title = section.fields.length === 1 && section.fields[0]?.label === section.title ? '' : section.title
+  const showPreset = !!section.normalPreset && !readOnly
   return (
     <Card withBorder padding="md" data-section={section.key}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{section.title}</Title>
-        {section.normalPreset && !readOnly && (
-          <Button size="xs" variant="light" onClick={() => onChange(section.normalPreset ?? {})}>
-            All normal
-          </Button>
-        )}
-      </Group>
+      {(title || showPreset) && (
+        <Group justify="space-between" mb="sm">
+          {title ? <Title order={5}>{title}</Title> : <span />}
+          {showPreset && (
+            <Button size="xs" variant="light" onClick={() => onChange(section.normalPreset ?? {})}>
+              All normal
+            </Button>
+          )}
+        </Group>
+      )}
       <SimpleGrid cols={section.columns ?? 1} spacing="sm" verticalSpacing="sm">
         {fields.map((field) => (
           <div key={field.key} style={isWide(field) ? { gridColumn: '1 / -1' } : undefined}>

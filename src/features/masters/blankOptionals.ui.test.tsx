@@ -126,6 +126,18 @@ describe('masters: a record with blank optional fields saves', () => {
     expect(sentTo(updatePanel)).toMatchObject({ contactPerson: '', phone: '', email: '', address: '', gstin: '' })
   })
 
+  it('panel keeps its money settings on a plain re-save (BUG-059)', async () => {
+    const base = (await listPanels())[0]!
+    const panel = { ...base, contract: { ...base.contract, creditLimitPaise: 50000 }, coverage: { ...base.coverage, copayPercent: 20, perVisitCapPaise: 30000 } }
+    renderWithProviders(<PanelFormModal opened onClose={() => {}} panel={panel} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Save panel' }))
+    await waitFor(() => expect(updatePanel).toHaveBeenCalledTimes(1))
+    const sent = sentTo(updatePanel) as { coverage: { perVisitCapPaise: number; copayPercent: number }; contract: { creditLimitPaise: number } }
+    expect(sent.coverage.perVisitCapPaise).toBe(30000)
+    expect(sent.coverage.copayPercent).toBe(20)
+    expect(sent.contract.creditLimitPaise).toBe(50000)
+  })
+
   it('doctor', async () => {
     const doctor = (await listDoctors())[0]!
     renderWithProviders(<DoctorFormModal opened onClose={() => {}} doctor={doctor} />)

@@ -77,6 +77,7 @@ export function UsersStep({ onNext, finishReady }: { onNext: () => void; finishR
   const { data: users } = useUsers()
   const { data: roles } = useRoles()
   const { data: roleDetails } = useRoleDetails()
+  const { data: rules } = useOpdRules()
   const resend = useResendInvite()
   const canEdit = useCan('admin.users.edit')
   const [modal, setModal] = useState<{ open: boolean; user: UserSummary | null; preset?: string[] }>({ open: false, user: null })
@@ -85,9 +86,11 @@ export function UsersStep({ onNext, finishReady }: { onNext: () => void; finishR
   const roleIdOf = (key: string) => roles.find((r) => r.templateKey === key)?.id
   const live = users.filter((u) => u.status !== 'inactive')
   const has = (key: string) => live.some((u) => u.roles.some((r) => r.id === roleIdOf(key)))
+  // BUG-060: in single-user mode the one person runs every desk, so no extra logins are needed.
+  const singleUser = !!rules?.singleUserMode
   const needs = [
-    { key: 'frontOffice', label: 'A front office login', done: has('frontOffice') },
-    { key: 'doctor', label: 'A doctor login', done: has('doctor') },
+    { key: 'frontOffice', label: 'A front office login', done: singleUser || has('frontOffice') },
+    { key: 'doctor', label: 'A doctor login', done: singleUser || has('doctor') },
   ]
 
   const approverRoleIds = new Set(
@@ -221,7 +224,7 @@ export function UsersStep({ onNext, finishReady }: { onNext: () => void; finishR
         submit={false}
         onContinue={onNext}
         continueDisabled={!needs.every((n) => n.done)}
-        hint={needs.every((n) => n.done) ? (finishReady ? 'All required steps are done.' : 'Invited users can log in once they accept their invite.') : 'Add a front office login and a doctor login to continue.'}
+        hint={needs.every((n) => n.done) ? (finishReady ? 'All required steps are done.' : singleUser ? 'Single-user mode is on: you can continue without other logins.' : 'Invited users can log in once they accept their invite.') : 'Add a front office login and a doctor login to continue, or turn on single-user mode below if you run the clinic alone.'}
       />
       <UserFormModal opened={modal.open} user={modal.user} presetRoleIds={modal.preset} onClose={() => setModal({ open: false, user: null })} />
     </Stack>

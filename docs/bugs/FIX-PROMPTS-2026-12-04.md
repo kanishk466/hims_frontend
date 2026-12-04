@@ -68,3 +68,58 @@ Repo: hims-server (templates + print), plus frontend preview parity.
    preview and print match. Add print tests for a patient with no address and an empty optional field.
 2. **BUG-058** — Personal history print shows "Smoking: Heavy" but leaves out "Alcohol: No". Print every
    answered yesNo row, including No; skip only unanswered rows. Test it.
+
+---
+
+## Prompt M — Leftovers from the afternoon retest (BUG-059, 026, 018, 053, 060, 061)
+
+Repos: hims-server + hims.
+
+1. **BUG-059 (Medium) — panel per-visit cap lost.** Star Health was created with "Panel pays at most,
+   per visit = ₹300" and OPB-4 (02-Dec) applied it. Now the edit form shows ₹0 ("0 = no cap") and bills
+   give the panel ₹400–600. Reproduce: set cap 300 → save → reopen Edit → change another tab → save →
+   reopen. Likely null/0 coercion from the BUG-042 null-handling fix. Store "no cap" as null, never coerce
+   a saved value to 0 on load or save; add a round-trip e2e test for every numeric panel field
+   (cap, fixed co-pay, credit limit, approval validity).
+2. **BUG-026 remainder — Hindi consent signer line.** Prints "हस्ताक्षरकर्ता: Patient Sunita Sharma ()".
+   Use the Hindi label for the signer (रोगी / अभिभावक), print "(relation)" only for a guardian, and drop
+   empty "विकल्प:", "दुभाषिया:", "संदर्भ:" lines (same rule as BUG-013). Give the Hindi template Hindi
+   option labels for Consent type.
+3. **BUG-018 — "Systems examined" twice** on the Systematic examination form (section title + field label).
+   Drop the section title in the exam_systemic seed (new template version).
+4. **BUG-053 — Emergency.** Add an optional setup item "Emergency / casualty" (mark a casualty department,
+   doctor, duty timings) or hide Emergency in the menu until configured.
+5. **BUG-060 — single-person clinic can't finish setup.** Users step demands a front office and a doctor
+   login. When single-user mode is on, or the admin is also a doctor, count the step as complete.
+6. **BUG-061 — workbench forgets the doctor.** Remember the last chosen doctor per user; a doctor login
+   defaults to themselves.
+
+---
+
+## Prompt N — Regressions from the build-fix commit (do this FIRST) — BUG-062, 020, 012, 055, 048, 024
+
+Retest 04-Dec 16:45 after the build-fix deploy. Some fixes landed (BUG-052, 056, 058 verified), but the
+quick build fix broke two things that worked in the morning. Before changing anything, `git diff` the
+build-fix commit against the previous green commit and list what was removed.
+
+1. **BUG-062 (High, regression) — bill register lost panel columns.** `/reports/billRegister` now returns
+   only date, billNo, uhid, patient, doctor, gross, discount, notes, net, paid, balance, status. Restore
+   panelShare, patientShare, panelDue (morning version had them; OPB-5 panel due ₹600). Add an e2e test
+   that asserts these columns and OPB-5's numbers.
+2. **BUG-020 (regression) — exam print shows option keys again.** Print sections give
+   `Systems examined: cvs, rs`. Restore option-key → label mapping in structuredSections / valueText
+   (morning print: "Cardiovascular (CVS), Respiratory (RS)"). Probably lost when its signature changed to
+   fix TS2554. Add a print test for checklist and yesNoRows labels.
+3. **BUG-012 — medical certificate date.** Server render says "examined by me on 2026-12-04". Format every
+   date merge field (including examinedOn) as dd-MMM-yyyy in buildMergeValues; parity test with the
+   frontend preview.
+4. **BUG-055 — still 131/133 permissions.** GET /reports/panelDues → 403 for Clinic Admin. Check whether the
+   grant migration exists in this commit; if yes, tell me its name so I run migration:run; if not, write it.
+   Frontend is still on the old build (no Panel dues in Reports) — make sure the hims repo change is pushed
+   and Vercel rebuilds.
+5. **BUG-048 — still `unpaid`** for OPB-5 (paid 200 of 550). partly_paid status not deployed.
+6. **BUG-024 — completed visit still blocks re-check-in.** Rakesh's visit with Dr. Meera Iyer today is
+   Completed, but check-in says "Already seen today with this doctor. Complete or cancel that visit…".
+   Only block when the earlier same-day visit is still open (checked_in / in_consultation).
+
+Before pushing: `npm run build && npm test && npm run test:e2e` green in both repos.

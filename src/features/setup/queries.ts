@@ -26,7 +26,7 @@ export function useUpdateOpdRules() {
   return useMutation({
     mutationFn: updateOpdRules,
     onSuccess: () => {
-      for (const k of ['opdRules', 'billingSettings']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['opdRules', 'billingSettings', 'setupProgress']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }

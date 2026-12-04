@@ -75,7 +75,10 @@ export function fieldMergeValues(schema: FormSchema, data: Readonly<Record<strin
   const out: Record<string, string> = {}
   for (const { field } of allFields(schema)) {
     if (field.type === 'info') continue
-    out[`f.${field.key}`] = valueText(data[field.key])
+    const v = data[field.key]
+    // BUG-012: date fields (and addDays results) read dd-MMM-yyyy, the same as the server's print.
+    const isDate = field.type === 'date' || (field.type === 'computed' && field.fn === 'addDays')
+    out[`f.${field.key}`] = isDate && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDmy(v) : valueText(v)
   }
   return out
 }

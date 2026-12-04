@@ -36,7 +36,7 @@ describe('sanitizeBody', () => {
 describe('fieldMergeValues', () => {
   it('turns form values into f.<key> merge values in text form', () => {
     const out = fieldMergeValues(obstetricSchema, { lmp: '2026-01-01', pregnant: 'yes' })
-    expect(out['f.lmp']).toBe('2026-01-01')
+    expect(out['f.lmp']).toBe('01-Jan-2026')
     expect(out['f.pregnant']).toBe('yes')
     expect(out['f.weight']).toBe('')
   })

@@ -105,7 +105,7 @@ export function slotCount(s: Pick<ScheduleInput, 'start' | 'end' | 'slotMinutes'
 }
 
 /** Common departments offered as quick picks in the setup wizard (seed template). */
-export const COMMON_DEPARTMENTS: { code: string; name: string; type: (typeof DEPARTMENT_TYPES)[number]; queueColor: string }[] = [
+export const COMMON_DEPARTMENTS: { code: string; name: string; type: (typeof DEPARTMENT_TYPES)[number]; queueColor: string; casualty?: boolean }[] = [
   { code: 'GM', name: 'General Medicine', type: 'clinical', queueColor: 'teal' },
   { code: 'PAED', name: 'Paediatrics', type: 'clinical', queueColor: 'pink' },
   { code: 'OBGY', name: 'Obstetrics & Gynaecology', type: 'clinical', queueColor: 'grape' },
@@ -127,7 +127,8 @@ export const COMMON_DEPARTMENTS: { code: string; name: string; type: (typeof DEP
   { code: 'PHYS', name: 'Physiotherapy', type: 'clinical', queueColor: 'green' },
   { code: 'DIET', name: 'Dietetics', type: 'clinical', queueColor: 'lime' },
   { code: 'AYUSH', name: 'AYUSH', type: 'clinical', queueColor: 'green' },
-  { code: 'EMER', name: 'Emergency / Casualty', type: 'clinical', queueColor: 'red' },
+  // BUG-053: ticking it in setup marks the department as casualty, so Emergency (F9) works.
+  { code: 'EMER', name: 'Emergency / Casualty', type: 'clinical', queueColor: 'red', casualty: true },
   { code: 'LAB', name: 'Laboratory', type: 'nonClinical', queueColor: 'gray' },
   { code: 'RAD', name: 'Radiology', type: 'nonClinical', queueColor: 'gray' },
 ]

@@ -5,7 +5,7 @@ import { useHotkeys } from '@mantine/hooks'
 import { IconAmbulance, IconPrinter, IconUserCheck, IconUserPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
@@ -53,7 +53,23 @@ export function EmergencyPage() {
         }
       />
       {ctx && ctx.doctors.length === 0 && (
-        <Alert color="orange">No casualty doctor is set up. Mark a department as “Casualty / emergency” in Masters → Departments and add its doctors and duty timings.</Alert>
+        <Alert color="orange" title="Emergency is not set up yet">
+          <Stack gap="xs">
+            <Text size="sm">Mark a department as “Casualty / emergency” (or tick Emergency / Casualty in Clinic setup → Departments), then add its doctors and duty timings.</Text>
+            <Group gap="xs">
+              <Can permission="masters.departments.view">
+                <Button size="xs" variant="light" component={Link} to="/masters/departments">
+                  Open departments
+                </Button>
+              </Can>
+              <Can permission="masters.doctors.view">
+                <Button size="xs" variant="subtle" component={Link} to="/masters/doctors">
+                  Open doctors
+                </Button>
+              </Can>
+            </Group>
+          </Stack>
+        </Alert>
       )}
       <Grid gap="lg">
         {canCreate && ctx && ctx.doctors.length > 0 && (

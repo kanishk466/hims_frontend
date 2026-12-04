@@ -35,8 +35,8 @@ export function DepartmentsStep({ onNext }: { onNext: () => void }) {
     queue.current = queue.current.then(run).catch((e) => showApiError(e))
   }
 
-  const add = (name: string, type: Department['type'] = 'clinical', queueColor = 'teal') =>
-    enqueue(() => save.mutateAsync({ input: { name, type, queueColor } }))
+  const add = (name: string, type: Department['type'] = 'clinical', queueColor = 'teal', casualty?: boolean) =>
+    enqueue(() => save.mutateAsync({ input: { name, type, queueColor, ...(casualty ? { casualty: true } : {}) } }))
 
   const remove = (d: Department) => enqueue(() => setActive.mutateAsync({ id: d.id, active: false }))
 
@@ -48,7 +48,7 @@ export function DepartmentsStep({ onNext }: { onNext: () => void }) {
       if (existing) remove(existing)
     } else if (canCreate) {
       setPendingActive(t.name, true)
-      add(t.name, t.type, t.queueColor)
+      add(t.name, t.type, t.queueColor, t.casualty)
     }
   }
 

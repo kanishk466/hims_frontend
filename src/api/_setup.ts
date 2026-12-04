@@ -1,5 +1,6 @@
 /** Server-side: setup progress is computed from the data, never stored separately. */
 import type { DbShape } from '@/mock/db'
+import { settingsOf } from './_opd'
 import { SETUP_STEPS, type SetupProgress, type SetupStepStatus } from '@/types/clinic'
 
 export function computeSetupProgress(db: DbShape, clinicId: string): SetupProgress {
@@ -25,10 +26,13 @@ export function computeSetupProgress(db: DbShape, clinicId: string): SetupProgre
       done: doctors.length > 0 && scheduled.size > 0,
       hint: doctors.length === 0 ? 'Add doctors first' : unscheduled ? `${unscheduled} doctor(s) without OPD timings` : 'All doctors have timings',
     },
-    users: {
-      done: hasRole('frontOffice') && hasRole('doctor'),
-      hint: [!hasRole('frontOffice') && 'a front office login', !hasRole('doctor') && 'a doctor login'].filter(Boolean).join(' and ').replace(/^(.+)$/, 'Add $1') || `${users.length} user${users.length === 1 ? '' : 's'}`,
-    },
+    // BUG-060: single-user mode needs no separate front office or doctor login (mirrors the server).
+    users: settingsOf(db, clinicId).singleUserMode
+      ? { done: true, hint: `Single-user mode · ${users.length} user${users.length === 1 ? '' : 's'}` }
+      : {
+          done: hasRole('frontOffice') && hasRole('doctor'),
+          hint: [!hasRole('frontOffice') && 'a front office login', !hasRole('doctor') && 'a doctor login'].filter(Boolean).join(' and ').replace(/^(.+)$/, 'Add $1') || `${users.length} user${users.length === 1 ? '' : 's'}`,
+        },
     services: { done: servicesDone, hint: servicesDone ? `Reviewed · ${customServices} service${customServices === 1 ? '' : 's'} beyond consultation` : 'Optional · consultation services are created from doctor fees' },
     print: { done: !!clinic?.printConfiguredAt, hint: clinic?.printConfiguredAt ? `Set up for ${clinic.printSettings.paperSize}` : 'Optional · default print layouts work' },
     integrations: { done: !!clinic?.integrationsConfiguredAt, hint: clinic?.integrationsConfiguredAt ? `${enabledIntegrations} of 3 turned on` : 'Optional · ABDM, SMS/WhatsApp, UPI' },
