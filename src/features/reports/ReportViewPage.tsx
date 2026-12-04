@@ -31,7 +31,9 @@ export function ReportViewPage() {
 function ReportView({ reportKey }: { reportKey: ReportKey }) {
   const info = REPORTS.find((r) => r.key === reportKey)!
   const [params, setParams] = useSearchParams()
-  const range = (params.get('range') as RangeKey) || (reportKey === 'collection' || reportKey === 'footfall' ? 'today' : 'last30')
+  // BUG-052: a from/to pair in the URL means a custom range, even without ?range=custom.
+  const hasFromTo = params.has('from') && params.has('to')
+  const range = (params.get('range') as RangeKey) || (hasFromTo ? 'custom' : reportKey === 'collection' || reportKey === 'footfall' ? 'today' : 'last30')
   const q: ReportQuery = {
     ...(range === 'custom' ? { from: params.get('from') ?? todayIST(), to: params.get('to') ?? todayIST() } : rangeDates(range)),
     doctorId: params.get('doctor'),

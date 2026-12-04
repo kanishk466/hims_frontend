@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldMergeValues, mergeBody, sanitizeBody } from './render'
+import { fieldMergeValues, mergeBody, sanitizeBody, unknownMergeFields } from './render'
 import { obstetricSchema } from '@/test/fixtures/forms'
 
 describe('mergeBody', () => {
@@ -36,8 +36,20 @@ describe('sanitizeBody', () => {
 describe('fieldMergeValues', () => {
   it('turns form values into f.<key> merge values in text form', () => {
     const out = fieldMergeValues(obstetricSchema, { lmp: '2026-01-01', pregnant: 'yes' })
-    expect(out['f.lmp']).toBe('01-Jan-2026')
+    expect(out['f.lmp']).toBe('2026-01-01')
     expect(out['f.pregnant']).toBe('yes')
     expect(out['f.weight']).toBe('')
+  })
+})
+
+describe('conditional blocks (BUG-013)', () => {
+  it('prints a block only when its value is non-empty', () => {
+    const body = 'aged {{patient.age}}, {{#patient.address}}residing at {{patient.address}}, {{/patient.address}}ill.<p>{{#f.advice}}Advice: {{f.advice}}{{/f.advice}}</p>'
+    expect(mergeBody(body, { 'patient.age': '30', 'patient.address': '', 'f.advice': '' })).toBe('aged 30, ill.<p></p>')
+    expect(mergeBody(body, { 'patient.age': '30', 'patient.address': 'Pune', 'f.advice': 'Rest' })).toBe('aged 30, residing at Pune, ill.<p>Advice: Rest</p>')
+  })
+
+  it('reports a block tag without its partner', () => {
+    expect(unknownMergeFields('{{#f.advice}}Advice', obstetricSchema)).toContain('f.advice')
   })
 })

@@ -13,6 +13,14 @@ const ALLOWED_TAGS = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 'ul', 'o
 const TEXT_ALIGN_RE = /text-align\s*:\s*(left|right|center|justify)/i
 
 export const MERGE_RE = /\{\{\s*([A-Za-z][A-Za-z0-9_.]*)\s*\}\}/g
+/** A block that prints only when its merge value is non-empty (BUG-013), mirrors the server. */
+export const SECTION_RE = /\{\{#\s*([A-Za-z][A-Za-z0-9_.]*)\s*\}\}([\s\S]*?)\{\{\/\s*\1\s*\}\}/g
+const STRAY_SECTION_TAG_RE = /\{\{[#/]\s*([A-Za-z][A-Za-z0-9_.]*)\s*\}\}/g
+
+/** Drops each conditional block whose merge value is empty and keeps the rest of its text. */
+export function applyConditionalSections(html: string, context: Readonly<Record<string, string>>): string {
+  return html.replace(SECTION_RE, (_all, name: string, inner: string) => ((context[name] ?? '').trim() === '' ? '' : inner))
+}
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
@@ -49,12 +57,7 @@ export function sanitizeBody(html: string): string {
  * A missing value becomes an empty string.
  */
 export function mergeBody(body: string, context: Readonly<Record<string, string>>): string {
-  const sanitized = sanitizeBody(body)
-  const withConditionals = sanitized.replace(/\{\{#if\s+([A-Za-z][A-Za-z0-9_.]*)\s*\}\}([\s\S]*?)\{\{\/if\}\}/g, (_all, name: string, inner: string) => {
-    const val = context[name] ?? ''
-    return val.trim() !== '' ? inner : ''
-  })
-  return withConditionals.replace(MERGE_RE, (_all, name: string) => escapeHtml(context[name] ?? ''))
+  return applyConditionalSections(sanitizeBody(body), context).replace(MERGE_RE, (_all, name: string) => escapeHtml(context[name] ?? ''))
 }
 
 /** Text form of one stored value, for merge fields and the structured print lines. */
@@ -72,13 +75,7 @@ export function fieldMergeValues(schema: FormSchema, data: Readonly<Record<strin
   const out: Record<string, string> = {}
   for (const { field } of allFields(schema)) {
     if (field.type === 'info') continue
-    const v = data[field.key]
-    const isDate = field.type === 'date' || (field.type === 'computed' && field.fn === 'addDays')
-    if (isDate && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      out[`f.${field.key}`] = formatDmy(v)
-    } else {
-      out[`f.${field.key}`] = valueText(v)
-    }
+    out[`f.${field.key}`] = valueText(data[field.key])
   }
   return out
 }
@@ -94,7 +91,9 @@ export function formatDmy(ymd: string): string {
 /** Merge names in a body that the form cannot fill. Empty array means the body is valid. */
 export function unknownMergeFields(body: string, schema: FormSchema): string[] {
   const keys = new Set(allFields(schema).map(({ field }) => field.key))
-  const names = [...body.matchAll(MERGE_RE)].map((m) => m[1]!)
+  const names = [...body.matchAll(MERGE_RE), ...body.matchAll(/\{\{#\s*([A-Za-z][A-Za-z0-9_.]*)\s*\}\}/g)].map((m) => m[1]!)
   const unknown = names.filter((n) => !(FIXED_MERGE_FIELDS.has(n) || (n.startsWith('f.') && keys.has(n.slice(2)))))
-  return [...new Set(unknown)]
+  // A {{#name}} or {{/name}} tag left without its partner is reported too.
+  const stray = [...body.replace(SECTION_RE, '').matchAll(STRAY_SECTION_TAG_RE)].map((m) => m[1]!)
+  return [...new Set([...unknown, ...stray])]
 }
