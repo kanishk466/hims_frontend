@@ -1,0 +1,27 @@
+name: CI
+
+# Every push and pull request must typecheck, lint, pass the tests and build before it ships.
+# Vercel deploys from main, so protect main in GitHub (Settings → Branches) with "Require status
+# checks to pass" and pick this workflow's "test" job.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
