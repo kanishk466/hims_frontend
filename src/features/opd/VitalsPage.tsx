@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Card, Checkbox, Divider, Grid, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
-import { useHotkeys } from '@mantine/hooks'
+import { useDebouncedValue, useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -7,45 +7,64 @@ import { isApiError } from '@/api/client'
 import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
+import { formatDmy } from '@/lib/forms/render'
 import { formatTime, todayIST } from '@/lib/dates'
+import { suggestTriage, todayFilters, TRIAGE_LABEL } from '@/lib/opd/triage'
 import { bmi, vitalFlags } from '@/lib/opd/vitals'
 import { DANGER_SIGN_LABELS, HIGH_RISK_SIGN_LABELS, MUAC_LABELS } from '@/lib/opd/vitalsExtra'
-import { BLOOD_GROUPS, type Vitals, type VitalsExtra, type VitalsInput, type VisitRow } from '@/types/opd'
-import { useDoctors } from '../masters/queries'
+import type { VisitSearch } from '@/api/visits'
+import { BLOOD_GROUPS, TRIAGE_CODES, type TriageCode, type Vitals, type VitalsExtra, type VitalsInput, type VisitRow } from '@/types/opd'
 import { yearsSince } from './format'
 import { PatientBadge } from './PatientBadge'
-import { useSaveVitals, useVisits, useVitals } from './queries'
+import { useSaveVitals, useVisit, useVisitSearch, useVitals } from './queries'
+import { TriageBadge, VisitFilters } from './VisitFilters'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
 
-const OPEN = ['checkedIn', 'billed', 'vitalsDone', 'inConsultation']
+const VITALS_DEFAULTS = todayFilters({ vitals: 'pending' })
 
 /** OPD-06: the nurse records vitals; out-of-range values are highlighted for the doctor. */
 export function VitalsPage() {
   const [params, setParams] = useSearchParams()
   const visitId = params.get('visit')
-  const [doctorId, setDoctorId] = useState<string | null>(null)
-  const { data: visits } = useVisits({ doctorId: doctorId ?? undefined }, 5000)
-  const { data: doctors } = useDoctors()
-  const open = useMemo(() => (visits ?? []).filter((v) => OPEN.includes(v.status)).sort((a, b) => Number(a.hasVitals) - Number(b.hasVitals) || a.checkedInAt.localeCompare(b.checkedInAt)), [visits])
-  const selected = (visits ?? []).find((v) => v.id === visitId)
-  const nextWaiting = (afterId: string) => open.find((v) => !v.hasVitals && v.id !== afterId)
+  // Client change (28-Nov): date range, department, doctor, patient, triage and status filters.
+  // The default is today's patients still waiting for vitals: the nurse's worklist.
+  const [filters, setFilters] = useState<VisitSearch>(VITALS_DEFAULTS)
+  const [query] = useDebouncedValue(filters, 300)
+  const { data: found } = useVisitSearch(query, 5000)
+  const visits = found?.rows
+  const open = useMemo(() => [...(visits ?? [])].sort((a, b) => b.date.localeCompare(a.date) || Number(a.hasVitals) - Number(b.hasVitals) || a.checkedInAt.localeCompare(b.checkedInAt)), [visits])
+  // The visit picked stays open even when a filter (e.g. Pending) no longer lists it.
+  const { data: pickedVisit } = useVisit(visitId)
+  const selected = (visits ?? []).find((v) => v.id === visitId) ?? pickedVisit
+  const nextWaiting = (afterId: string) => open.find((v) => !v.hasVitals && v.id !== afterId && ['checkedIn', 'billed', 'vitalsDone', 'inConsultation'].includes(v.status))
+  const multiDay = query.from !== query.to
 
   return (
     <Stack gap="lg">
       <PageHeader title="Vitals" subtitle="Patients without vitals are listed first. Values are checked against normal adult ranges." />
+      <VisitFilters mode="vitals" value={filters} onChange={setFilters} defaults={VITALS_DEFAULTS} />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Card withBorder radius="md" p={0}>
-            <Select m="sm" placeholder="All doctors" data={(doctors ?? []).map((d) => ({ value: d.id, label: d.name }))} value={doctorId} onChange={setDoctorId} clearable aria-label="Filter by doctor" />
+            <Text size="sm" fw={600} px="sm" py={8}>
+              Patients ({open.length}
+              {found?.truncated ? '+, narrow the filters' : ''})
+            </Text>
             <Stack gap={0}>
               {open.length === 0 && (
                 <Text c="dimmed" ta="center" py="lg" size="sm">
-                  No patients waiting.
+                  {filters.vitals === 'pending' && filters.from === todayIST() && filters.to === todayIST() ? 'No patients waiting.' : 'No patients match these filters.'}
                 </Text>
               )}
               {open.map((v) => (
-                <UnstyledButton key={v.id} onClick={() => setParams({ visit: v.id })} px="sm" py={8} style={{ borderTop: '1px solid var(--mantine-color-gray-2)', background: v.id === visitId ? 'var(--mantine-color-teal-0)' : undefined }}>
+                <UnstyledButton
+                  key={v.id}
+                  onClick={() => setParams({ visit: v.id })}
+                  px="sm"
+                  py={8}
+                  style={{ borderTop: '1px solid var(--mantine-color-gray-2)', background: v.id === visitId ? 'var(--mantine-color-teal-0)' : undefined }}
+                >
                   <Group justify="space-between" wrap="nowrap">
                     <Group gap="sm" wrap="nowrap">
                       <Text fw={700} w={26} ta="right">
@@ -56,19 +75,23 @@ export function VitalsPage() {
                           {v.patient.name}
                         </Text>
                         <Text size="xs" c="dimmed">
-                          {v.doctorName} · in at {formatTime(v.checkedInAt)}
+                          {multiDay ? `${formatDmy(v.date)} · ` : ''}
+                          {v.patient.uhid} · {v.doctorName} · in at {formatTime(v.checkedInAt)}
                         </Text>
                       </div>
                     </Group>
-                    {v.hasVitals ? (
-                      <Badge size="xs" color="teal" variant="light" style={{ flexShrink: 0 }}>
-                        done
-                      </Badge>
-                    ) : (
-                      <Badge size="xs" color="orange" variant="light" style={{ flexShrink: 0 }}>
-                        needs vitals
-                      </Badge>
-                    )}
+                    <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+                      <TriageBadge triage={v.triage} />
+                      {v.hasVitals ? (
+                        <Badge size="xs" color="teal" variant="light" style={{ flexShrink: 0 }}>
+                          done
+                        </Badge>
+                      ) : (
+                        <Badge size="xs" color="orange" variant="light" style={{ flexShrink: 0 }}>
+                          needs vitals
+                        </Badge>
+                      )}
+                    </Group>
                   </Group>
                 </UnstyledButton>
               ))}
@@ -181,10 +204,14 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
                     hideControls
                     data-autofocus={i === 0 || undefined}
                     autoFocus={i === 0}
-                    value={v[f.key] as number | undefined ?? ''}
+                    value={(v[f.key] as number | undefined) ?? ''}
                     onChange={(x) => setV((s) => ({ ...s, [f.key]: x === '' ? undefined : Number(x) }))}
                     error={errors[f.key] ?? (flag ? flag.text : undefined)}
-                    styles={flag && !errors[f.key] ? { input: { borderColor: 'var(--mantine-color-orange-5)', background: 'var(--mantine-color-orange-0)' }, error: { color: 'var(--mantine-color-orange-8)' } } : undefined}
+                    styles={
+                      flag && !errors[f.key]
+                        ? { input: { borderColor: 'var(--mantine-color-orange-5)', background: 'var(--mantine-color-orange-0)' }, error: { color: 'var(--mantine-color-orange-8)' } }
+                        : undefined
+                    }
                     readOnly={!canEdit}
                   />
                 </Grid.Col>
@@ -194,14 +221,15 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
               <TextInput label="BMI" value={b ? String(b) : ''} readOnly description="Calculated" error={flagOf('bmi')?.text} />
             </Grid.Col>
           </Grid>
-          <TextInput label="Notes" placeholder="e.g. Patient anxious, BP repeated after 5 minutes" value={v.notes ?? ''} onChange={(e) => setV((s) => ({ ...s, notes: e.currentTarget.value }))} readOnly={!canEdit} />
-          <ExtraVitals
-            value={v.extra ?? {}}
-            onChange={(extra) => setV((s) => ({ ...s, extra }))}
-            female={visit.patient.gender === 'F'}
+          <TextInput
+            label="Notes"
+            placeholder="e.g. Patient anxious, BP repeated after 5 minutes"
+            value={v.notes ?? ''}
+            onChange={(e) => setV((s) => ({ ...s, notes: e.currentTarget.value }))}
             readOnly={!canEdit}
-            errors={errors}
           />
+          <TriageInput value={v.extra?.triage} extra={v.extra ?? undefined} readOnly={!canEdit} onChange={(triage) => setV((s) => ({ ...s, extra: { ...(s.extra ?? {}), triage } }))} />
+          <ExtraVitals value={v.extra ?? {}} onChange={(extra) => setV((s) => ({ ...s, extra }))} female={visit.patient.gender === 'F'} readOnly={!canEdit} errors={errors} />
           {flags.length > 0 && (
             <Alert color="orange" icon={<IconAlertTriangle />} p="xs">
               Out of range: {[...new Set(flags.map((f) => f.text))].join(', ')}. The doctor will see these highlighted.
@@ -243,6 +271,39 @@ function editableVitals(saved: Vitals): Partial<VitalsInput> {
   return out
 }
 
+/** Client change (28-Nov): the triage code, with the code the danger/high-risk signs suggest. */
+function TriageInput({ value, extra, readOnly, onChange }: { value: TriageCode | undefined; extra: VitalsExtra | undefined; readOnly: boolean; onChange: (t: TriageCode | undefined) => void }) {
+  const suggestion = suggestTriage(extra)
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500}>
+        Triage code
+      </Text>
+      <Group gap="sm">
+        <SegmentedControl
+          size="xs"
+          aria-label="Triage code"
+          value={value ?? ''}
+          onChange={(t) => onChange(t as TriageCode)}
+          readOnly={readOnly}
+          data={TRIAGE_CODES.map((t) => ({ value: t, label: TRIAGE_LABEL[t] }))}
+          color={value === 'red' ? 'red' : value === 'yellow' ? 'yellow' : value === 'green' ? 'green' : undefined}
+        />
+        {!readOnly && value !== suggestion.code && (
+          <Button size="compact-xs" variant="subtle" onClick={() => onChange(suggestion.code)}>
+            Use suggested: {TRIAGE_LABEL[suggestion.code]} ({suggestion.why})
+          </Button>
+        )}
+        {!readOnly && value && (
+          <Button size="compact-xs" variant="subtle" color="gray" onClick={() => onChange(undefined)}>
+            Clear
+          </Button>
+        )}
+      </Group>
+    </Stack>
+  )
+}
+
 const yesNoData = [
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
@@ -256,15 +317,45 @@ function ExtraVitals({ value: x, onChange, female, readOnly, errors }: { value: 
     <Stack gap="sm">
       <Divider label="More readings" labelPosition="left" />
       <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="sm">
-        <NumberInput label="GCS" suffix=" /15" hideControls min={3} max={15} value={x.gcs ?? ''} onChange={(n) => set({ gcs: n === '' ? undefined : Number(n) })} error={errors['extra.gcs']} readOnly={readOnly} />
-        <Select label="MUAC" placeholder="Not measured" clearable data={Object.entries(MUAC_LABELS).map(([value, label]) => ({ value, label }))} value={x.muac ?? null} onChange={(m) => set({ muac: (m ?? undefined) as VitalsExtra['muac'] })} readOnly={readOnly} />
-        <Select label="Blood group" placeholder="Not known" clearable data={[...BLOOD_GROUPS]} value={x.bloodGroup ?? null} onChange={(b) => set({ bloodGroup: (b ?? undefined) as VitalsExtra['bloodGroup'] })} readOnly={readOnly} />
+        <NumberInput
+          label="GCS"
+          suffix=" /15"
+          hideControls
+          min={3}
+          max={15}
+          value={x.gcs ?? ''}
+          onChange={(n) => set({ gcs: n === '' ? undefined : Number(n) })}
+          error={errors['extra.gcs']}
+          readOnly={readOnly}
+        />
+        <Select
+          label="MUAC"
+          placeholder="Not measured"
+          clearable
+          data={Object.entries(MUAC_LABELS).map(([value, label]) => ({ value, label }))}
+          value={x.muac ?? null}
+          onChange={(m) => set({ muac: (m ?? undefined) as VitalsExtra['muac'] })}
+          readOnly={readOnly}
+        />
+        <Select
+          label="Blood group"
+          placeholder="Not known"
+          clearable
+          data={[...BLOOD_GROUPS]}
+          value={x.bloodGroup ?? null}
+          onChange={(b) => set({ bloodGroup: (b ?? undefined) as VitalsExtra['bloodGroup'] })}
+          readOnly={readOnly}
+        />
         <Stack gap={4}>
-          <Text size="sm" fw={500}>Alcohol</Text>
+          <Text size="sm" fw={500}>
+            Alcohol
+          </Text>
           <SegmentedControl size="xs" data={yesNoData} value={bool(x.alcohol)} onChange={(a) => set({ alcohol: a === 'yes' })} readOnly={readOnly} />
         </Stack>
         <Stack gap={4}>
-          <Text size="sm" fw={500}>Smoking</Text>
+          <Text size="sm" fw={500}>
+            Smoking
+          </Text>
           <SegmentedControl size="xs" data={yesNoData} value={bool(x.smoking)} onChange={(a) => set({ smoking: a === 'yes' })} readOnly={readOnly} />
         </Stack>
       </SimpleGrid>
@@ -285,22 +376,63 @@ function ExtraVitals({ value: x, onChange, female, readOnly, errors }: { value: 
       {female && (
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           <Stack gap={4}>
-            <TextInput type="date" label="Last menstrual period" value={x.lmp ?? ''} disabled={x.lmpUnknown} onChange={(e) => set({ lmp: e.currentTarget.value || undefined })} error={errors['extra.lmp']} readOnly={readOnly} />
-            <Checkbox size="xs" label="Unknown" checked={!!x.lmpUnknown} onChange={(e) => set({ lmpUnknown: e.currentTarget.checked || undefined, lmp: e.currentTarget.checked ? undefined : x.lmp })} readOnly={readOnly} />
+            <TextInput
+              type="date"
+              label="Last menstrual period"
+              value={x.lmp ?? ''}
+              disabled={x.lmpUnknown}
+              onChange={(e) => set({ lmp: e.currentTarget.value || undefined })}
+              error={errors['extra.lmp']}
+              readOnly={readOnly}
+            />
+            <Checkbox
+              size="xs"
+              label="Unknown"
+              checked={!!x.lmpUnknown}
+              onChange={(e) => set({ lmpUnknown: e.currentTarget.checked || undefined, lmp: e.currentTarget.checked ? undefined : x.lmp })}
+              readOnly={readOnly}
+            />
           </Stack>
           <Stack gap={4}>
-            <Text size="sm" fw={500}>Pregnant</Text>
+            <Text size="sm" fw={500}>
+              Pregnant
+            </Text>
             <SegmentedControl size="xs" data={yesNoData} value={x.pregnant ?? ''} onChange={(p) => set({ pregnant: p as VitalsExtra['pregnant'] })} readOnly={readOnly} />
           </Stack>
-          <Select label="Pregnancy" placeholder="Reported or tested" clearable data={[{ value: 'reported', label: 'Reported' }, { value: 'tested', label: 'Tested' }]} value={x.pregnancyBasis ?? null} onChange={(b) => set({ pregnancyBasis: (b ?? undefined) as VitalsExtra['pregnancyBasis'] })} readOnly={readOnly} />
+          <Select
+            label="Pregnancy"
+            placeholder="Reported or tested"
+            clearable
+            data={[
+              { value: 'reported', label: 'Reported' },
+              { value: 'tested', label: 'Tested' },
+            ]}
+            value={x.pregnancyBasis ?? null}
+            onChange={(b) => set({ pregnancyBasis: (b ?? undefined) as VitalsExtra['pregnancyBasis'] })}
+            readOnly={readOnly}
+          />
         </SimpleGrid>
       )}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <Stack gap={4}>
-          <Text size="sm" fw={500}>Vaccinations up to date</Text>
-          <SegmentedControl size="xs" data={[{ value: 'unknown', label: 'Unknown' }, ...yesNoData]} value={x.vaccination ?? ''} onChange={(a) => set({ vaccination: a as VitalsExtra['vaccination'] })} readOnly={readOnly} />
+          <Text size="sm" fw={500}>
+            Vaccinations up to date
+          </Text>
+          <SegmentedControl
+            size="xs"
+            data={[{ value: 'unknown', label: 'Unknown' }, ...yesNoData]}
+            value={x.vaccination ?? ''}
+            onChange={(a) => set({ vaccination: a as VitalsExtra['vaccination'] })}
+            readOnly={readOnly}
+          />
         </Stack>
-        <TextInput label="Vaccination note" placeholder="e.g. Booster due" value={x.vaccinationNote ?? ''} onChange={(e) => set({ vaccinationNote: e.currentTarget.value || undefined })} readOnly={readOnly} />
+        <TextInput
+          label="Vaccination note"
+          placeholder="e.g. Booster due"
+          value={x.vaccinationNote ?? ''}
+          onChange={(e) => set({ vaccinationNote: e.currentTarget.value || undefined })}
+          readOnly={readOnly}
+        />
       </SimpleGrid>
     </Stack>
   )

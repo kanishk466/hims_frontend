@@ -39,7 +39,9 @@ import {
   skipVisit,
   transferVisit,
   tvBoard,
+  searchVisits,
   type VisitQuery,
+  type VisitSearch,
 } from '@/api/visits'
 import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CancelBillInput, CheckInInput, CreditNoteInput, DebitNoteInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, SettleInput, VitalsInput } from '@/types/opd'
 
@@ -76,6 +78,8 @@ export const useCancelAppointment = () => useOpdMutation(({ id, reason }: { id: 
 /* Visits, queue */
 export const useVisits = (q: VisitQuery, refetchInterval?: number) =>
   useQuery({ queryKey: ['visits', q], queryFn: () => listVisits(q), refetchInterval, placeholderData: keepPreviousData })
+export const useVisitSearch = (q: VisitSearch, refetchInterval?: number) =>
+  useQuery({ queryKey: ['visits', 'search', q], queryFn: () => searchVisits(q), refetchInterval, placeholderData: keepPreviousData })
 export const useVisit = (id: string | null | undefined) => useQuery({ queryKey: ['visit', id], queryFn: () => getVisit(id!), enabled: !!id })
 export const useCheckInPreview = (q: { patientId?: string; doctorId?: string | null; payerId: string; category?: string; visitType?: string }) =>
   useQuery({

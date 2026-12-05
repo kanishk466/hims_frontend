@@ -48,6 +48,28 @@ export function listVisits(q: VisitQuery = {}): Promise<VisitRow[]> {
   return request(`/opd/visits${qs ? `?${qs}` : ''}`)
 }
 
+/** Client change (28-Nov): filters on the Vitals and Doctor workbench screens. Dates are the visit (bill) date. */
+export interface VisitSearch {
+  from?: string
+  to?: string
+  departmentId?: string
+  doctorId?: string
+  uhid?: string
+  mobile?: string
+  name?: string
+  triage?: 'red' | 'yellow' | 'green'
+  /** Vitals status. */
+  vitals?: 'pending' | 'done'
+  /** Consultation status; "review" = follow-up (review) visits. */
+  consult?: 'pending' | 'completed' | 'review'
+}
+
+export function searchVisits(q: VisitSearch): Promise<{ rows: VisitRow[]; truncated: boolean }> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (typeof v === 'string' && v.trim() !== '') params.set(k, v.trim())
+  return request(`/opd/visits/search?${params.toString()}`)
+}
+
 export function getVisit(id: string): Promise<VisitRow> {
   return request(`/opd/visits/${id}`)
 }

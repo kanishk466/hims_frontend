@@ -31,7 +31,7 @@ export function PatientsPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Patients"
+        title="Patient History"
         subtitle="Search first to avoid duplicates. Registration needs only name, gender, age and mobile."
         actions={
           <>

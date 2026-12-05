@@ -70,7 +70,7 @@ export const MENU: MenuGroup[] = [
     label: 'OPD',
     items: [
       { key: 'emergency', label: 'Emergency', path: '/opd/emergency', icon: IconAmbulance, permission: 'opd.emergency.view', step: 7, description: 'Casualty: register an unknown patient in seconds with an E-token and MLC details; identify them later.' },
-      { key: 'patients', label: 'Patients', path: '/opd/patients', icon: IconUserSearch, permission: 'opd.registration.view', step: 5, description: 'Search patients by name, mobile or UHID; register new patients with a duplicate check.' },
+      { key: 'patients', label: 'Patient History', path: '/opd/patients', icon: IconUserSearch, permission: 'opd.registration.view', step: 5, description: 'Search patients by name, mobile or UHID; register new patients with a duplicate check.' },
       { key: 'appointments', label: 'Appointments', path: '/opd/appointments', icon: IconCalendarEvent, permission: 'opd.appointments.view', step: 5, description: 'Book, reschedule and cancel appointments by doctor and slot.' },
       { key: 'checkin', label: 'Check-in', path: '/opd/checkin', icon: IconUserCheck, permission: 'opd.checkin.view', step: 5, description: 'Check patients in and issue a token for the doctor queue.' },
       { key: 'queue', label: 'Queue', path: '/opd/queue', icon: IconListNumbers, permission: 'opd.queue.view', step: 5, description: 'Live queue per doctor: waiting, in consultation, done.' },

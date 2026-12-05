@@ -1,6 +1,7 @@
 /** Labels for the vitals that are not plain numbers (Doctor Module doc, Physical Examination). */
 import { formatDmy } from '@/lib/forms/render'
 import type { VitalsExtra } from '@/types/opd'
+import { TRIAGE_LABEL } from './triage'
 
 export const MUAC_LABELS: Record<NonNullable<VitalsExtra['muac']>, string> = {
   red: 'Red: under 11.5 cm (severe)',
@@ -34,6 +35,7 @@ const yesNo = (b: boolean) => (b ? 'Yes' : 'No')
 export function vitalsExtraItems(x: VitalsExtra | null | undefined): [string, string][] {
   if (!x) return []
   const out: [string, string][] = []
+  if (x.triage) out.push(['Triage', TRIAGE_LABEL[x.triage]])
   if (x.gcs != null) out.push(['GCS', `${x.gcs}/15`])
   if (x.muac) out.push(['MUAC', MUAC_LABELS[x.muac]])
   if (x.bloodGroup) out.push(['Blood group', x.bloodGroup])

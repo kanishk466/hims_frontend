@@ -244,6 +244,35 @@ export const visitsHandlers: HttpHandler[] = [
     }),
   ),
 
+  // Mirrors hims-server GET /opd/visits/search (client change, 28-Nov).
+  http.get(url('/opd/visits/search'), ({ request }) =>
+    respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, [...VIEW])
+      housekeeping(ctx)
+      const clinicId = requireClinic(ctx)
+      const p = new URL(request.url).searchParams
+      const get = (k: string) => p.get(k)?.trim() || undefined
+      const from = get('from') ?? get('to') ?? todayIST()
+      const to = get('to') ?? get('from') ?? todayIST()
+      if (from > to) throw new ApiError(400, 'validation', 'To date must be on or after From date')
+      const open = ['checkedIn', 'billed', 'vitalsDone', 'inConsultation']
+      const consult = get('consult')
+      const vitals = get('vitals')
+      const has = (value: string, part: string | undefined) => !part || value.toLowerCase().includes(part.toLowerCase())
+      const rows = ctx.db.visits
+        .filter((v) => v.clinicId === clinicId && v.date >= from && v.date <= to && v.status !== 'cancelled')
+        .filter((v) => (!get('doctorId') || v.doctorId === get('doctorId')) && (!get('departmentId') || v.departmentId === get('departmentId')))
+        .filter((v) => (consult === 'completed' ? v.status === 'completed' : consult === 'pending' || vitals === 'pending' ? open.includes(v.status) : true))
+        .filter((v) => consult !== 'review' || (['followUp', 'freeFollowUp'].includes(v.visitType) && v.status !== 'noShow'))
+        .sort((a, b) => b.date.localeCompare(a.date) || queueSort(a, b))
+        .map((v) => toRow(ctx.db, v))
+        .filter((r) => has(r.patient.uhid, get('uhid')) && has(r.patient.name, get('name')) && (!get('mobile') || r.patient.mobile.includes(get('mobile')!)))
+        .filter((r) => (!get('triage') || r.triage === get('triage')) && (!vitals || (vitals === 'done') === r.hasVitals))
+      return { rows: rows.slice(0, 300), truncated: rows.length > 300 }
+    }),
+  ),
+
   http.get(url('/opd/visits/:id'), ({ request, params }) =>
     respond(() => {
       const ctx = authenticateFromRequest(request)

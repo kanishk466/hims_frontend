@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
+import type { VisitRow } from '@/types/opd'
 import { formatDateTime, formatDay, todayIST } from '@/lib/dates'
 import { showApiError } from '@/lib/apiErrors'
 import { useIntegrationSettings } from '../setup/queries'
@@ -12,6 +13,7 @@ import { AccountStrip } from './AccountStrip'
 import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
 import { patientAgeSex } from './format'
 import { useAdvanceBalance, usePatient, useVerifyAbha } from './queries'
+import { VisitDetailModal } from './VisitDetailModal'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
 
@@ -26,6 +28,7 @@ export function PatientDetailPage() {
   const verifyAbha = useVerifyAbha()
   const [depositing, setDepositing] = useState(false)
   const [refunding, setRefunding] = useState(false)
+  const [viewing, setViewing] = useState<VisitRow | null>(null)
   if (isError) return <Alert color="red">Patient not found.</Alert>
   if (!p) return <Loader />
   const row = (label: string, value?: string | null) =>
@@ -117,12 +120,7 @@ export function PatientDetailPage() {
                       Verified
                     </Badge>
                   ) : integrations?.abdmEnabled && canEdit ? (
-                    <Button
-                      size="compact-xs"
-                      variant="default"
-                      loading={verifyAbha.isPending}
-                      onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}
-                    >
+                    <Button size="compact-xs" variant="default" loading={verifyAbha.isPending} onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}>
                       Verify (simulated)
                     </Button>
                   ) : (
@@ -162,9 +160,14 @@ export function PatientDetailPage() {
               </Card>
             ))}
           <Card withBorder radius="md" p={0}>
-            <Text fw={600} p="sm">
-              Visits ({p.visits.length})
-            </Text>
+            <Group justify="space-between" p="sm">
+              <Text fw={600}>Visits ({p.visits.length})</Text>
+              {p.visits.length > 0 && (
+                <Text size="xs" c="dimmed">
+                  Click a visit to see that day’s consultation
+                </Text>
+              )}
+            </Group>
             <Table verticalSpacing={8} highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
@@ -187,7 +190,7 @@ export function PatientDetailPage() {
                   </Table.Tr>
                 )}
                 {p.visits.map((v) => (
-                  <Table.Tr key={v.id}>
+                  <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => setViewing(v)} aria-label={`View visit ${v.visitNo}`}>
                     <Table.Td>{formatDay(v.date)}</Table.Td>
                     <Table.Td>
                       <Text size="sm" ff="monospace">
@@ -202,7 +205,7 @@ export function PatientDetailPage() {
                     <Table.Td>
                       {v.status === 'completed' && (
                         <Can permission="opd.prescription.print">
-                          <Button size="compact-xs" variant="subtle" component="a" href={`/print/rx/${v.id}`} target="_blank">
+                          <Button size="compact-xs" variant="subtle" component="a" href={`/print/rx/${v.id}`} target="_blank" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                             Prescription
                           </Button>
                         </Can>
@@ -215,6 +218,7 @@ export function PatientDetailPage() {
           </Card>
         </Grid.Col>
       </Grid>
+      {viewing && <VisitDetailModal visit={viewing} onClose={() => setViewing(null)} />}
     </Stack>
   )
 }

@@ -1,7 +1,8 @@
 import { zodResolverFor } from '@/lib/zodResolverFor'
 import { FormErrorSummary } from '@/components/FormErrorSummary'
-import { Alert, Anchor, Button, Center, CopyButton, Group, Image, List, Paper, PinInput, Stack, Text, TextInput, ThemeIcon, Title, Tooltip } from '@mantine/core'
-import { IconAlertTriangle, IconCheck, IconCopy, IconDeviceMobile, IconShieldLock } from '@tabler/icons-react'
+import { AuthLayout } from '@/components/AuthLayout'
+import { Alert, Anchor, Button, Center, CopyButton, Group, Image, List, Paper, PinInput, Stack, Text, TextInput, Tooltip } from '@mantine/core'
+import { IconAlertTriangle, IconCheck, IconCopy, IconDeviceMobile } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -31,26 +32,11 @@ export function MfaChallengePage() {
   if (!state?.mfaToken) return <Navigate to="/login" replace />
 
   return (
-    <Center mih="100vh" bg="gray.0" p="md">
-      <Stack w={440} maw="100%" gap="lg">
-        <Group gap="sm" justify="center">
-          <ThemeIcon size={40} radius="md" color="teal">
-            <IconShieldLock size={24} />
-          </ThemeIcon>
-          <div>
-            <Title order={2} fz={22}>
-              Two-factor authentication
-            </Title>
-            <Text size="xs" c="dimmed">
-              Required for your account
-            </Text>
-          </div>
-        </Group>
-        <Paper withBorder radius="md" p="xl" shadow="xs">
-          {state.enrollment ? <EnrollStep mfaToken={state.mfaToken} from={from} /> : <VerifyStep mfaToken={state.mfaToken} from={from} />}
-        </Paper>
-      </Stack>
-    </Center>
+    <AuthLayout subtitle="Two-factor authentication · required for your account" width={440}>
+      <Paper withBorder radius="md" p="xl" shadow="xs">
+        {state.enrollment ? <EnrollStep mfaToken={state.mfaToken} from={from} /> : <VerifyStep mfaToken={state.mfaToken} from={from} />}
+      </Paper>
+    </AuthLayout>
   )
 }
 
@@ -134,11 +120,13 @@ function EnrollStep({ mfaToken, from }: { mfaToken: string; from: string }) {
                 Can't scan it? Enter this code manually:
               </Text>
               <Tooltip label="Copy">
-                <CopyButton value={enroll.data.secret}>{({ copy }) => (
-                  <Anchor component="button" type="button" size="xs" ff="monospace" onClick={copy}>
-                    {enroll.data?.secret}
-                  </Anchor>
-                )}</CopyButton>
+                <CopyButton value={enroll.data.secret}>
+                  {({ copy }) => (
+                    <Anchor component="button" type="button" size="xs" ff="monospace" onClick={copy}>
+                      {enroll.data?.secret}
+                    </Anchor>
+                  )}
+                </CopyButton>
               </Tooltip>
             </Group>
           </Stack>
@@ -187,17 +175,9 @@ function VerifyStep({ mfaToken, from }: { mfaToken: string; from: string }) {
   const codeForm = useForm<MfaCodeInput>({ resolver: zodResolverFor(mfaCodeSchema), defaultValues: { code: '' } })
   const recoveryForm = useForm<MfaRecoveryCodeInput>({ resolver: zodResolverFor(mfaRecoveryCodeSchema), defaultValues: { recoveryCode: '' } })
 
-  const submitCode = codeForm.handleSubmit((input) =>
-    verify.mutate(
-      { mfaToken, code: input.code },
-      { onSuccess: () => navigate(from, { replace: true }), onError: () => codeForm.setFocus('code') },
-    ),
-  )
+  const submitCode = codeForm.handleSubmit((input) => verify.mutate({ mfaToken, code: input.code }, { onSuccess: () => navigate(from, { replace: true }), onError: () => codeForm.setFocus('code') }))
   const submitRecovery = recoveryForm.handleSubmit((input) =>
-    recover.mutate(
-      { mfaToken, recoveryCode: input.recoveryCode },
-      { onSuccess: () => navigate(from, { replace: true }), onError: () => recoveryForm.setFocus('recoveryCode') },
-    ),
+    recover.mutate({ mfaToken, recoveryCode: input.recoveryCode }, { onSuccess: () => navigate(from, { replace: true }), onError: () => recoveryForm.setFocus('recoveryCode') }),
   )
 
   const error = useRecovery ? recover.error : verify.error
@@ -210,7 +190,14 @@ function VerifyStep({ mfaToken, from }: { mfaToken: string; from: string }) {
           <Text size="sm" c="dimmed">
             Enter one of the recovery codes you saved when you set up two-factor authentication. Each one works once.
           </Text>
-          <TextInput placeholder="e.g. A1B2C3D4E5" ff="monospace" autoFocus autoComplete="one-time-code" {...recoveryForm.register('recoveryCode')} error={recoveryForm.formState.errors.recoveryCode?.message} />
+          <TextInput
+            placeholder="e.g. A1B2C3D4E5"
+            ff="monospace"
+            autoFocus
+            autoComplete="one-time-code"
+            {...recoveryForm.register('recoveryCode')}
+            error={recoveryForm.formState.errors.recoveryCode?.message}
+          />
           {error && (
             <Alert color="red" icon={<IconAlertTriangle size={16} />}>
               <Text size="sm">{isApiError(error) ? error.message : 'Could not verify that code.'}</Text>

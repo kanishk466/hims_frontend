@@ -1,15 +1,20 @@
 import { Alert, Badge, Button, Card, Group, Select, Stack, Table, Text, Title } from '@mantine/core'
 import { IconSpeakerphone, IconStethoscope } from '@tabler/icons-react'
+import { useDebouncedValue } from '@mantine/hooks'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
+import type { VisitSearch } from '@/api/visits'
 import { formatTime } from '@/lib/dates'
+import { formatDmy } from '@/lib/forms/render'
+import { todayFilters } from '@/lib/opd/triage'
 import { useDoctors } from '../../masters/queries'
 import { patientAgeSex } from '../format'
-import { useCallNext, useCallVisit, useVisits } from '../queries'
+import { useCallNext, useCallVisit, useVisitSearch, useVisits } from '../queries'
+import { TriageBadge, VisitFilters } from '../VisitFilters'
 import { MlcBadge } from '../MlcBadge'
 import { VisitStatusBadge } from '../VisitStatusBadge'
 
@@ -224,6 +229,94 @@ export function WorkbenchPage() {
         </Card>
       )}
       {!doctorId && <Alert variant="light">Pick a doctor above.</Alert>}
+      <FindPatients myDoctor={myDoctor} />
+    </Stack>
+  )
+}
+
+/**
+ * Client change request (28-Nov): find any visit by date range, department, doctor, patient
+ * and consultation status (Pending, Completed, Review = follow-up visits). A row opens the
+ * consultation.
+ */
+function FindPatients({ myDoctor }: { myDoctor: string | null }) {
+  const navigate = useNavigate()
+  const defaults = todayFilters(myDoctor ? { doctorId: myDoctor } : {})
+  const [filters, setFilters] = useState<VisitSearch>(defaults)
+  const [query] = useDebouncedValue(filters, 300)
+  const { data, isFetching } = useVisitSearch(query)
+  const rows = data?.rows ?? []
+  return (
+    <Stack gap="sm">
+      <Group justify="space-between">
+        <Text fw={600}>Find patients</Text>
+        <Text size="xs" c="dimmed">
+          {isFetching ? 'Searching…' : `${rows.length}${data?.truncated ? '+ (narrow the filters)' : ''} visit${rows.length === 1 ? '' : 's'}`}
+        </Text>
+      </Group>
+      <VisitFilters mode="workbench" value={filters} onChange={setFilters} defaults={defaults} />
+      <Card withBorder radius="md" p={0}>
+        <Table.ScrollContainer minWidth={900}>
+          <Table verticalSpacing={6} highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Date</Table.Th>
+                <Table.Th>Token</Table.Th>
+                <Table.Th>Patient</Table.Th>
+                <Table.Th>UHID</Table.Th>
+                <Table.Th>Contact</Table.Th>
+                <Table.Th>Doctor</Table.Th>
+                <Table.Th>Visit type</Table.Th>
+                <Table.Th>Status</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {rows.length === 0 && (
+                <Table.Tr>
+                  <Table.Td colSpan={8}>
+                    <Text c="dimmed" ta="center" py="sm" size="sm">
+                      No visits match these filters.
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              )}
+              {rows.map((v) => (
+                <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/opd/workbench/${v.id}`)} aria-label={`Open ${v.patient.name}, ${formatDmy(v.date)}`}>
+                  <Table.Td>{formatDmy(v.date)}</Table.Td>
+                  <Table.Td>{v.token}</Table.Td>
+                  <Table.Td>
+                    <Group gap={6} wrap="nowrap">
+                      <Text size="sm" fw={500}>
+                        {v.patient.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {patientAgeSex(v.patient)}
+                      </Text>
+                      <TriageBadge triage={v.triage} />
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" ff="monospace">
+                      {v.patient.uhid}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{v.patient.mobile}</Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{v.doctorName}</Text>
+                    <Text size="xs" c="dimmed">
+                      {v.departmentName}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{v.visitTypeLabel}</Table.Td>
+                  <Table.Td>
+                    <VisitStatusBadge status={v.status} />
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Card>
     </Stack>
   )
 }

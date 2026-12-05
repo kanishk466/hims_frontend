@@ -255,6 +255,8 @@ export interface VisitRow extends Visit {
   visitTypeLabel: string
   payerName: string
   hasVitals: boolean
+  /** Triage code recorded with the vitals, if any (null when not recorded). */
+  triage?: TriageCode | null
   pendingCharges: number
   waitingMinutes: number
 }
@@ -275,6 +277,9 @@ export const MUAC_BANDS = ['red', 'yellow', 'green'] as const
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
 export const DANGER_SIGNS = ['unableToDrink', 'vomitsEverything', 'hadConvulsions', 'lethargicOrUnconscious', 'convulsingNow'] as const
 export const HIGH_RISK_SIGNS = ['abnormalAvpu', 'stridorOrUnableToSwallow', 'heartRateAbnormal', 'temperatureAbnormal', 'respiratoryDistress', 'vomitsCannotDrink'] as const
+/** Client change (28-Nov): triage code on the vitals screen. Red = emergency, yellow = priority, green = non-urgent. */
+export const TRIAGE_CODES = ['red', 'yellow', 'green'] as const
+export type TriageCode = (typeof TRIAGE_CODES)[number]
 
 export const vitalsExtraSchema = z.object({
   gcs: z.number().int().min(3, 'GCS is 3 to 15').max(15, 'GCS is 3 to 15').optional(),
@@ -290,6 +295,7 @@ export const vitalsExtraSchema = z.object({
   pregnancyBasis: z.enum(['reported', 'tested']).optional(),
   vaccination: z.enum(['unknown', 'yes', 'no']).optional(),
   vaccinationNote: z.string().trim().max(500).optional(),
+  triage: z.enum(TRIAGE_CODES).optional(),
 })
 export type VitalsExtra = z.infer<typeof vitalsExtraSchema>
 

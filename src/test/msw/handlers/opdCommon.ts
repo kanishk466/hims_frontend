@@ -95,6 +95,7 @@ export function toRow(db: DbShape, v: Visit, now = new Date()): VisitRow {
     visitTypeLabel: label(db, v.clinicId, 'visitType', v.visitType),
     payerName: payerName(db, v.payerId),
     hasVitals: db.vitals.some((x) => x.visitId === v.id),
+    triage: db.vitals.find((x) => x.visitId === v.id)?.extra?.triage ?? null,
     pendingCharges: db.orders.filter((o) => o.visitId === v.id && o.status === 'ordered').length,
     waitingMinutes: Math.max(0, dayjs(until).diff(dayjs(v.checkedInAt), 'minute')),
   }
