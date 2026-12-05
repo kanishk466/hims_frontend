@@ -3,7 +3,7 @@
  * sick leave, a consent menu and "+ More forms" grouped by category. It offers only the templates
  * the server lists for this visit. Opening a template reuses its open draft, or creates one.
  */
-import { Badge, Button, Group, Menu, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Badge, Button, Group, Menu, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 import { useCan } from '@/auth/useCan'
 import { showApiError } from '@/lib/apiErrors'
@@ -11,6 +11,13 @@ import type { FormResponseSummary, TemplateSummary } from '@/types/forms'
 import type { Patient } from '@/types/opd'
 import { DocumentDrawer } from './DocumentDrawer'
 import { useCreateFormResponse, useVisitForms } from './queries'
+
+/**
+ * BUG-078: a long form list ran past the bottom of the screen; the page could not scroll the
+ * floating menu, so the rest of the list was unreachable and the screen looked stuck. The list
+ * now scrolls inside the menu.
+ */
+const MENU_MAX_HEIGHT = 'min(60vh, 420px)'
 
 /** The three documents with their own button. Everything else under the consent menu or "+ More forms". */
 const PRIMARY: { code: string; label: string }[] = [
@@ -83,39 +90,43 @@ function StripBody({ visitId, patient, doctorName }: DocumentsStripProps) {
             </Button>
           ))}
           {consent.length > 0 && (
-            <Menu shadow="md" width={240}>
+            <Menu shadow="md" width={240} position="bottom-start">
               <Menu.Target>
                 <Button variant="light" size="compact-sm">
                   Consent
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                {consent.map((t) => (
-                  <Menu.Item key={t.id} onClick={() => open(t)}>
-                    {t.name}
-                  </Menu.Item>
-                ))}
+                <ScrollArea.Autosize mah={MENU_MAX_HEIGHT} type="auto" data-testid="consent-menu-scroll">
+                  {consent.map((t) => (
+                    <Menu.Item key={t.id} onClick={() => open(t)}>
+                      {t.name}
+                    </Menu.Item>
+                  ))}
+                </ScrollArea.Autosize>
               </Menu.Dropdown>
             </Menu>
           )}
           {moreByCategory.length > 0 && (
-            <Menu shadow="md" width={260}>
+            <Menu shadow="md" width={260} position="bottom-start">
               <Menu.Target>
                 <Button variant="subtle" size="compact-sm">
                   + More forms
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                {moreByCategory.map(([category, list]) => (
-                  <div key={category}>
-                    <Menu.Label>{CATEGORY_LABEL[category] ?? category}</Menu.Label>
-                    {list.map((t) => (
-                      <Menu.Item key={t.id} onClick={() => open(t)}>
-                        {t.name}
-                      </Menu.Item>
-                    ))}
-                  </div>
-                ))}
+                <ScrollArea.Autosize mah={MENU_MAX_HEIGHT} type="auto" data-testid="more-forms-scroll">
+                  {moreByCategory.map(([category, list]) => (
+                    <div key={category}>
+                      <Menu.Label>{CATEGORY_LABEL[category] ?? category}</Menu.Label>
+                      {list.map((t) => (
+                        <Menu.Item key={t.id} onClick={() => open(t)}>
+                          {t.name}
+                        </Menu.Item>
+                      ))}
+                    </div>
+                  ))}
+                </ScrollArea.Autosize>
               </Menu.Dropdown>
             </Menu>
           )}

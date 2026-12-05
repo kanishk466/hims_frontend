@@ -25,6 +25,11 @@ export function useSession() {
     queryKey: authKeys.session(token, viewAs),
     queryFn: getSession,
     enabled: !!token,
+    // BUG-076: a renewed token (another tab, e.g. a print page, refreshed the session) changes the
+    // key. Keep showing the same user meanwhile, or the app shell would remount on a loader and
+    // throw away open drawers and unsaved screens. Login/logout clear the cache, so a different
+    // user never sees the previous one's data.
+    placeholderData: (previous, previousQuery) => (token && previousQuery?.queryKey[2] === viewAs ? previous : undefined),
     // Role changes reach a logged-in user on their next action: no logout needed.
     staleTime: 30_000,
     refetchOnWindowFocus: true,

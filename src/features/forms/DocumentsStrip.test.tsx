@@ -187,3 +187,19 @@ describe('DocumentsStrip: issued for this visit', () => {
 function visitWithRef(t: ReturnType<typeof templateFixture>, updatedAt: string): VisitForms {
   return { responses: [{ id: 'resp-ref', templateId: t.id, templateCode: t.code, templateName: t.name, templateCategory: t.category, visitId: VISIT, status: 'draft', docNumber: null, confidential: false, updatedAt, finalizedAt: null, data: {}, outcome: null }], available: [summaryOf(t)] }
 }
+
+describe('DocumentsStrip: long "More forms" list (BUG-078)', () => {
+  it('scrolls inside the menu instead of running off the screen', async () => {
+    const many = Array.from({ length: 14 }, (_, i) =>
+      templateFixture({ id: `tpl-sp-${i}`, code: `speciality_${i}`, name: `Speciality form ${i + 1}`, category: 'speciality', kind: 'structured', scope: 'visit', schema: obstetricSchema }),
+    )
+    for (const t of many) seedTemplate(t)
+    seedVisitForms(VISIT, PATIENT, visitWith(many))
+    renderWithProviders(<DocumentsStrip visitId={VISIT} patient={patient} doctorName="Dr. Asha Rao" />)
+    await userEvent.click(await screen.findByRole('button', { name: '+ More forms' }))
+    const scroller = await screen.findByTestId('more-forms-scroll')
+    expect(within(scroller).getAllByRole('menuitem')).toHaveLength(14)
+    expect(within(scroller).getByRole('menuitem', { name: 'Speciality form 14' })).toBeInTheDocument()
+    expect(scroller.getAttribute('style') ?? '').toMatch(/max-height/)
+  })
+})

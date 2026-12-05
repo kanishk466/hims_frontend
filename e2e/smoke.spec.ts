@@ -119,6 +119,74 @@ test.describe('one patient through the OPD', () => {
     expect(w.problems).toEqual([])
   })
 
+  test('doctor fills and prints speciality forms (ADR, immunization chart, diabetic chart)', async ({ page, context }) => {
+    const w = watch(page)
+    await login(page, USERS.doctor)
+    await page.goto('/opd/workbench')
+    await page.getByRole('button', { name: /Call next patient|Open consultation/ }).click()
+    await expect(page).toHaveURL(/\/opd\/workbench\/.+/)
+
+    // BUG-078: the long "More forms" list stays on screen and scrolls inside the menu.
+    await page.getByRole('button', { name: '+ More forms' }).scrollIntoViewIfNeeded()
+    await page.getByRole('button', { name: '+ More forms' }).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    const box = await menu.boundingBox()
+    expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+    await page.getByRole('menuitem', { name: /Upper endoscopy/ }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('menuitem', { name: /Upper endoscopy/ })).toBeInViewport()
+    await page.keyboard.press('Escape')
+
+    /** Opens a form from "+ More forms", lets `fill` complete it, finalizes and returns the print page. */
+    async function issue(name: RegExp, fill: (drawer: ReturnType<Page['getByRole']>) => Promise<void>) {
+      await page.getByRole('button', { name: '+ More forms' }).click()
+      await page.getByRole('menuitem', { name }).click()
+      const drawer = page.getByRole('dialog')
+      await expect(drawer).toBeVisible()
+      await fill(drawer)
+      const popup = context.waitForEvent('page')
+      await drawer.getByRole('button', { name: 'Finalize & print' }).click()
+      const print = await popup
+      await print.waitForLoadState()
+      await page.keyboard.press('Escape')
+      return print
+    }
+
+    const adr = await issue(/Suspected adverse drug reaction/, async (d) => {
+      await d.getByRole('radio', { name: 'Initial report' }).check()
+      await d.getByLabel(/Date of onset of reaction/).fill('2026-12-01')
+      await d.getByLabel(/Brief description of reaction/).fill('Itchy rash over the trunk')
+      await d.getByRole('button', { name: 'Add row' }).click()
+      await d.getByRole('textbox', { name: /^Drug name, .* 1$/ }).fill('Amoxicillin')
+      await d.getByRole('textbox', { name: /^Dose, .* 1$/ }).fill('500 mg')
+      await d.getByRole('checkbox', { name: /^Suspected, .* 1$/ }).check()
+    })
+    await expect(adr.getByText(/Drug name: Amoxicillin/)).toBeVisible()
+    await expect(adr.getByText(/Suspected: Yes/)).toBeVisible()
+    expect((await adr.locator('body').innerText()).match(LEAKS)).toBeNull()
+    await adr.close()
+
+    const imm = await issue(/Immunization chart/, async (d) => {
+      await d.getByLabel('Given, BCG', { exact: true }).click()
+      await page.getByRole('option', { name: 'Yes' }).click()
+      await d.getByLabel('Date given, BCG', { exact: true }).fill('2026-01-02')
+    })
+    await expect(imm.getByText(/BCG \(Birth\)/)).toBeVisible()
+    await expect(imm.getByText(/Given: Yes/)).toBeVisible()
+    await imm.close()
+
+    const diab = await issue(/Diabetic chart/, async (d) => {
+      await d.getByRole('button', { name: 'Add row' }).click()
+      await d.getByLabel(/^Date, Readings 1$/).fill('2026-12-05')
+      await d.getByRole('textbox', { name: /^Value \(mmol\/L\), Readings 1$/ }).fill('7.4')
+    })
+    await expect(diab.getByText(/Value \(mmol\/L\): 7.4/)).toBeVisible()
+    await diab.close()
+
+    await w.noLeaks('consultation after speciality forms')
+    expect(w.problems).toEqual([])
+  })
+
   test('doctor consults, prescribes and prints a clean prescription', async ({ page }) => {
     const w = watch(page)
     await login(page, USERS.doctor)
