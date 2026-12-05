@@ -11,6 +11,7 @@ import { formatDateTime } from '@/lib/dates'
 import type { Vitals } from '@/types/opd'
 import { FormEditor } from './FormEditor'
 import { useCreateFormResponse, useVisitForms } from './queries'
+import { vitalsExtraItems } from '@/lib/opd/vitalsExtra'
 
 export const EXAM_SYSTEMIC_CODE = 'exam_systemic'
 
@@ -69,7 +70,7 @@ export function VitalsSummary({ vitals }: { vitals: Vitals | null }) {
     ['Pain', vitals.painScore != null ? `${vitals.painScore}/10` : undefined],
     ['Sugar', vitals.sugar != null ? `${vitals.sugar} mg/dL` : undefined],
   ]
-  const shown = items.filter((x): x is [string, string] => x[1] !== undefined)
+  const shown = [...items.filter((x): x is [string, string] => x[1] !== undefined), ...vitalsExtraItems(vitals.extra)]
 
   return (
     <Stack gap={4}>

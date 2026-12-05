@@ -6,9 +6,29 @@
  * functions the server uses. Nothing here decides whether a value is allowed. That is the
  * server's job, reported back through `fieldErrors`.
  */
-import { Autocomplete, Button, Card, Checkbox, Group, NumberInput, Radio, SegmentedControl, Select, SimpleGrid, Stack, Table, TagsInput, Text, TextInput, Textarea, Title } from '@mantine/core'
+import {
+  ActionIcon,
+  Autocomplete,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  NumberInput,
+  Radio,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Table,
+  TagsInput,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from '@mantine/core'
+import { IconPlus, IconX } from '@tabler/icons-react'
 import { useMemo } from 'react'
-import { computeFields, resolveVisibility, type Field, type FormSchema, type Section } from '@/lib/forms/formSchema'
+import { computeFields, resolveVisibility, type Field, type FormSchema, type Section, type TableColumn } from '@/lib/forms/formSchema'
 
 type Option = { value: string; label: string }
 type Values = Record<string, unknown>
@@ -31,16 +51,7 @@ export function FormRenderer({ schema, values, onChange, readOnly = false, field
       {schema.sections.map((section) => {
         if (!visibility.sections.has(section.key)) return null
         return (
-          <SectionCard
-            key={section.key}
-            section={section}
-            visibleKeys={visibility.fields}
-            values={values}
-            calculated={calculated}
-            onChange={onChange}
-            readOnly={readOnly}
-            fieldErrors={fieldErrors}
-          />
+          <SectionCard key={section.key} section={section} visibleKeys={visibility.fields} values={values} calculated={calculated} onChange={onChange} readOnly={readOnly} fieldErrors={fieldErrors} />
         )
       })}
     </Stack>
@@ -96,7 +107,7 @@ function SectionCard({ section, visibleKeys, values, calculated, onChange, readO
 
 /** Fields that need the full width of a multi-column section. */
 function isWide(field: Field): boolean {
-  return field.type === 'yesNoRows' || field.type === 'textarea' || field.type === 'checklist' || field.type === 'info'
+  return field.type === 'yesNoRows' || field.type === 'table' || field.type === 'textarea' || field.type === 'checklist' || field.type === 'info'
 }
 
 interface FieldInputProps {
@@ -137,27 +148,13 @@ function FieldInput({ field, value, calculated, onChange, onChangeRaw, readOnly,
       )
 
     case 'date':
-      return (
-        <TextInput
-          {...common}
-          type="date"
-          value={typeof value === 'string' ? value : ''}
-          onChange={(e) => onChange(orNull(e.currentTarget.value))}
-        />
-      )
+      return <TextInput {...common} type="date" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(orNull(e.currentTarget.value))} />
 
     case 'select':
       return field.allowOther ? (
         <OtherTextAutocomplete field={field} value={value} onChange={onChange} common={common} />
       ) : (
-        <Select
-          {...common}
-          data={field.options}
-          value={typeof value === 'string' ? value : null}
-          onChange={(v) => onChange(orNull(v))}
-          clearable
-          searchable
-        />
+        <Select {...common} data={field.options} value={typeof value === 'string' ? value : null} onChange={(v) => onChange(orNull(v))} clearable searchable />
       )
 
     case 'radio':
@@ -213,14 +210,7 @@ function FieldInput({ field, value, calculated, onChange, onChangeRaw, readOnly,
             </SimpleGrid>
           </Checkbox.Group>
           {field.allowOther && (
-            <TagsInput
-              size="sm"
-              placeholder="Other (type and press Enter)"
-              aria-label={`${field.label}: other`}
-              disabled={readOnly}
-              value={extras}
-              onChange={(ex) => onChange([...selected, ...ex])}
-            />
+            <TagsInput size="sm" placeholder="Other (type and press Enter)" aria-label={`${field.label}: other`} disabled={readOnly} value={extras} onChange={(ex) => onChange([...selected, ...ex])} />
           )}
           {error && (
             <Text size="xs" c="red">
@@ -234,25 +224,21 @@ function FieldInput({ field, value, calculated, onChange, onChangeRaw, readOnly,
     case 'yesNoRows':
       return <YesNoRows field={field} value={value} onChangeRaw={onChangeRaw} readOnly={readOnly} rowErrors={rowErrors} />
 
+    case 'table':
+      return <TableField field={field} value={value} onChange={onChange} readOnly={readOnly} error={error} />
+
     case 'computed': {
       let display = ''
       if (calculated !== null && calculated !== undefined) {
         if (typeof calculated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(calculated)) {
           const [y, m, d] = calculated.split('-')
-          const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-          display = `${d}-${months[Number(m)-1]}-${y}`
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+          display = `${d}-${months[Number(m) - 1]}-${y}`
         } else {
           display = String(calculated)
         }
       }
-      return (
-        <TextInput
-          label={field.label}
-          description={field.help ?? 'Calculated'}
-          readOnly
-          value={display}
-        />
-      )
+      return <TextInput label={field.label} description={field.help ?? 'Calculated'} readOnly value={display} />
     }
 
     case 'info':
@@ -390,4 +376,119 @@ function YesNoRows({
       </Table>
     </Stack>
   )
+}
+
+type TableRow = Record<string, unknown> & { row?: string }
+
+/**
+ * A table field (Doctor Module doc: ADR drug list, immunization chart, diabetic chart, echo).
+ * Fixed rows show their label (and group heading) in the first column; free rows can be added
+ * and removed. The value is an array of row objects; a fixed row is stored only once touched.
+ */
+function TableField({ field, value, onChange, readOnly, error }: { field: Extract<Field, { type: 'table' }>; value: unknown; onChange: (v: unknown) => void; readOnly: boolean; error?: string }) {
+  const stored = (Array.isArray(value) ? value : []) as TableRow[]
+  const fixed = field.rows
+  const shown: { key: string; label?: string; group?: string; data: TableRow }[] = fixed
+    ? fixed.map((r) => ({ key: r.value, label: r.label, group: r.group, data: stored.find((x) => x.row === r.value) ?? { row: r.value } }))
+    : stored.map((d, i) => ({ key: String(i), data: d }))
+  const max = fixed ? fixed.length : (field.maxRows ?? 100)
+
+  const emit = (rows: TableRow[]) => {
+    const kept = rows.filter((r) => field.columns.some((c) => r[c.key] !== undefined && r[c.key] !== null && r[c.key] !== '' && r[c.key] !== false))
+    onChange(kept.length ? kept : null)
+  }
+  const setCell = (index: number, col: TableColumn, cell: unknown) => {
+    const next = shown.map((r) => ({ ...r.data }))
+    next[index]![col.key] = cell
+    if (fixed) emit(next)
+    else onChange(next)
+  }
+  const addRow = () => onChange([...stored, {}])
+  const removeRow = (i: number) => emit(stored.filter((_, j) => j !== i))
+
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500}>
+        {field.label}
+        {field.required ? ' *' : ''}
+      </Text>
+      {field.help && (
+        <Text size="xs" c="dimmed">
+          {field.help}
+        </Text>
+      )}
+      <Table.ScrollContainer minWidth={Math.min(1400, 80 + field.columns.length * 130)} type="native">
+        <Table withTableBorder withColumnBorders verticalSpacing={4} horizontalSpacing="xs" fz="sm">
+          <Table.Thead>
+            <Table.Tr>
+              {fixed ? <Table.Th>Item</Table.Th> : <Table.Th w={36}>#</Table.Th>}
+              {field.columns.map((c) => (
+                <Table.Th key={c.key}>{c.label}</Table.Th>
+              ))}
+              {!fixed && !readOnly && <Table.Th w={36} />}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {shown.map((r, i) => {
+              const heading = r.group && (i === 0 || shown[i - 1]!.group !== r.group) ? r.group : undefined
+              const name = r.label ?? `${field.label} ${i + 1}`
+              return [
+                heading && (
+                  <Table.Tr key={`g-${r.key}`}>
+                    <Table.Td colSpan={field.columns.length + 1}>
+                      <Text size="xs" fw={700} ta="center">
+                        {heading}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ),
+                <Table.Tr key={r.key}>
+                  <Table.Td>{r.label ?? i + 1}</Table.Td>
+                  {field.columns.map((c) => (
+                    <Table.Td key={c.key}>
+                      <TableCell column={c} value={r.data[c.key]} label={`${c.label}, ${name}`} readOnly={readOnly} onChange={(v) => setCell(i, c, v)} />
+                    </Table.Td>
+                  ))}
+                  {!fixed && !readOnly && (
+                    <Table.Td>
+                      <ActionIcon variant="subtle" color="gray" aria-label={`Remove ${name}`} onClick={() => removeRow(i)}>
+                        <IconX size={14} />
+                      </ActionIcon>
+                    </Table.Td>
+                  )}
+                </Table.Tr>,
+              ]
+            })}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {!fixed && !readOnly && stored.length < max && (
+        <Group>
+          <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={addRow}>
+            Add row
+          </Button>
+        </Group>
+      )}
+      {error && (
+        <Text size="xs" c="red">
+          {error}
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
+function TableCell({ column: c, value, label, readOnly, onChange }: { column: TableColumn; value: unknown; label: string; readOnly: boolean; onChange: (v: unknown) => void }) {
+  switch (c.type) {
+    case 'text':
+      return <TextInput size="xs" aria-label={label} disabled={readOnly} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.currentTarget.value || null)} />
+    case 'number':
+      return <NumberInput size="xs" aria-label={label} disabled={readOnly} hideControls value={typeof value === 'number' ? value : ''} onChange={(v) => onChange(typeof v === 'number' ? v : null)} />
+    case 'date':
+      return <TextInput size="xs" type="date" aria-label={label} disabled={readOnly} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.currentTarget.value || null)} />
+    case 'checkbox':
+      return <Checkbox aria-label={label} disabled={readOnly} checked={value === true} onChange={(e) => onChange(e.currentTarget.checked || null)} />
+    case 'select':
+      return <Select size="xs" aria-label={label} disabled={readOnly} clearable data={c.options ?? []} value={typeof value === 'string' ? value : null} onChange={(v) => onChange(v ?? null)} />
+  }
 }

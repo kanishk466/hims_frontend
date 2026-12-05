@@ -62,7 +62,7 @@ export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
               <Table.Th w={150}>How often</Table.Th>
               <Table.Th w={130}>When</Table.Th>
               <Table.Th w={140}>For</Table.Th>
-              <Table.Th w={50}>Qty</Table.Th>
+              <Table.Th w={70}>Qty / refill</Table.Th>
               <Table.Th w={30} />
             </Table.Tr>
           </Table.Thead>
@@ -116,18 +116,16 @@ export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
                       clearable
                       onChange={(v) => update(i, { timing: v ?? '' })}
                     />
-                    {it.route !== 'PO' && (
-                      <Select
-                        size="xs"
-                        mt={4}
-                        aria-label={`Route of ${it.brand}`}
-                        data={opts(routes)}
-                        value={it.route}
-                        readOnly={readOnly}
-                        allowDeselect={false}
-                        onChange={(v) => v && update(i, { route: v })}
-                      />
-                    )}
+                    <Select
+                      size="xs"
+                      mt={4}
+                      aria-label={`Route of ${it.brand}`}
+                      data={opts(routes)}
+                      value={it.route}
+                      readOnly={readOnly}
+                      allowDeselect={false}
+                      onChange={(v) => v && update(i, { route: v })}
+                    />
                   </Table.Td>
                   <Table.Td>
                     <Group gap={4} wrap="nowrap">
@@ -165,6 +163,20 @@ export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{it.qty ?? '–'}</Text>
+                    <NumberInput
+                      size="xs"
+                      mt={4}
+                      w={60}
+                      min={0}
+                      max={12}
+                      hideControls
+                      placeholder="Refill"
+                      aria-label={`Refill months for ${it.brand}`}
+                      title="Refill (months)"
+                      value={it.refillMonths ?? ''}
+                      readOnly={readOnly}
+                      onChange={(v) => update(i, { refillMonths: v === '' || Number(v) === 0 ? undefined : Number(v) })}
+                    />
                   </Table.Td>
                   <Table.Td>
                     {!readOnly && (

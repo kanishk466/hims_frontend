@@ -41,6 +41,8 @@ const pickContent = (n: NoteContent): NoteContent => ({
   advice: n.advice,
   followUpDate: n.followUpDate,
   rx: n.rx,
+  doctorNotes: n.doctorNotes ?? '',
+  confidentialNote: n.confidentialNote ?? '',
 })
 
 function editable(ctx: RequestContext, visitId: string) {

@@ -49,6 +49,20 @@ const optZ = z.strictObject({
   label: z.string().min(1).max(200),
 })
 
+export const TABLE_COLUMN_TYPES = ['text', 'number', 'date', 'select', 'checkbox'] as const
+const tableColumnZ = z.strictObject({
+  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/).refine((k) => k !== 'row', { message: '"row" is reserved' }),
+  label: z.string().min(1).max(100),
+  type: z.enum(TABLE_COLUMN_TYPES),
+  options: z.array(optZ).min(1).optional(),
+})
+const tableRowZ = z.strictObject({
+  value: z.string().min(1).max(100),
+  label: z.string().min(1).max(200),
+  group: z.string().min(1).max(100).optional(),
+})
+export type TableColumn = z.infer<typeof tableColumnZ>
+
 // ---------------------------------------------------------------------------
 // Conditions (showIf)
 // ---------------------------------------------------------------------------
@@ -142,6 +156,17 @@ export const fieldZ = z.discriminatedUnion('type', [
     comment: z.boolean().optional(),
     statusOptions: z.array(optZ).min(2).optional(),
   }),
+  // A grid of rows × typed columns (Doctor Module doc: ADR drug list, immunization chart, diabetic
+  // chart, echo measurements). With `rows`, the rows are fixed (one per row value, optionally under
+  // a group heading such as "6 Weeks"); without, the user adds rows, up to maxRows. The value is
+  // always an array of row objects: { row?: <row value>, <column key>: <cell value> }.
+  z.strictObject({
+    ...commonShape,
+    type: z.literal('table'),
+    columns: z.array(tableColumnZ).min(1).max(12),
+    rows: z.array(tableRowZ).min(1).max(100).optional(),
+    maxRows: z.number().int().min(1).max(200).optional(),
+  }),
   z.strictObject({
     ...commonShape,
     type: z.literal('computed'),
@@ -230,6 +255,16 @@ export const formSchemaZ = z
             if (hasDuplicates(f.rows.map((o) => o.value))) issue([...p, 'rows'], 'duplicate row key')
             if (f.statusOptions && hasDuplicates(f.statusOptions.map((o) => o.value)))
               issue([...p, 'statusOptions'], 'duplicate status value')
+            break
+          case 'table':
+            if (hasDuplicates(f.columns.map((c) => c.key))) issue([...p, 'columns'], 'duplicate column key')
+            f.columns.forEach((c, ci) => {
+              if (c.type === 'select' && !c.options) issue([...p, 'columns', ci, 'options'], 'a select column needs options')
+              if (c.type !== 'select' && c.options) issue([...p, 'columns', ci, 'options'], 'only a select column has options')
+              if (c.options && hasDuplicates(c.options.map((o) => o.value))) issue([...p, 'columns', ci, 'options'], 'duplicate option value')
+            })
+            if (f.rows && hasDuplicates(f.rows.map((r) => r.value))) issue([...p, 'rows'], 'duplicate row key')
+            if (f.rows && f.maxRows !== undefined) issue([...p, 'maxRows'], 'a table with fixed rows has no maxRows')
             break
           case 'computed': {
             const arity = COMPUTED_ARITY[f.fn]
@@ -613,6 +648,33 @@ function valueSchemaFor(field: Field): z.ZodType {
       return z
         .record(z.string(), rowValue)
         .refine((rec) => Object.keys(rec).every((k) => rows.has(k)), { message: 'unknown row key' })
+    }
+    case 'table': {
+      const cell = (c: TableColumn): z.ZodType => {
+        switch (c.type) {
+          case 'text':
+            return z.string()
+          case 'number':
+            return z.number().finite()
+          case 'date':
+            return z.string().refine((s) => parseIsoDate(s) !== null, { message: 'invalid date' })
+          case 'checkbox':
+            return z.boolean()
+          case 'select': {
+            const allowed = new Set((c.options ?? []).map((o) => o.value))
+            return z.string().refine((v) => allowed.has(v), { message: 'not one of the options' })
+          }
+        }
+      }
+      const rowKeys = field.rows ? new Set(field.rows.map((r) => r.value)) : null
+      const rowZ = z.strictObject({
+        row: rowKeys ? z.string().refine((r) => rowKeys.has(r), { message: 'unknown row' }) : z.never().optional(),
+        ...Object.fromEntries(field.columns.map((c) => [c.key, cell(c).nullish()])),
+      })
+      return z
+        .array(rowZ)
+        .max(field.rows ? field.rows.length : (field.maxRows ?? 100), { message: 'too many rows' })
+        .refine((rows) => !rowKeys || new Set(rows.map((r) => (r as { row?: string }).row)).size === rows.length, { message: 'a row appears twice' })
     }
     case 'computed':
       return z.union([z.number().finite(), z.string()])

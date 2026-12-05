@@ -14,6 +14,7 @@ import { usePrescriptionView } from '../opd/queries'
 import { Letterhead } from './Letterhead'
 import type { PageSize } from './pageSizes'
 import { PrintSheet } from './PrintLayout'
+import { vitalsExtraItems } from '@/lib/opd/vitalsExtra'
 
 const UNIT = { D: 'days', W: 'weeks', M: 'months' } as const
 const UNIT_HI = { D: 'दिन', W: 'हफ़्ते', M: 'महीने' } as const
@@ -134,6 +135,7 @@ export function RxPrint() {
                           {it.timing ? ` · ${r.labels.timing[it.timing] ?? it.timing}` : ''}
                           {it.route !== 'PO' ? ` · ${r.labels.route[it.route] ?? it.route}` : ''} · {it.duration} {UNIT[it.durationUnit]}
                           {it.instructions ? ` · ${it.instructions}` : ''}
+                          {it.refillMonths ? ` · Refill: ${it.refillMonths} month${it.refillMonths === 1 ? '' : 's'}` : ''}
                         </div>
                         {hindi && (
                           <div className="hi muted">{[FREQUENCY_HI[it.frequency], it.timing && TIMING_HI[it.timing], `${it.duration} ${UNIT_HI[it.durationUnit]}`].filter(Boolean).join(' · ')}</div>
@@ -213,6 +215,7 @@ function vitalsLine(v: NonNullable<ReturnType<typeof usePrescriptionView>['data'
     v.weightKg != null && `Wt ${v.weightKg} kg`,
     v.bmi != null && `BMI ${v.bmi}`,
     v.sugar != null && `Sugar ${v.sugar}`,
+    ...vitalsExtraItems(v.extra).map(([label, value]) => `${label} ${value}`),
   ].filter(Boolean)
   return parts.length ? `Vitals: ${parts.join(' · ')}` : ''
 }

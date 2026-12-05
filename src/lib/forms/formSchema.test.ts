@@ -21,7 +21,7 @@ import {
  * This file is a verbatim copy. The hash below must match the backend file's SHA-256. If the
  * backend copy changes, copy it again and update the hash in both repos in the same commit.
  */
-const BACKEND_SHA256 = 'aaea3ed68f890b4e41e808191dbabb8d470d6c1724e970a6fe639033ce14c27f'
+const BACKEND_SHA256 = '478d96fd279c7a3439ab0607190d28eb2eda7b0bb54cd05f789e00a4185c8bce'
 
 describe('form DSL parity with the backend copy', () => {
   it('is byte-identical to the backend module', () => {

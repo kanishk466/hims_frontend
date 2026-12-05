@@ -198,6 +198,8 @@ export type CheckInInput = z.infer<typeof checkInInputSchema>
 export const referralInputSchema = z.object({
   toDoctorId: z.string().min(1, 'Choose a doctor'),
   note: z.string().trim().max(200).optional(),
+  urgency: z.enum(['routine', 'urgent']).optional(),
+  impression: z.string().trim().max(500).optional(),
 })
 export type ReferralInput = z.infer<typeof referralInputSchema>
 
@@ -268,6 +270,29 @@ export interface VisitSuggestion {
 
 const num = (min: number, max: number, label: string) => z.number({ error: `Enter ${label}` }).min(min, `${label} looks wrong`).max(max, `${label} looks wrong`).optional()
 
+/** Doctor Module doc, Physical Examination: the readings that are not plain numbers. Labels: src/lib/opd/vitalsExtra.ts. */
+export const MUAC_BANDS = ['red', 'yellow', 'green'] as const
+export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
+export const DANGER_SIGNS = ['unableToDrink', 'vomitsEverything', 'hadConvulsions', 'lethargicOrUnconscious', 'convulsingNow'] as const
+export const HIGH_RISK_SIGNS = ['abnormalAvpu', 'stridorOrUnableToSwallow', 'heartRateAbnormal', 'temperatureAbnormal', 'respiratoryDistress', 'vomitsCannotDrink'] as const
+
+export const vitalsExtraSchema = z.object({
+  gcs: z.number().int().min(3, 'GCS is 3 to 15').max(15, 'GCS is 3 to 15').optional(),
+  muac: z.enum(MUAC_BANDS).optional(),
+  bloodGroup: z.enum(BLOOD_GROUPS).optional(),
+  dangerSigns: z.array(z.enum(DANGER_SIGNS)).optional(),
+  highRiskSigns: z.array(z.enum(HIGH_RISK_SIGNS)).optional(),
+  alcohol: z.boolean().optional(),
+  smoking: z.boolean().optional(),
+  lmp: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date').optional(),
+  lmpUnknown: z.boolean().optional(),
+  pregnant: z.enum(['yes', 'no']).optional(),
+  pregnancyBasis: z.enum(['reported', 'tested']).optional(),
+  vaccination: z.enum(['unknown', 'yes', 'no']).optional(),
+  vaccinationNote: z.string().trim().max(500).optional(),
+})
+export type VitalsExtra = z.infer<typeof vitalsExtraSchema>
+
 export const vitalsInputSchema = z
   .object({
     bpSys: num(50, 260, 'systolic BP'),
@@ -281,9 +306,15 @@ export const vitalsInputSchema = z
     painScore: num(0, 10, 'pain score'),
     sugar: num(20, 700, 'blood sugar'),
     notes: optionalText,
+    extra: vitalsExtraSchema.optional(),
   })
   .refine((v) => v.bpSys === undefined || v.bpDia === undefined || v.bpSys > v.bpDia, { path: ['bpDia'], message: 'Diastolic must be lower than systolic' })
-  .refine((v) => Object.entries(v).some(([k, x]) => k !== 'notes' && x !== undefined), { path: ['bpSys'], message: 'Enter at least one reading' })
+  .refine((v) => Object.entries(v).some(([k, x]) => k !== 'notes' && k !== 'extra' && x !== undefined) || hasExtra(v.extra), { path: ['bpSys'], message: 'Enter at least one reading' })
+
+/** True when any of the extra readings was entered (empty lists and blank text do not count). */
+export function hasExtra(x: VitalsExtra | null | undefined): boolean {
+  return !!x && Object.values(x).some((v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0))
+}
 export type VitalsInput = z.infer<typeof vitalsInputSchema>
 
 export interface Vitals extends VitalsInput {
@@ -318,6 +349,8 @@ export interface RxItem {
   durationUnit: 'D' | 'W' | 'M'
   qty?: number
   instructions?: string
+  /** Doctor Module doc "Refil (In Month)": months the prescription may be refilled. */
+  refillMonths?: number
 }
 
 export interface NoteContent {
@@ -332,6 +365,10 @@ export interface NoteContent {
   advice: string
   followUpDate: string | null
   rx: RxItem[]
+  /** Doctor Module doc "Doctor Notes": working notes, never printed. */
+  doctorNotes?: string
+  /** Doctor Module doc "Confidential Data": only with opd.forms.confidential; never printed. */
+  confidentialNote?: string
 }
 
 export const EMPTY_NOTE: NoteContent = {

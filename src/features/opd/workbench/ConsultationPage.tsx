@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Chip, Collapse, Grid, Group, Loader, Menu, Modal, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Chip, Collapse, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
@@ -12,7 +12,7 @@ import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { addDays, formatDateTime, formatDay, formatTime } from '@/lib/dates'
 import type { NoteContent } from '@/types/opd'
-import { useDoctors, useValueList } from '../../masters/queries'
+import { useDepartments, useDoctors, useValueList } from '../../masters/queries'
 import { useAddAddendum, useCallVisit, useCompleteConsultation, useConsultation, useReferVisit, useSaveNote, useSaveRxTemplate } from '../queries'
 import { DocumentsStrip } from '@/features/forms/DocumentsStrip'
 import { ExamSystemicPanel } from '@/features/forms/ExamSystemicPanel'
@@ -41,7 +41,7 @@ const toYmd = (d: Date | string | null) =>
   d ? (typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : null
 
 function contentOf(n: NoteContent): NoteContent {
-  const { complaints, complaintText, hpi, pastHistory, familyHistory, personalHistory, examination, diagnoses, advice, followUpDate, rx } = n
+  const { complaints, complaintText, hpi, pastHistory, familyHistory, personalHistory, examination, diagnoses, advice, followUpDate, rx, doctorNotes, confidentialNote } = n
   return {
     complaints,
     complaintText,
@@ -54,6 +54,8 @@ function contentOf(n: NoteContent): NoteContent {
     advice,
     followUpDate,
     rx,
+    doctorNotes: doctorNotes ?? '',
+    confidentialNote: confidentialNote ?? '',
   }
 }
 
@@ -451,6 +453,32 @@ function ConsultationView({ c }: { c: Consultation }) {
               </Group>
             </Section>
 
+            <Section title="Doctor notes">
+              <Textarea
+                autosize
+                minRows={2}
+                placeholder="Your own working notes: not printed"
+                aria-label="Doctor notes"
+                value={note.doctorNotes ?? ''}
+                readOnly={!canEdit}
+                onChange={(e) => set('doctorNotes', e.currentTarget.value)}
+              />
+            </Section>
+
+            <Can permission="opd.forms.confidential">
+              <Section title="Confidential data">
+                <Textarea
+                  autosize
+                  minRows={2}
+                  placeholder="Seen only by staff allowed to see confidential data: not printed"
+                  aria-label="Confidential data"
+                  value={note.confidentialNote ?? ''}
+                  readOnly={!canEdit}
+                  onChange={(e) => set('confidentialNote', e.currentTarget.value)}
+                />
+              </Section>
+            </Can>
+
             <Card withBorder radius="md">
               <DocumentsStrip visitId={c.visit.id} patient={c.patient} doctorName={c.visit.doctorName} />
             </Card>
@@ -528,19 +556,26 @@ function Addenda({ c }: { c: Consultation }) {
 
 function ReferModal({ opened, onClose, visitId, currentDoctorId }: { opened: boolean; onClose: () => void; visitId: string; currentDoctorId: string }) {
   const { data: doctors } = useDoctors()
+  const { data: departments } = useDepartments()
+  const [departmentId, setDepartmentId] = useState<string | null>(null)
   const [toDoctorId, setToDoctorId] = useState<string | null>(null)
+  const [urgency, setUrgency] = useState<'routine' | 'urgent'>('routine')
+  const [impression, setImpression] = useState('')
   const [note, setNote] = useState('')
   const refer = useReferVisit()
   const close = () => {
     onClose()
+    setDepartmentId(null)
     setToDoctorId(null)
+    setUrgency('routine')
+    setImpression('')
     setNote('')
     refer.reset()
   }
   const submit = () => {
     if (!toDoctorId) return
     refer.mutate(
-      { id: visitId, input: { toDoctorId, note: note.trim() || undefined } },
+      { id: visitId, input: { toDoctorId, urgency, impression: impression.trim() || undefined, note: note.trim() || undefined } },
       {
         onSuccess: (v) => {
           notifySaved(`Referred to a new token ${v.token} with ${v.doctorName}`)
@@ -557,15 +592,40 @@ function ReferModal({ opened, onClose, visitId, currentDoctorId }: { opened: boo
           Creates a new, free token for the other doctor today, linked to this visit. Your notes and prescription for this visit are unaffected.
         </Text>
         <Select
+          label="Department"
+          placeholder="All departments"
+          clearable
+          data={(departments ?? []).filter((d) => d.type === 'clinical' && d.active).map((d) => ({ value: d.id, label: d.name }))}
+          value={departmentId}
+          onChange={(d) => {
+            setDepartmentId(d)
+            setToDoctorId(null)
+          }}
+        />
+        <Select
           label="Refer to"
           placeholder="Choose a doctor"
           data-autofocus
           searchable
-          data={(doctors ?? []).filter((d) => d.id !== currentDoctorId).map((d) => ({ value: d.id, label: d.name }))}
+          data={(doctors ?? []).filter((d) => d.id !== currentDoctorId && (!departmentId || d.departmentId === departmentId)).map((d) => ({ value: d.id, label: d.name }))}
           value={toDoctorId}
           onChange={setToDoctorId}
         />
-        <Textarea label="Note (optional)" placeholder="Reason for the referral" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={2} maxLength={200} />
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            Referral type
+          </Text>
+          <SegmentedControl
+            data={[
+              { value: 'routine', label: 'Routine' },
+              { value: 'urgent', label: 'Urgent: front of the queue' },
+            ]}
+            value={urgency}
+            onChange={(u) => setUrgency(u as 'routine' | 'urgent')}
+          />
+        </Stack>
+        <Textarea label="Impression / diagnosis (optional)" value={impression} onChange={(e) => setImpression(e.currentTarget.value)} autosize minRows={2} maxLength={500} />
+        <Textarea label="Remarks (optional)" placeholder="Reason for the referral" value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={2} maxLength={200} />
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>
             Cancel

@@ -2,6 +2,7 @@ import { Alert, Badge, Card, Divider, Group, Stack, Text } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import type { Consultation } from '@/api/emr'
 import { formatDay, formatTime } from '@/lib/dates'
+import { vitalsExtraItems } from '@/lib/opd/vitalsExtra'
 import { vitalFlags } from '@/lib/opd/vitals'
 import { useValueList } from '../../masters/queries'
 import { patientAgeSex, yearsSince } from '../format'
@@ -80,6 +81,9 @@ export function PatientSummary({ c }: { c: Consultation }) {
               <Line key={l.key} label={l.label} value={`${vitals[l.key]} ${l.unit}`} bad={flagged.has(l.key)} />
             ))}
             {vitals.bmi != null && <Line label="BMI" value={String(vitals.bmi)} bad={flagged.has('bmi')} />}
+            {vitalsExtraItems(vitals.extra).map(([label, value]) => (
+              <Line key={label} label={label} value={value} bad={label === 'Danger signs' || label === 'High-risk signs'} />
+            ))}
             {flags.length > 0 && (
               <Text size="xs" c="red" mt={4}>
                 {[...new Set(flags.map((f) => f.text))].join(' · ')}

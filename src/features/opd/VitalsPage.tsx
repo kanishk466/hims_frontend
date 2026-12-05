@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Grid, Group, NumberInput, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, Divider, Grid, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
@@ -9,7 +9,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatTime, todayIST } from '@/lib/dates'
 import { bmi, vitalFlags } from '@/lib/opd/vitals'
-import type { Vitals, VitalsInput, VisitRow } from '@/types/opd'
+import { DANGER_SIGN_LABELS, HIGH_RISK_SIGN_LABELS, MUAC_LABELS } from '@/lib/opd/vitalsExtra'
+import { BLOOD_GROUPS, type Vitals, type VitalsExtra, type VitalsInput, type VisitRow } from '@/types/opd'
 import { useDoctors } from '../masters/queries'
 import { yearsSince } from './format'
 import { PatientBadge } from './PatientBadge'
@@ -120,7 +121,7 @@ function VitalsForm({ visit, onSaved }: { visit: VisitRow; onSaved: () => void }
 function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existing: Vitals | null; onSaved: () => void }) {
   const save = useSaveVitals()
   const canEdit = useCan(existing ? 'opd.vitals.edit' : 'opd.vitals.create')
-  const [v, setV] = useState<Partial<VitalsInput>>(() => (existing ? { ...existing } : {}))
+  const [v, setV] = useState<Partial<VitalsInput>>(() => (existing ? editableVitals(existing) : {}))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const age = yearsSince(visit.patient.dob, todayIST())
   const b = bmi(v.weightKg, v.heightCm)
@@ -194,6 +195,13 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
             </Grid.Col>
           </Grid>
           <TextInput label="Notes" placeholder="e.g. Patient anxious, BP repeated after 5 minutes" value={v.notes ?? ''} onChange={(e) => setV((s) => ({ ...s, notes: e.currentTarget.value }))} readOnly={!canEdit} />
+          <ExtraVitals
+            value={v.extra ?? {}}
+            onChange={(extra) => setV((s) => ({ ...s, extra }))}
+            female={visit.patient.gender === 'F'}
+            readOnly={!canEdit}
+            errors={errors}
+          />
           {flags.length > 0 && (
             <Alert color="orange" icon={<IconAlertTriangle />} p="xs">
               Out of range: {[...new Set(flags.map((f) => f.text))].join(', ')}. The doctor will see these highlighted.
@@ -217,5 +225,83 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
         </Stack>
       </form>
     </Card>
+  )
+}
+
+/**
+ * BUG-074: the API sends null for a reading that was not taken. The form keeps only the fields it
+ * edits, with nulls dropped, so a correction sends back "not taken" rather than null.
+ */
+function editableVitals(saved: Vitals): Partial<VitalsInput> {
+  const out: Partial<VitalsInput> = {}
+  for (const f of FIELDS) {
+    const x = saved[f.key]
+    if (x !== null && x !== undefined) (out as Record<string, unknown>)[f.key] = x
+  }
+  if (saved.notes) out.notes = saved.notes
+  if (saved.extra) out.extra = saved.extra
+  return out
+}
+
+const yesNoData = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+]
+
+/** Doctor Module doc, Physical Examination: GCS, MUAC, blood group, signs, habits, LMP, pregnancy, vaccination. */
+function ExtraVitals({ value: x, onChange, female, readOnly, errors }: { value: VitalsExtra; onChange: (x: VitalsExtra) => void; female: boolean; readOnly: boolean; errors: Record<string, string> }) {
+  const set = (patch: Partial<VitalsExtra>) => onChange({ ...x, ...patch })
+  const bool = (b: boolean | undefined) => (b === undefined ? '' : b ? 'yes' : 'no')
+  return (
+    <Stack gap="sm">
+      <Divider label="More readings" labelPosition="left" />
+      <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="sm">
+        <NumberInput label="GCS" suffix=" /15" hideControls min={3} max={15} value={x.gcs ?? ''} onChange={(n) => set({ gcs: n === '' ? undefined : Number(n) })} error={errors['extra.gcs']} readOnly={readOnly} />
+        <Select label="MUAC" placeholder="Not measured" clearable data={Object.entries(MUAC_LABELS).map(([value, label]) => ({ value, label }))} value={x.muac ?? null} onChange={(m) => set({ muac: (m ?? undefined) as VitalsExtra['muac'] })} readOnly={readOnly} />
+        <Select label="Blood group" placeholder="Not known" clearable data={[...BLOOD_GROUPS]} value={x.bloodGroup ?? null} onChange={(b) => set({ bloodGroup: (b ?? undefined) as VitalsExtra['bloodGroup'] })} readOnly={readOnly} />
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>Alcohol</Text>
+          <SegmentedControl size="xs" data={yesNoData} value={bool(x.alcohol)} onChange={(a) => set({ alcohol: a === 'yes' })} readOnly={readOnly} />
+        </Stack>
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>Smoking</Text>
+          <SegmentedControl size="xs" data={yesNoData} value={bool(x.smoking)} onChange={(a) => set({ smoking: a === 'yes' })} readOnly={readOnly} />
+        </Stack>
+      </SimpleGrid>
+      <Checkbox.Group label="Danger signs" value={x.dangerSigns ?? []} onChange={(d) => set({ dangerSigns: d as VitalsExtra['dangerSigns'] })} readOnly={readOnly}>
+        <Group gap="md" mt={4}>
+          {Object.entries(DANGER_SIGN_LABELS).map(([value, label]) => (
+            <Checkbox key={value} value={value} label={label} />
+          ))}
+        </Group>
+      </Checkbox.Group>
+      <Checkbox.Group label="High-risk signs" value={x.highRiskSigns ?? []} onChange={(d) => set({ highRiskSigns: d as VitalsExtra['highRiskSigns'] })} readOnly={readOnly}>
+        <Group gap="md" mt={4}>
+          {Object.entries(HIGH_RISK_SIGN_LABELS).map(([value, label]) => (
+            <Checkbox key={value} value={value} label={label} />
+          ))}
+        </Group>
+      </Checkbox.Group>
+      {female && (
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+          <Stack gap={4}>
+            <TextInput type="date" label="Last menstrual period" value={x.lmp ?? ''} disabled={x.lmpUnknown} onChange={(e) => set({ lmp: e.currentTarget.value || undefined })} error={errors['extra.lmp']} readOnly={readOnly} />
+            <Checkbox size="xs" label="Unknown" checked={!!x.lmpUnknown} onChange={(e) => set({ lmpUnknown: e.currentTarget.checked || undefined, lmp: e.currentTarget.checked ? undefined : x.lmp })} readOnly={readOnly} />
+          </Stack>
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>Pregnant</Text>
+            <SegmentedControl size="xs" data={yesNoData} value={x.pregnant ?? ''} onChange={(p) => set({ pregnant: p as VitalsExtra['pregnant'] })} readOnly={readOnly} />
+          </Stack>
+          <Select label="Pregnancy" placeholder="Reported or tested" clearable data={[{ value: 'reported', label: 'Reported' }, { value: 'tested', label: 'Tested' }]} value={x.pregnancyBasis ?? null} onChange={(b) => set({ pregnancyBasis: (b ?? undefined) as VitalsExtra['pregnancyBasis'] })} readOnly={readOnly} />
+        </SimpleGrid>
+      )}
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>Vaccinations up to date</Text>
+          <SegmentedControl size="xs" data={[{ value: 'unknown', label: 'Unknown' }, ...yesNoData]} value={x.vaccination ?? ''} onChange={(a) => set({ vaccination: a as VitalsExtra['vaccination'] })} readOnly={readOnly} />
+        </Stack>
+        <TextInput label="Vaccination note" placeholder="e.g. Booster due" value={x.vaccinationNote ?? ''} onChange={(e) => set({ vaccinationNote: e.currentTarget.value || undefined })} readOnly={readOnly} />
+      </SimpleGrid>
+    </Stack>
   )
 }
