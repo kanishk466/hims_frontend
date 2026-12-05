@@ -216,7 +216,7 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
             )}
             {preview.alreadyToday && (
               <Alert color="orange" icon={<IconAlertTriangle />}>
-                Already seen today{preview.alreadyTodayAt ? ` at ${formatTime(preview.alreadyTodayAt)}` : ''} with this doctor. Complete or cancel that visit before checking in again.
+                Already checked in today{preview.alreadyTodayAt ? ` at ${formatTime(preview.alreadyTodayAt)}` : ''} with this doctor. Complete or cancel that visit before checking in again.
               </Alert>
             )}
             <Card bg="gray.0" radius="md" p="sm">

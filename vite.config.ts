@@ -13,5 +13,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Browser smoke tests (e2e/, Playwright against a real backend) run with npm run test:smoke.
+    exclude: ['**/node_modules/**', 'e2e/**'],
   },
 })

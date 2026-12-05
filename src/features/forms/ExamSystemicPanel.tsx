@@ -58,16 +58,16 @@ export function VitalsSummary({ vitals }: { vitals: Vitals | null }) {
   if (!vitals) return <Text size="sm" c="dimmed">No vitals recorded for this visit.</Text>
 
   const items: [string, string | undefined][] = [
-    ['BP', vitals.bpSys !== undefined && vitals.bpDia !== undefined ? `${vitals.bpSys}/${vitals.bpDia} mmHg` : undefined],
-    ['Pulse', vitals.pulse !== undefined ? `${vitals.pulse} /min` : undefined],
-    ['Temp', vitals.tempF !== undefined ? `${vitals.tempF} °F` : undefined],
-    ['SpO2', vitals.spo2 !== undefined ? `${vitals.spo2}%` : undefined],
-    ['RR', vitals.rr !== undefined ? `${vitals.rr} /min` : undefined],
-    ['Weight', vitals.weightKg !== undefined ? `${vitals.weightKg} kg` : undefined],
-    ['Height', vitals.heightCm !== undefined ? `${vitals.heightCm} cm` : undefined],
-    ['BMI', vitals.bmi !== undefined ? String(vitals.bmi) : undefined],
-    ['Pain', vitals.painScore !== undefined ? `${vitals.painScore}/10` : undefined],
-    ['Sugar', vitals.sugar !== undefined ? `${vitals.sugar} mg/dL` : undefined],
+    ['BP', vitals.bpSys != null && vitals.bpDia != null ? `${vitals.bpSys}/${vitals.bpDia} mmHg` : undefined],
+    ['Pulse', vitals.pulse != null ? `${vitals.pulse} /min` : undefined],
+    ['Temp', vitals.tempF != null ? `${vitals.tempF} °F` : undefined],
+    ['SpO2', vitals.spo2 != null ? `${vitals.spo2}%` : undefined],
+    ['RR', vitals.rr != null ? `${vitals.rr} /min` : undefined],
+    ['Weight', vitals.weightKg != null ? `${vitals.weightKg} kg` : undefined],
+    ['Height', vitals.heightCm != null ? `${vitals.heightCm} cm` : undefined],
+    ['BMI', vitals.bmi != null ? String(vitals.bmi) : undefined],
+    ['Pain', vitals.painScore != null ? `${vitals.painScore}/10` : undefined],
+    ['Sugar', vitals.sugar != null ? `${vitals.sugar} mg/dL` : undefined],
   ]
   const shown = items.filter((x): x is [string, string] => x[1] !== undefined)
 

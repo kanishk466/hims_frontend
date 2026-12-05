@@ -75,11 +75,11 @@ export function PatientSummary({ c }: { c: Consultation }) {
           </Text>
         ) : (
           <Stack gap={2} mt={6}>
-            {vitals.bpSys !== undefined && <Line label="BP" value={`${vitals.bpSys}/${vitals.bpDia ?? '–'} mmHg`} bad={flagged.has('bpSys') || flagged.has('bpDia')} />}
-            {VITAL_LINES.filter((l) => vitals[l.key] !== undefined).map((l) => (
+            {vitals.bpSys != null && <Line label="BP" value={`${vitals.bpSys}/${vitals.bpDia ?? '–'} mmHg`} bad={flagged.has('bpSys') || flagged.has('bpDia')} />}
+            {VITAL_LINES.filter((l) => vitals[l.key] != null).map((l) => (
               <Line key={l.key} label={l.label} value={`${vitals[l.key]} ${l.unit}`} bad={flagged.has(l.key)} />
             ))}
-            {vitals.bmi !== undefined && <Line label="BMI" value={String(vitals.bmi)} bad={flagged.has('bmi')} />}
+            {vitals.bmi != null && <Line label="BMI" value={String(vitals.bmi)} bad={flagged.has('bmi')} />}
             {flags.length > 0 && (
               <Text size="xs" c="red" mt={4}>
                 {[...new Set(flags.map((f) => f.text))].join(' · ')}

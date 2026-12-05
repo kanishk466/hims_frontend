@@ -34,7 +34,7 @@ export function SchedulesPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Schedules" subtitle="When each doctor sees OPD patients, and when they are away. Appointments (build step 5) are booked into these slots." />
+      <PageHeader title="Schedules" subtitle="When each doctor sees OPD patients, and when they are away. Appointments are booked into these slots." />
       <Tabs value={tab} onChange={(v) => set('tab', v === 'timings' ? null : v)} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="timings">Weekly timings</Tabs.Tab>

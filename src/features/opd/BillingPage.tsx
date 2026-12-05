@@ -935,6 +935,8 @@ function PayLaterModal({ bill, onClose }: { bill: BillView; onClose: () => void 
 
 function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
   const { data: reasons } = useValueList('cancelReason')
+  const { data: modeList } = useValueList('paymentMode')
+  const modeLabel = (m: string) => modeList?.find((x) => x.code === m)?.label ?? m
   const cancel = useCancelBill()
   const [reason, setReason] = useState<string | null>(null)
   // BUG-049: a bill from an earlier day corrects a closed period, so it needs a second
@@ -992,7 +994,7 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
         {bill.paidPaise > 0 && (
           <Radio.Group value={refundTo} onChange={(v) => setRefundTo(v as 'original' | 'cash' | 'advance')} label={`${formatINR(bill.paidPaise)} was already paid — where should it go?`}>
             <Group mt={4}>
-              {paidModes.length > 0 && <Radio value="original" label={`Refund by ${paidModes.join(' / ')} (the mode it was paid in)`} />}
+              {paidModes.length > 0 && <Radio value="original" label={`Refund by ${paidModes.map(modeLabel).join(' / ')} (the mode it was paid in)`} />}
               <Radio value="cash" label="Refund in cash (a refund receipt)" />
               <Radio value="advance" label="Patient's advance (no cash moves)" />
             </Group>

@@ -206,13 +206,13 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
 function vitalsLine(v: NonNullable<ReturnType<typeof usePrescriptionView>['data']>['vitals']): string {
   if (!v) return ''
   const parts = [
-    v.bpSys !== undefined && `BP ${v.bpSys}/${v.bpDia ?? '–'}`,
-    v.pulse !== undefined && `Pulse ${v.pulse}`,
-    v.tempF !== undefined && `Temp ${v.tempF}°F`,
-    v.spo2 !== undefined && `SpO₂ ${v.spo2}%`,
-    v.weightKg !== undefined && `Wt ${v.weightKg} kg`,
-    v.bmi !== undefined && `BMI ${v.bmi}`,
-    v.sugar !== undefined && `Sugar ${v.sugar}`,
+    v.bpSys != null && `BP ${v.bpSys}/${v.bpDia ?? '–'}`,
+    v.pulse != null && `Pulse ${v.pulse}`,
+    v.tempF != null && `Temp ${v.tempF}°F`,
+    v.spo2 != null && `SpO₂ ${v.spo2}%`,
+    v.weightKg != null && `Wt ${v.weightKg} kg`,
+    v.bmi != null && `BMI ${v.bmi}`,
+    v.sugar != null && `Sugar ${v.sugar}`,
   ].filter(Boolean)
   return parts.length ? `Vitals: ${parts.join(' · ')}` : ''
 }

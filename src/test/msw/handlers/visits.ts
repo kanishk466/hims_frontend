@@ -118,7 +118,7 @@ export const visitsHandlers: HttpHandler[] = [
         if (panel.requirements.priorApproval && !data.panelApprovalNo) throw new ApiError(400, 'approval', `${panel.name} needs a prior-approval number.`, { panelApprovalNo: 'Enter the approval number' })
       }
       const dup = ctx.db.visits.find((v) => v.clinicId === clinicId && v.patientId === data.patientId && v.doctorId === data.doctorId && v.date === today && !['cancelled', 'noShow', 'completed'].includes(v.status))
-      if (dup) throw new ApiError(409, 'already_checked_in', `Already seen today at ${formatTime(dup.checkedInAt)} with ${doctor.name} (token ${dup.token}). Complete or cancel that visit first.`)
+      if (dup) throw new ApiError(409, 'already_checked_in', `Already checked in today at ${formatTime(dup.checkedInAt)} with ${doctor.name} (token ${dup.token}). Complete or cancel that visit first.`)
 
       let priority = false
       if (data.appointmentId) {

@@ -26,3 +26,7 @@ dist-ssr
 
 # git bundles used to hand over commits
 *.bundle
+
+# Playwright smoke test output
+test-results
+playwright-report
