@@ -1,7 +1,8 @@
-import { createTheme } from '@mantine/core'
+import { createTheme, type MantineThemeOverride } from '@mantine/core'
+import { CUSTOM_COLOR_KEY, DEFAULT_PRIMARY_COLOR, shadesFromHex } from './appearance'
 
-export const theme = createTheme({
-  primaryColor: 'teal',
+/** Everything except the accent color, which the user picks in Appearance. */
+const overrides: MantineThemeOverride = {
   defaultRadius: 'md',
   fontFamily: 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif',
   headings: { fontWeight: '650' },
@@ -9,4 +10,15 @@ export const theme = createTheme({
     Button: { defaultProps: { size: 'sm' } },
     TextInput: { defaultProps: { size: 'sm' } },
   },
-})
+}
+
+/** The app theme for the given primary color; a custom hex color gets a generated `brand` scale. */
+export function createAppTheme(primaryColor: string = DEFAULT_PRIMARY_COLOR, customColor?: string) {
+  return createTheme({
+    ...overrides,
+    primaryColor,
+    ...(primaryColor === CUSTOM_COLOR_KEY && customColor ? { colors: { [CUSTOM_COLOR_KEY]: shadesFromHex(customColor) } } : {}),
+  })
+}
+
+export const theme = createAppTheme()

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { setViewAs } from '@/api/client'
+import { useAppearanceStore } from '@/app/appearanceStore'
 import { useSessionStore } from '@/auth/sessionStore'
 import { useTourStore } from '@/features/tour/tourStore'
 import { _unloadDb } from '@/mock/db'
@@ -46,6 +47,7 @@ beforeEach(() => {
   // (unmounting doesn't reset them), so a tour an earlier test auto-started —
   // or left open — must be closed here or it leaks into the next test.
   useTourStore.getState().close()
+  useAppearanceStore.getState().reset()
   setViewAs(null)
 })
 afterEach(() => cleanup())

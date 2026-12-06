@@ -1,10 +1,11 @@
-import { Avatar, Burger, Group, Kbd, Menu, Text, UnstyledButton } from '@mantine/core'
+import { Avatar, Burger, Group, Kbd, Menu, Text, UnstyledButton, useMantineTheme } from '@mantine/core'
 import { spotlight } from '@mantine/spotlight'
-import { IconChecklist, IconChevronDown, IconEyeOff, IconKey, IconLogout, IconMapRoute, IconSearch, IconShieldLock, IconSwitchHorizontal } from '@tabler/icons-react'
+import { IconChecklist, IconChevronDown, IconEyeOff, IconKey, IconLogout, IconMapRoute, IconPalette, IconSearch, IconShieldLock, IconSwitchHorizontal } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogout, useSession, useStopPreview } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
+import { AppearanceModal } from '@/features/account/AppearanceModal'
 import { MfaSettingsModal } from '@/features/account/MfaSettingsModal'
 import { useShowGettingStarted } from '@/features/gettingStarted/queries'
 import { useTourStore } from '@/features/tour/tourStore'
@@ -18,10 +19,12 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
   const stopPreview = useStopPreview()
   const navigate = useNavigate()
   const now = useNow()
+  const theme = useMantineTheme()
   const startTour = useTourStore((s) => s.start)
   const canSetup = useCan('admin.setup.edit')
   const showGettingStarted = useShowGettingStarted()
   const [mfaOpen, setMfaOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
   if (!session) return null
 
   // Explicit logout lands on the login page with no "return to" page, so the next user starts at their home.
@@ -36,7 +39,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
         <Burger opened={navOpened} onClick={toggleNav} hiddenFrom="sm" size="sm" aria-label="Toggle menu" />
-        <Text fw={700} size="lg" c="teal.8">
+        <Text fw={700} size="lg" c={`${theme.primaryColor}.8`}>
           {session.clinic?.name ?? 'HMS Platform'}
         </Text>
         {session.clinic && (
@@ -81,7 +84,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
           <Menu.Target>
             <UnstyledButton aria-label="User menu" data-tour="user-menu">
               <Group gap={8} wrap="nowrap">
-                <Avatar color="teal" radius="xl" size={34}>
+                <Avatar color={theme.primaryColor} radius="xl" size={34}>
                   {initials(session.user.name)}
                 </Avatar>
                 <div style={{ lineHeight: 1.2 }}>
@@ -130,6 +133,9 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
             <Menu.Item leftSection={<IconKey size={16} />} onClick={() => navigate('/account/change-password')}>
               Change password
             </Menu.Item>
+            <Menu.Item leftSection={<IconPalette size={16} />} onClick={() => setAppearanceOpen(true)}>
+              Appearance
+            </Menu.Item>
             <Menu.Divider />
             <Menu.Item leftSection={<IconSwitchHorizontal size={16} />} onClick={() => leave('/login/demo')}>
               Switch user
@@ -142,6 +148,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
         </Menu>
       </Group>
       {mfaOpen && <MfaSettingsModal onClose={() => setMfaOpen(false)} />}
+      {appearanceOpen && <AppearanceModal onClose={() => setAppearanceOpen(false)} />}
     </Group>
   )
 }
