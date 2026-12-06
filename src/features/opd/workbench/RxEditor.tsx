@@ -70,7 +70,7 @@ export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
             {value.map((it, i) => {
               const bad = alerts.some((a) => a.drugId === it.drugId && a.kind === 'allergy')
               return (
-                <Table.Tr key={`${it.drugId}-${i}`} bg={bad ? 'red.0' : undefined}>
+                <Table.Tr key={`${it.drugId}-${i}`} bg={bad ? 'var(--mantine-color-red-light)' : undefined}>
                   <Table.Td>
                     <Text size="sm" fw={600}>
                       {it.brand}{' '}

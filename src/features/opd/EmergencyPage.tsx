@@ -251,7 +251,7 @@ function EmergencyForm({ doctors, defaultDoctorId, onDone }: { doctors: { id: st
           />
           <Controller control={control} name="isMlc" render={({ field: f }) => <Switch label="Medico-legal case (MLC)" description="Accident, assault, burns, poisoning, unknown cause… MLC visits can never be cancelled." checked={f.value} onChange={(ev) => f.onChange(ev.currentTarget.checked)} color="red" />} />
           {isMlc && (
-            <Card withBorder bg="red.0" p="sm">
+            <Card withBorder bg="var(--mantine-color-red-light)" p="sm">
               <Stack gap="xs">
                 <TextInput label="Police station" withAsterisk {...field('policeStation')} error={e.policeStation?.message} />
                 <Group grow align="flex-start">

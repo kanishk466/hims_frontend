@@ -40,7 +40,7 @@ export function InvitePage() {
   )
 
   return (
-    <Center mih="100vh" bg="gray.0" p="md">
+    <Center mih="100vh" bg="var(--app-page-bg)" p="md">
       <Paper withBorder radius="md" p="xl" w={440} maw="100%">
         {invite.isPending && (
           <Center py="xl">

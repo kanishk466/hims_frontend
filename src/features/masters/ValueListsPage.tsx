@@ -39,7 +39,7 @@ export function ValueListsPage() {
                         aria-current={active ? 'true' : undefined}
                         px={10}
                         py={6}
-                        style={{ borderRadius: 6, background: active ? 'var(--mantine-color-teal-0)' : undefined }}
+                        style={{ borderRadius: 6, background: active ? 'var(--mantine-primary-color-light)' : undefined }}
                       >
                         <Group justify="space-between" wrap="nowrap">
                           <Text size="sm" fw={active ? 700 : 400}>

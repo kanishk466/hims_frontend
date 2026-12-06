@@ -71,7 +71,7 @@ function EnrollStep({ mfaToken, from }: { mfaToken: string; from: string }) {
         <Alert color="teal" variant="light" icon={<IconCheck size={16} />} title="Two-factor authentication is on">
           <Text size="sm">Save these recovery codes somewhere safe — if you lose your phone, each one signs you in once instead of a 6-digit code. They will not be shown again.</Text>
         </Alert>
-        <Paper withBorder radius="sm" p="sm" bg="gray.0">
+        <Paper withBorder radius="sm" p="sm" bg="var(--app-subtle-bg)">
           <List size="sm" spacing={4} ff="monospace" center={false}>
             {recoveryCodes.map((code) => (
               <List.Item key={code}>{code}</List.Item>

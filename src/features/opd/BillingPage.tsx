@@ -107,7 +107,7 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
           ? bills?.rows
               .filter((b) => matchesText(q, b.patientName, b.uhid, b.billNo))
               .map((b) => (
-                <UnstyledButton key={b.id} onClick={() => onSelect(b.visitId)} px="sm" py={8} style={{ borderTop: '1px solid var(--mantine-color-gray-2)', background: selected === b.visitId ? 'var(--mantine-color-teal-0)' : undefined }}>
+                <UnstyledButton key={b.id} onClick={() => onSelect(b.visitId)} px="sm" py={8} style={{ borderTop: '1px solid var(--app-divider)', background: selected === b.visitId ? 'var(--mantine-primary-color-light)' : undefined }}>
                   <Group justify="space-between" wrap="nowrap">
                     <div>
                       <Text size="sm" fw={500}>
@@ -127,7 +127,7 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
                 </UnstyledButton>
               ))
           : rows.map((v) => (
-              <UnstyledButton key={v.id} onClick={() => onSelect(v.id)} px="sm" py={8} style={{ borderTop: '1px solid var(--mantine-color-gray-2)', background: selected === v.id ? 'var(--mantine-color-teal-0)' : undefined }}>
+              <UnstyledButton key={v.id} onClick={() => onSelect(v.id)} px="sm" py={8} style={{ borderTop: '1px solid var(--app-divider)', background: selected === v.id ? 'var(--mantine-primary-color-light)' : undefined }}>
                 <Group justify="space-between" wrap="nowrap">
                   <Group gap="sm" wrap="nowrap">
                     <Text fw={700} w={26} ta="right">
@@ -359,7 +359,7 @@ function SendReceiptModal({ bill, onClose }: { bill: BillView; onClose: () => vo
             <Text size="sm" c="dimmed">
               Sent to {sent.to} by {sent.channel === 'sms' ? 'SMS' : 'WhatsApp'} (simulated — nothing actually left this app):
             </Text>
-            <Text size="sm" p="sm" bg="gray.0" style={{ borderRadius: 8 }}>
+            <Text size="sm" p="sm" bg="var(--app-subtle-bg)" style={{ borderRadius: 8 }}>
               {sent.body}
             </Text>
             <Group justify="flex-end">

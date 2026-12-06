@@ -526,7 +526,7 @@ function PriceCheckTab() {
                       </Table.Thead>
                       <Table.Tbody>
                         {price.candidates.map((c) => (
-                          <Table.Tr key={c.id} bg={c.id === price.tariffId ? 'teal.0' : undefined} fw={c.id === price.tariffId ? 600 : undefined}>
+                          <Table.Tr key={c.id} bg={c.id === price.tariffId ? 'var(--mantine-primary-color-light)' : undefined} fw={c.id === price.tariffId ? 600 : undefined}>
                             <Table.Td>{c.doctorName ?? 'any'}</Table.Td>
                             <Table.Td>{c.payerName ?? 'any'}</Table.Td>
                             <Table.Td>{c.visitTypeLabel ?? 'any'}</Table.Td>

@@ -15,7 +15,7 @@ export function PreviewBanner() {
   }
   return (
     <Paper
-      bg="orange.1"
+      bg="var(--mantine-color-orange-light)"
       px="md"
       py={8}
       radius={0}

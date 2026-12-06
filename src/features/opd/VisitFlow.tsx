@@ -18,10 +18,10 @@ const TARGET: Record<FlowStepKey, { permission: Permission; to: (v: VisitRow) =>
 }
 
 const COLORS: Record<FlowStep['state'], { bg: string; fg: string; border: string }> = {
-  done: { bg: 'var(--mantine-color-teal-0)', fg: 'var(--mantine-color-teal-8)', border: 'var(--mantine-color-teal-3)' },
+  done: { bg: 'var(--mantine-primary-color-light)', fg: 'var(--mantine-primary-color-light-color)', border: 'var(--mantine-primary-color-light-hover)' },
   current: { bg: 'var(--mantine-color-orange-6)', fg: 'white', border: 'var(--mantine-color-orange-6)' },
-  todo: { bg: 'white', fg: 'var(--mantine-color-gray-6)', border: 'var(--mantine-color-gray-3)' },
-  skipped: { bg: 'var(--mantine-color-gray-0)', fg: 'var(--mantine-color-gray-5)', border: 'var(--mantine-color-gray-3)' },
+  todo: { bg: 'var(--mantine-color-body)', fg: 'var(--mantine-color-dimmed)', border: 'var(--mantine-color-default-border)' },
+  skipped: { bg: 'var(--app-subtle-bg)', fg: 'var(--mantine-color-dimmed)', border: 'var(--mantine-color-default-border)' },
 }
 
 const STATE_WORD: Record<FlowStep['state'], string> = { done: 'done', current: 'next', todo: 'not yet', skipped: 'skipped' }

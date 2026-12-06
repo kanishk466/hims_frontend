@@ -68,7 +68,7 @@ export function PatientPicker({ onPick, onRegister, autoFocus, placeholder = 'UH
                   onMouseEnter={() => setActive(i)}
                   px="sm"
                   py={8}
-                  style={{ background: i === active ? 'var(--mantine-color-teal-0)' : undefined, borderBottom: '1px solid var(--mantine-color-gray-1)' }}
+                  style={{ background: i === active ? 'var(--mantine-primary-color-light)' : undefined, borderBottom: '1px solid var(--app-divider)' }}
                 >
                   <Group justify="space-between" wrap="nowrap">
                     <PatientBadge patient={p} />

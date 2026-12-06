@@ -62,7 +62,7 @@ export function RolesPage() {
                     onClick={() => select(r.id)}
                     aria-current={active ? 'true' : undefined}
                     p={10}
-                    style={{ borderRadius: 8, background: active ? 'var(--mantine-color-teal-0)' : undefined, opacity: r.active ? 1 : 0.55 }}
+                    style={{ borderRadius: 8, background: active ? 'var(--mantine-primary-color-light)' : undefined, opacity: r.active ? 1 : 0.55 }}
                   >
                     <Group justify="space-between" wrap="nowrap" gap="xs">
                       <div style={{ minWidth: 0 }}>

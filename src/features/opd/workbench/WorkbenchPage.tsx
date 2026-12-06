@@ -85,7 +85,7 @@ export function WorkbenchPage() {
         }
       />
       {doctorId && (
-        <Card withBorder radius="md" bg={inside ? 'orange.0' : undefined}>
+        <Card withBorder radius="md" bg={inside ? 'var(--mantine-color-orange-light)' : undefined}>
           <Group justify="space-between">
             {inside ? (
               <Group>

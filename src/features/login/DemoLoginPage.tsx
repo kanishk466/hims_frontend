@@ -51,7 +51,7 @@ export function DemoLoginPage() {
   }
 
   return (
-    <Center mih="100vh" bg="gray.0" py="xl">
+    <Center mih="100vh" bg="var(--app-page-bg)" py="xl">
       <Container size={980} w="100%">
         <Stack gap="lg">
           <Anchor component={Link} to="/login" state={location.state} size="sm" w="fit-content">
@@ -138,7 +138,7 @@ export function DemoLoginPage() {
               <Table highlightOnHover verticalSpacing={6}>
                 <Table.Tbody>
                   {[...byClinic.entries()].flatMap(([clinic, list]) => [
-                    <Table.Tr key={`h-${clinic}`} bg="gray.0">
+                    <Table.Tr key={`h-${clinic}`} bg="var(--app-subtle-bg)">
                       <Table.Td colSpan={3}>
                         <Text size="xs" fw={700} c="dimmed" tt="uppercase">
                           {clinic}

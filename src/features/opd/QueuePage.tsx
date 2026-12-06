@@ -91,7 +91,7 @@ function DoctorQueue({ doctorId, rows }: { doctorId: string; rows: VisitRow[] })
           </Button>
         )}
       </Group>
-      <Group gap="sm" mb="xs" p="xs" bg={inside ? 'orange.0' : 'gray.0'} style={{ borderRadius: 8 }}>
+      <Group gap="sm" mb="xs" p="xs" bg={inside ? 'var(--mantine-color-orange-light)' : 'var(--app-subtle-bg)'} style={{ borderRadius: 8 }}>
         <Text size="sm" c="dimmed" w={110}>
           In the room
         </Text>
@@ -136,7 +136,7 @@ function QueueRow({ v }: { v: VisitRow }) {
   const ok = (m: string) => ({ onSuccess: () => notifySaved(m), onError: (e: unknown) => showApiError(e) })
 
   return (
-    <Group justify="space-between" wrap="nowrap" py={4} px="xs" style={{ borderBottom: '1px solid var(--mantine-color-gray-2)' }}>
+    <Group justify="space-between" wrap="nowrap" py={4} px="xs" style={{ borderBottom: '1px solid var(--app-divider)' }}>
       <Group gap="sm" wrap="nowrap">
         <Text fw={700} w={30} ta="right" c={v.emergency ? 'red.7' : undefined}>
           {v.token}

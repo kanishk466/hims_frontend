@@ -219,7 +219,7 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
                 Already checked in today{preview.alreadyTodayAt ? ` at ${formatTime(preview.alreadyTodayAt)}` : ''} with this doctor. Complete or cancel that visit before checking in again.
               </Alert>
             )}
-            <Card bg="gray.0" radius="md" p="sm">
+            <Card bg="var(--app-subtle-bg)" radius="md" p="sm">
               <Group justify="space-between" align="flex-start" wrap="nowrap">
                 <Stack gap={2}>
                   <Text size="sm" fw={600}>

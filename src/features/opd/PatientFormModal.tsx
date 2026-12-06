@@ -149,7 +149,7 @@ export function PatientFormModal({ opened, onClose, patient, prefill, onSaved, o
                       onOpenExisting?.(d)
                     }}
                     p="xs"
-                    style={{ border: '1px solid var(--mantine-color-orange-3)', borderRadius: 8, background: 'white' }}
+                    style={{ border: '1px solid var(--mantine-color-orange-3)', borderRadius: 8, background: 'var(--mantine-color-body)' }}
                   >
                     <Group justify="space-between">
                       <PatientBadge patient={d} />

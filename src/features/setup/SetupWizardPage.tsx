@@ -82,7 +82,7 @@ export function SetupWizardPage() {
                 <StepLink key={s.key} step={s} index={i + 1} active={view === s.key} onClick={() => go(s.key)} />
               ))}
               {progress.complete && (
-                <UnstyledButton onClick={() => go('finish')} p={8} style={{ borderRadius: 8, background: view === 'finish' ? 'var(--mantine-color-teal-0)' : undefined }}>
+                <UnstyledButton onClick={() => go('finish')} p={8} style={{ borderRadius: 8, background: view === 'finish' ? 'var(--mantine-primary-color-light)' : undefined }}>
                   <Group gap="sm" wrap="nowrap">
                     <ThemeIcon size={26} radius="xl" color="teal">
                       <IconConfetti size={15} />
@@ -147,7 +147,7 @@ function StepLink({ step, index, active, onClick }: { step: SetupStepStatus; ind
       onClick={onClick}
       p={8}
       aria-current={active ? 'step' : undefined}
-      style={{ borderRadius: 8, background: active ? 'var(--mantine-color-teal-0)' : undefined }}
+      style={{ borderRadius: 8, background: active ? 'var(--mantine-primary-color-light)' : undefined }}
     >
       <Group gap="sm" wrap="nowrap" align="flex-start">
         <ThemeIcon size={26} radius="xl" color={color} variant={step.done ? 'filled' : 'light'}>

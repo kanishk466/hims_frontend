@@ -35,7 +35,7 @@ export function AppLayout() {
       <AppShell.Navbar>
         <Sidebar onNavigate={close} />
       </AppShell.Navbar>
-      <AppShell.Main bg="gray.0">
+      <AppShell.Main bg="var(--app-page-bg)">
         <PreviewBanner />
         <Outlet />
       </AppShell.Main>

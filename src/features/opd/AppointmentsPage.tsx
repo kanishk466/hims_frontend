@@ -219,7 +219,7 @@ function BookedSlot({ slot }: { slot: Slot }) {
         <Menu.Target>
           <UnstyledButton
             p={8}
-            style={{ borderRadius: 8, background: `var(--mantine-color-${APPT_COLOR[a.status]}-0)`, border: `1px solid var(--mantine-color-${APPT_COLOR[a.status]}-3)` }}
+            style={{ borderRadius: 8, background: `var(--mantine-color-${APPT_COLOR[a.status]}-light)`, border: `1px solid var(--mantine-color-${APPT_COLOR[a.status]}-3)` }}
             aria-label={`${slot.time} ${a.patient.name}`}
           >
             <Group gap={4} justify="space-between" wrap="nowrap">

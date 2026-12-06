@@ -243,11 +243,11 @@ function CountForm({ mine }: { mine: MyCounter }) {
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <Card withBorder radius="sm" p="xs" bg={color ? `${color}.0` : undefined}>
+    <Card withBorder radius="sm" p="xs" bg={color ? `var(--mantine-color-${color}-light)` : undefined}>
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text fw={700} c={color ? `${color}.8` : undefined}>
+      <Text fw={700} c={color ? `var(--mantine-color-${color}-light-color)` : undefined}>
         {value}
       </Text>
     </Card>
@@ -383,7 +383,7 @@ function DayPanel() {
               )),
               ...(c.openCount
                 ? [
-                    <Table.Tr key={`${c.userId}-open`} bg="yellow.0">
+                    <Table.Tr key={`${c.userId}-open`} bg="var(--mantine-color-yellow-light)">
                       <Table.Td>
                         <Text size="sm" fw={500}>
                           {c.name}

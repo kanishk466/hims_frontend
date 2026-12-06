@@ -1,10 +1,20 @@
 /* Global tweaks only; component styling goes through Mantine props/theme. */
 :root {
   font-variant-numeric: tabular-nums;
+  /* Mantine's numbered shades (gray-0, teal-0…) are fixed light colors. Anything that has to
+     read well in both color schemes uses these instead. */
+  --app-page-bg: var(--mantine-color-gray-0);
+  --app-subtle-bg: var(--mantine-color-gray-0);
+  --app-divider: var(--mantine-color-gray-2);
+}
+:root[data-mantine-color-scheme='dark'] {
+  --app-page-bg: var(--mantine-color-dark-8);
+  --app-subtle-bg: var(--mantine-color-dark-6);
+  --app-divider: var(--mantine-color-dark-4);
 }
 code {
   font-size: 0.85em;
-  background: var(--mantine-color-gray-1);
+  background: var(--app-subtle-bg);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -21,7 +31,7 @@ code {
 button:hover > .demo-user-card,
 button:focus-visible > .demo-user-card {
   border-color: var(--mantine-primary-color-5);
-  box-shadow: 0 0 0 2px var(--mantine-primary-color-1);
+  box-shadow: 0 0 0 2px var(--mantine-primary-color-light);
 }
 
 /* Sign-in screens: card to the right of the hospital illustration on wide screens. */

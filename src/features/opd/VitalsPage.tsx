@@ -63,7 +63,7 @@ export function VitalsPage() {
                   onClick={() => setParams({ visit: v.id })}
                   px="sm"
                   py={8}
-                  style={{ borderTop: '1px solid var(--mantine-color-gray-2)', background: v.id === visitId ? 'var(--mantine-color-teal-0)' : undefined }}
+                  style={{ borderTop: '1px solid var(--app-divider)', background: v.id === visitId ? 'var(--mantine-primary-color-light)' : undefined }}
                 >
                   <Group justify="space-between" wrap="nowrap">
                     <Group gap="sm" wrap="nowrap">
@@ -209,7 +209,7 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
                     error={errors[f.key] ?? (flag ? flag.text : undefined)}
                     styles={
                       flag && !errors[f.key]
-                        ? { input: { borderColor: 'var(--mantine-color-orange-5)', background: 'var(--mantine-color-orange-0)' }, error: { color: 'var(--mantine-color-orange-8)' } }
+                        ? { input: { borderColor: 'var(--mantine-color-orange-5)', background: 'var(--mantine-color-orange-light)' }, error: { color: 'var(--mantine-color-orange-light-color)' } }
                         : undefined
                     }
                     readOnly={!canEdit}

@@ -39,7 +39,7 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
             const count = moduleCount(value, mod)
             return (
               <Fragment key={mod.module}>
-                <Table.Tr bg="gray.0">
+                <Table.Tr bg="var(--app-subtle-bg)">
                   <Table.Td>
                     <UnstyledButton onClick={() => onToggleModule(mod.module)} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${mod.label}`}>
                       <Group gap={6} wrap="nowrap">

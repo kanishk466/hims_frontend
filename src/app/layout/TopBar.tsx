@@ -1,4 +1,4 @@
-import { Avatar, Burger, Group, Kbd, Menu, Text, UnstyledButton, useMantineTheme } from '@mantine/core'
+import { Avatar, Burger, Group, Kbd, Menu, Text, UnstyledButton, useComputedColorScheme, useMantineTheme } from '@mantine/core'
 import { spotlight } from '@mantine/spotlight'
 import { IconChecklist, IconChevronDown, IconEyeOff, IconKey, IconLogout, IconMapRoute, IconPalette, IconSearch, IconShieldLock, IconSwitchHorizontal } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -20,6 +20,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
   const navigate = useNavigate()
   const now = useNow()
   const theme = useMantineTheme()
+  const colorScheme = useComputedColorScheme('light')
   const startTour = useTourStore((s) => s.start)
   const canSetup = useCan('admin.setup.edit')
   const showGettingStarted = useShowGettingStarted()
@@ -39,7 +40,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
         <Burger opened={navOpened} onClick={toggleNav} hiddenFrom="sm" size="sm" aria-label="Toggle menu" />
-        <Text fw={700} size="lg" c={`${theme.primaryColor}.8`}>
+        <Text fw={700} size="lg" c={`${theme.primaryColor}.${colorScheme === 'dark' ? 4 : 8}`}>
           {session.clinic?.name ?? 'HMS Platform'}
         </Text>
         {session.clinic && (
@@ -55,16 +56,16 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
         aria-label="Search (Ctrl+K)"
         data-tour="search"
         style={{
-          border: '1px solid var(--mantine-color-gray-3)',
+          border: '1px solid var(--mantine-color-default-border)',
           borderRadius: 'var(--mantine-radius-md)',
           padding: '6px 10px',
           minWidth: 280,
-          background: 'var(--mantine-color-gray-0)',
+          background: 'var(--mantine-color-default-hover)',
         }}
       >
         <Group gap="xs" justify="space-between" wrap="nowrap">
           <Group gap={6} wrap="nowrap">
-            <IconSearch size={16} color="var(--mantine-color-gray-6)" />
+            <IconSearch size={16} color="var(--mantine-color-dimmed)" />
             <Text size="sm" c="dimmed">
               Search screens…
             </Text>
