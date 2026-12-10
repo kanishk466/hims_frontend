@@ -1,14 +1,17 @@
-import { Anchor, Box, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Anchor, Box, Group, Image, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconHeartbeat } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import hospitalBackground from '@/assets/login-hospital.svg'
+import logo from '@/assets/ojas1-infotech-logo.png'
+import { COMPANY } from '@/lib/company'
+import { CopyrightLine } from './Ojas1Brand'
 
 const APP_NAME = 'Ojas1HIMS'
-const POWERED_BY = { label: 'Ojas1.com', href: 'https://ojas1.com' }
 
 /**
  * Sign-in screens: the Ojas1HIMS name and a hospital illustration in the background, the card on
- * the right (centred on phones), and "Powered by Ojas1.com" at the foot.
+ * the right (centred on phones), and at the foot the Ojas1 Infotech logo, "Powered by Ojas1.com"
+ * and the copyright line.
  */
 export function AuthLayout({ subtitle, width = 400, children }: { subtitle: string; width?: number; children: ReactNode }) {
   return (
@@ -41,12 +44,20 @@ export function AuthLayout({ subtitle, width = 400, children }: { subtitle: stri
           {children}
         </Stack>
       </Box>
-      <Text component="footer" size="sm" ta="center" py="sm" bg="rgba(255,255,255,0.75)">
-        Powered by{' '}
-        <Anchor href={POWERED_BY.href} target="_blank" rel="noopener noreferrer" fw={600}>
-          {POWERED_BY.label}
+      <Group component="footer" justify="center" gap="lg" py="xs" px="md" bg="rgba(255,255,255,0.85)" wrap="wrap">
+        <Anchor href={COMPANY.site} target="_blank" rel="noopener noreferrer" aria-label={`${COMPANY.name} website`}>
+          <Image src={logo} alt={`${COMPANY.name} logo`} h={40} w="auto" fit="contain" />
         </Anchor>
-      </Text>
+        <Stack gap={0} align="center">
+          <Text size="sm">
+            Powered by{' '}
+            <Anchor href={COMPANY.site} target="_blank" rel="noopener noreferrer" fw={600}>
+              {COMPANY.siteLabel}
+            </Anchor>
+          </Text>
+          <CopyrightLine />
+        </Stack>
+      </Group>
     </Box>
   )
 }

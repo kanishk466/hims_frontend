@@ -3,7 +3,7 @@ import { useHotkeys } from '@mantine/hooks'
 import { IconAlertTriangle } from '@tabler/icons-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/api/client'
-import { useDemoUsers, useLogin, useSession } from '@/auth/queries'
+import { DEMO_LOGIN_ENABLED, useDemoUsers, useLogin, useSession } from '@/auth/queries'
 import { showApiError } from '@/lib/apiErrors'
 import { initials } from '@/lib/text'
 import type { DemoPersona, DemoUser } from '@/types/auth'
@@ -41,7 +41,7 @@ export function DemoLoginPage() {
 
   if (token && session) return <Navigate to={from} replace />
   // BUG-003: demo login is disabled on this server — there is no picker to show.
-  if (isApiError(error) && error.status === 404) return <Navigate to="/login" replace />
+  if (!DEMO_LOGIN_ENABLED || (isApiError(error) && error.status === 404)) return <Navigate to="/login" replace />
 
   // Group the other users by clinic for the table below the cards.
   const byClinic = new Map<string, DemoUser[]>()

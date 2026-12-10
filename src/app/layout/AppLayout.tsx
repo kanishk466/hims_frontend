@@ -2,6 +2,7 @@ import { AppShell, Center, Loader } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useSession } from '@/auth/queries'
+import { Ojas1SidebarBrand } from '@/components/Ojas1Brand'
 import { EmergencyHotkey } from '@/features/opd/EmergencyButton'
 import { Tour } from '@/features/tour/Tour'
 import { GlobalSearch } from './GlobalSearch'
@@ -34,6 +35,7 @@ export function AppLayout() {
       </AppShell.Header>
       <AppShell.Navbar>
         <Sidebar onNavigate={close} />
+        <Ojas1SidebarBrand />
       </AppShell.Navbar>
       <AppShell.Main bg="var(--app-page-bg)">
         <PreviewBanner />

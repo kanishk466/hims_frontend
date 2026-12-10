@@ -11,8 +11,15 @@ export const authKeys = {
   demoUsers: ['demoUsers'] as const,
 }
 
+/**
+ * The one-click demo user picker exists only for demos and local development. A production build
+ * never asks the server for it (the live server refuses it anyway): set VITE_DEMO_LOGIN=true to
+ * turn it on for a demo deployment; local dev and tests have it on unless VITE_DEMO_LOGIN=false.
+ */
+export const DEMO_LOGIN_ENABLED = import.meta.env.VITE_DEMO_LOGIN ? import.meta.env.VITE_DEMO_LOGIN === 'true' : import.meta.env.DEV
+
 export function useDemoUsers() {
-  return useQuery({ queryKey: authKeys.demoUsers, queryFn: listDemoUsers })
+  return useQuery({ queryKey: authKeys.demoUsers, queryFn: listDemoUsers, enabled: DEMO_LOGIN_ENABLED, retry: false })
 }
 
 /** The logged-in user, clinic, roles and permissions. */
