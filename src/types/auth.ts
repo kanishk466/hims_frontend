@@ -26,7 +26,7 @@ export interface Role {
   active: boolean
 }
 
-export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md'
+export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist'
 
 export const USER_STATUSES = ['invited', 'active', 'inactive'] as const
 export type UserStatus = (typeof USER_STATUSES)[number]

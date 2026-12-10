@@ -49,7 +49,7 @@ import {
 import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CancelBillInput, CheckInInput, CreditNoteInput, DebitNoteInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, SettleInput, VitalsInput } from '@/types/opd'
 
 /** Every OPD change can affect lists on other screens: refresh the OPD queries together. */
-const OPD_KEYS = ['visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account', 'approvals', 'receipts']
+const OPD_KEYS = ['pharmacy', 'visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account', 'approvals', 'receipts']
 function useOpdRefresh() {
   const qc = useQueryClient()
   return () => {

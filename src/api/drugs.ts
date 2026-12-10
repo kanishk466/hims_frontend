@@ -5,6 +5,8 @@ import { request } from './client'
 export interface DrugQuery {
   q?: string
   schedule?: string
+  /** medicine | consumable | general */
+  itemType?: string
   includeInactive?: boolean
   page?: number
   pageSize?: number
@@ -15,6 +17,7 @@ export function listDrugs(query: DrugQuery = {}): Promise<Page<Drug>> {
   const params = new URLSearchParams()
   if (query.q) params.set('q', query.q)
   if (query.schedule) params.set('schedule', query.schedule)
+  if (query.itemType) params.set('itemType', query.itemType)
   if (query.includeInactive) params.set('includeInactive', 'true')
   if (query.page) params.set('page', String(query.page))
   if (query.pageSize) params.set('pageSize', String(query.pageSize))

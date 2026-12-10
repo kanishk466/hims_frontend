@@ -467,6 +467,20 @@ export interface BillLine {
   patientPaise: Paise
   orderId?: string
   priceNote: string
+  /** Pharmacy bills (10-Dec): the batch the line was sold from. */
+  item?: BillItemLine
+}
+
+export interface BillItemLine {
+  itemId: string
+  batchId: string
+  batchNo: string
+  expiry: string
+  storeId: string
+  unit: string
+  mrpPaise: Paise
+  gstPercent: number
+  hsnCode: string | null
 }
 
 /** P1 §3.1: 'partlyPaid' added alongside outstanding/pay-later (step 2). */
@@ -493,6 +507,17 @@ export interface BillDetails extends BillDetailsInput {
   departmentName?: string
   /** Direct bills only: the doctor named on the bill, or "SELF". */
   doctorName?: string
+  /** Pharmacy bills (10-Dec). */
+  pharmacy?: PharmacyBillDetails
+}
+
+export interface PharmacyBillDetails {
+  storeId: string
+  storeName: string
+  walkIn?: { name: string; ageYears?: number; gender?: 'M' | 'F' | 'O'; mobile?: string }
+  prescriptionNoteId?: string
+  prescribedBy?: string
+  dispenserName: string
 }
 
 export interface DiscountRequest {

@@ -4,7 +4,7 @@ import type { IsoDateTime } from './common'
 
 /* ---------- Departments ---------- */
 
-export const DEPARTMENT_TYPES = ['clinical', 'nonClinical'] as const
+export const DEPARTMENT_TYPES = ['clinical', 'nonClinical', 'pharmacy'] as const
 
 export const departmentInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter the department name'),
@@ -312,22 +312,57 @@ export const DRUG_SCHEDULE_LABELS: Record<(typeof DRUG_SCHEDULES)[number], strin
   X: 'Schedule X',
 }
 
-export const drugInputSchema = z.object({
-  brand: z.string().trim().min(2, 'Enter the brand name'),
-  generic: z.string().trim().min(2, 'Enter the generic (salt) name'),
-  strength: z.string().trim().min(1, 'Enter the strength, e.g. 500 mg'),
-  form: z.string().min(1, 'Choose the form'),
-  manufacturer: optionalText,
-  drugClass: optionalText,
-  schedule: z.enum(DRUG_SCHEDULES),
-  highAlert: z.boolean(),
-})
+export const ITEM_TYPES = ['medicine', 'consumable', 'general'] as const
+export type ItemType = (typeof ITEM_TYPES)[number]
+export const ITEM_TYPE_LABELS: Record<ItemType, string> = { medicine: 'Medicine', consumable: 'Consumable', general: 'General item' }
+export const ITEM_GST_RATES = [0, 5, 12, 18, 28] as const
+export const ITEM_UNITS = ['Tablet', 'Capsule', 'Strip', 'Bottle', 'Vial', 'Ampoule', 'Tube', 'Sachet', 'Pair', 'Piece', 'Box', 'Pack', 'ml', 'Each'] as const
+
+/** A drug master row, which is also the pharmacy's item master (10-Dec). Medicines need a
+ *  generic, strength and form; consumables and general items do not. */
+export const drugInputSchema = z
+  .object({
+    brand: z.string().trim().min(2, 'Enter the brand name'),
+    generic: z.string().trim(),
+    strength: z.string().trim(),
+    form: z.string(),
+    manufacturer: optionalText,
+    drugClass: optionalText,
+    schedule: z.enum(DRUG_SCHEDULES),
+    highAlert: z.boolean(),
+    code: optionalText,
+    itemType: z.enum(ITEM_TYPES).optional(),
+    unit: z.string().trim().max(20).optional(),
+    packSize: z.number().int().min(1, 'At least 1').max(10000).optional(),
+    hsnCode: optionalText,
+    gstPercent: z.number().int().min(0).max(28).optional(),
+    barcode: optionalText,
+    rackName: optionalText,
+    shelfName: optionalText,
+  })
+  .superRefine((d, c) => {
+    if ((d.itemType ?? 'medicine') !== 'medicine') return
+    if (d.generic.length < 2) c.addIssue({ code: 'custom', path: ['generic'], message: 'Enter the generic (salt) name' })
+    if (!d.strength) c.addIssue({ code: 'custom', path: ['strength'], message: 'Enter the strength, e.g. 500 mg' })
+    if (!d.form) c.addIssue({ code: 'custom', path: ['form'], message: 'Choose the form' })
+  })
 export type DrugInput = z.infer<typeof drugInputSchema>
+
+/** What a new item gets for the pharmacy fields a form left out. */
+export const ITEM_DEFAULTS = { itemType: 'medicine' as ItemType, unit: 'Tablet', packSize: 1, gstPercent: 12, minLevel: 0, maxLevel: 0, reorderLevel: 0, reorderQty: 0 }
 
 export interface Drug extends DrugInput {
   id: string
   clinicId: string
   active: boolean
+  itemType: ItemType
+  unit: string
+  packSize: number
+  gstPercent: number
+  minLevel: number
+  maxLevel: number
+  reorderLevel: number
+  reorderQty: number
   createdAt: IsoDateTime
   updatedAt: IsoDateTime
 }

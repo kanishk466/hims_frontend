@@ -68,6 +68,7 @@ export function DepartmentFormPage() {
                   data={[
                     { value: 'clinical', label: 'Clinical (has OPD)' },
                     { value: 'nonClinical', label: 'Non-clinical (lab, radiology…)' },
+                    { value: 'pharmacy', label: 'Pharmacy store' },
                   ]}
                   {...field}
                 />

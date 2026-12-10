@@ -17,6 +17,7 @@ import {
   departmentInputSchema,
   doctorInputSchema,
   drugInputSchema,
+  ITEM_DEFAULTS,
   leaveInputSchema,
   panelInputSchema,
   scheduleInputSchema,
@@ -726,6 +727,7 @@ const drugHandlers: HttpHandler[] = [
       const u = new URL(request.url)
       const q = u.searchParams.get('q')?.trim().toLowerCase()
       const schedule = u.searchParams.get('schedule') ?? undefined
+      const itemType = u.searchParams.get('itemType') ?? undefined
       const includeInactive = qBool(u, 'includeInactive')
       const page = Math.max(1, Number(u.searchParams.get('page') ?? '1'))
       const pageSize = Number(u.searchParams.get('pageSize') ?? '25')
@@ -735,6 +737,7 @@ const drugHandlers: HttpHandler[] = [
             d.clinicId === clinicId &&
             (includeInactive || d.active) &&
             (!schedule || d.schedule === schedule || (schedule === 'highAlert' && d.highAlert)) &&
+            (!itemType || (d.itemType ?? 'medicine') === itemType) &&
             (!q || d.brand.toLowerCase().includes(q) || d.generic.toLowerCase().includes(q)),
         )
         .sort((a, b) => {
@@ -754,7 +757,7 @@ const drugHandlers: HttpHandler[] = [
       const data = validate(drugInputSchema, raw)
       checkDrugRules(ctx, data)
       const at = nowIso()
-      const drug = { ...data, id: crypto.randomUUID(), clinicId: requireClinic(ctx), active: true, createdAt: at, updatedAt: at }
+      const drug = { ...ITEM_DEFAULTS, ...data, id: crypto.randomUUID(), clinicId: requireClinic(ctx), active: true, createdAt: at, updatedAt: at }
       ctx.db.drugs.push(drug)
       writeAudit(ctx, { action: 'create', entity: 'drug', entityId: drug.id, summary: `Added drug ${drug.brand} ${drug.strength}` })
       return drug

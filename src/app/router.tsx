@@ -37,6 +37,8 @@ import { RxPrint } from '@/features/print/RxPrint'
 import { SlipPrint } from '@/features/print/SlipPrint'
 import { UhidCardPrint } from '@/features/print/UhidCardPrint'
 import { UserFormPage } from '@/features/users/UserFormPage'
+import { PharmacyBillPrint } from '@/features/pharmacy/PharmacyBillPrint'
+import { PharmacyReportPrint } from '@/features/pharmacy/PharmacyReportPrint'
 import { CheckInRedirect } from '@/features/opd/FrontDeskPage'
 import { HomeRedirect } from './HomeRedirect'
 import { AppLayout } from './layout/AppLayout'
@@ -105,6 +107,8 @@ const printRoutes: RouteObject[] = [
   guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),
   // Each report checks its own permission.
   { path: '/print/report/:key', element: <ReportPrint /> },
+  guarded('/print/pharmacy/:billId', ['pharmacy.issue.print', 'opd.billing.print'], <PharmacyBillPrint />),
+  guarded('/print/pharmacy-report/:key', 'pharmacy.reports.print', <PharmacyReportPrint />),
   guarded('/print/handover/:closingId', ['opd.dayEnd.create', 'opd.dayEnd.print'], <HandoverPrint />),
 ]
 

@@ -228,6 +228,30 @@
     "action": "view"
   },
   {
+    "code": "masters.suppliers.cancel",
+    "module": "masters",
+    "screen": "suppliers",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.suppliers.create",
+    "module": "masters",
+    "screen": "suppliers",
+    "action": "create"
+  },
+  {
+    "code": "masters.suppliers.edit",
+    "module": "masters",
+    "screen": "suppliers",
+    "action": "edit"
+  },
+  {
+    "code": "masters.suppliers.view",
+    "module": "masters",
+    "screen": "suppliers",
+    "action": "view"
+  },
+  {
     "code": "masters.tariffs.approve",
     "module": "masters",
     "screen": "tariffs",
@@ -609,6 +633,108 @@
     "code": "opd.workbench.view",
     "module": "opd",
     "screen": "workbench",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.consume.create",
+    "module": "pharmacy",
+    "screen": "consume",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.consume.view",
+    "module": "pharmacy",
+    "screen": "consume",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.deptIssue.create",
+    "module": "pharmacy",
+    "screen": "deptIssue",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.deptIssue.view",
+    "module": "pharmacy",
+    "screen": "deptIssue",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.issue.create",
+    "module": "pharmacy",
+    "screen": "issue",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.issue.print",
+    "module": "pharmacy",
+    "screen": "issue",
+    "action": "print"
+  },
+  {
+    "code": "pharmacy.issue.view",
+    "module": "pharmacy",
+    "screen": "issue",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.reports.print",
+    "module": "pharmacy",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "pharmacy.reports.view",
+    "module": "pharmacy",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.requisitions.approve",
+    "module": "pharmacy",
+    "screen": "requisitions",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.requisitions.create",
+    "module": "pharmacy",
+    "screen": "requisitions",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.requisitions.view",
+    "module": "pharmacy",
+    "screen": "requisitions",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.returns.create",
+    "module": "pharmacy",
+    "screen": "returns",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.returns.view",
+    "module": "pharmacy",
+    "screen": "returns",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.stock.create",
+    "module": "pharmacy",
+    "screen": "stock",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.stock.edit",
+    "module": "pharmacy",
+    "screen": "stock",
+    "action": "edit"
+  },
+  {
+    "code": "pharmacy.stock.view",
+    "module": "pharmacy",
+    "screen": "stock",
     "action": "view"
   },
   {

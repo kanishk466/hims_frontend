@@ -1,11 +1,11 @@
 import { zodResolverFor } from '@/lib/zodResolverFor'
 import { FormErrorSummary } from '@/components/FormErrorSummary'
-import { ActionIcon, Autocomplete, Badge, Button, Card, Grid, Group, Menu, Modal, Pagination, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Autocomplete, Badge, Button, Card, Divider, Grid, Group, Menu, Modal, NumberInput, Pagination, SegmentedControl, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
 import { toFormValues } from '@/lib/formValues'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconAlertTriangle, IconDots, IconFileSpreadsheet, IconPencil, IconPlus, IconRestore, IconSearch, IconTrash } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
 import { confirmDeactivate } from '@/components/confirmDeactivate'
@@ -13,7 +13,7 @@ import { ExcelImportModal } from '@/components/ExcelImportModal'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { matchImportOption, parseImportBool, type ImportColumn } from '@/lib/excelImport'
-import { DRUG_SCHEDULE_LABELS, DRUG_SCHEDULES, drugInputSchema, type Drug, type DrugInput } from '@/types/masters'
+import { DRUG_SCHEDULE_LABELS, DRUG_SCHEDULES, drugInputSchema, ITEM_GST_RATES, ITEM_TYPE_LABELS, ITEM_TYPES, ITEM_UNITS, type Drug, type DrugInput, type ItemType } from '@/types/masters'
 import type { ValueListItem } from '@/types/valueLists'
 import { useDrugs, useGenerics, useSaveDrug, useSetDrugActive, useValueList } from './queries'
 
@@ -28,6 +28,12 @@ const DRUG_IMPORT_COLUMNS: ImportColumn[] = [
   { key: 'drugClass', header: 'Class (optional)', example: 'Analgesic' },
   { key: 'schedule', header: 'Schedule (none/H/H1/X)', example: 'none' },
   { key: 'highAlert', header: 'High-alert (Yes/No)', example: 'No' },
+  { key: 'itemType', header: 'Type (Medicine/Consumable/General, optional)', example: 'Medicine' },
+  { key: 'code', header: 'Item code (optional)', example: 'DOLO650' },
+  { key: 'unit', header: 'Unit (optional)', example: 'Tablet' },
+  { key: 'packSize', header: 'Pack size (optional)', example: '15' },
+  { key: 'hsnCode', header: 'HSN (optional)', example: '3004' },
+  { key: 'gstPercent', header: 'GST % (optional)', example: '12' },
 ]
 
 /** Build a drug create-input from one imported row's text, or an error for that row. */
@@ -36,7 +42,8 @@ function drugRowToInput(values: Record<string, string>, forms: ValueListItem[]):
     values.form ?? '',
     forms.map((f) => ({ value: f.code, label: f.label })),
   )
-  if (!form) return { error: `Unknown dosage form "${values.form}"` }
+  const itemType = (matchImportOption(values.itemType || 'medicine', ITEM_TYPES.map((t) => ({ value: t, label: ITEM_TYPE_LABELS[t] }))) || 'medicine') as ItemType
+  if (!form && itemType === 'medicine') return { error: `Unknown dosage form "${values.form}"` }
   const schedule = matchImportOption(
     values.schedule ?? 'none',
     DRUG_SCHEDULES.map((s) => ({ value: s, label: DRUG_SCHEDULE_LABELS[s] })),
@@ -45,7 +52,13 @@ function drugRowToInput(values: Record<string, string>, forms: ValueListItem[]):
     brand: values.brand ?? '',
     generic: values.generic ?? '',
     strength: values.strength ?? '',
-    form,
+    form: form || '',
+    itemType,
+    code: values.code ?? '',
+    unit: values.unit || undefined,
+    packSize: values.packSize ? Number(values.packSize) : undefined,
+    hsnCode: values.hsnCode ?? '',
+    gstPercent: values.gstPercent ? Number(values.gstPercent) : undefined,
     manufacturer: values.manufacturer ?? '',
     drugClass: values.drugClass ?? '',
     schedule: schedule || 'none',
@@ -59,9 +72,10 @@ export function DrugsPage() {
   const [q, setQ] = useState('')
   const [debounced] = useDebouncedValue(q, 200)
   const [schedule, setSchedule] = useState<string | null>(null)
+  const [itemType, setItemType] = useState<string>('all')
   const [showInactive, setShowInactive] = useState(false)
   const [page, setPage] = useState(1)
-  const { data } = useDrugs({ q: debounced, schedule: schedule ?? undefined, includeInactive: showInactive, page })
+  const { data } = useDrugs({ q: debounced, schedule: schedule ?? undefined, itemType: itemType === 'all' ? undefined : itemType, includeInactive: showInactive, page })
   const { data: forms } = useValueList('dosageForm')
   const setActive = useSetDrugActive()
   const canEdit = useCan('masters.drugs.edit')
@@ -81,8 +95,8 @@ export function DrugsPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Drugs"
-        subtitle="Brands doctors pick in the e-prescription. Schedule H1 and X drugs are flagged on the prescription; high-alert drugs warn the doctor."
+        title="Items"
+        subtitle="Everything the pharmacy stocks: medicines (which doctors prescribe), consumables and general items. Schedule H1 and X drugs are flagged on the prescription; high-alert drugs warn the doctor."
         actions={
           <Can permission="masters.drugs.create">
             <Group gap="xs">
@@ -90,7 +104,7 @@ export function DrugsPage() {
                 Import from Excel
               </Button>
               <Button leftSection={<IconPlus size={16} />} onClick={() => setModal({ open: true, drug: null })}>
-                Add drug
+                Add item
               </Button>
             </Group>
           </Can>
@@ -99,8 +113,17 @@ export function DrugsPage() {
       <Card withBorder radius="md" p={0}>
         <Group p="sm" justify="space-between">
           <Group gap="sm">
+            <SegmentedControl
+              value={itemType}
+              onChange={(v) => {
+                setItemType(v)
+                setPage(1)
+              }}
+              data={[{ value: 'all', label: 'All' }, ...ITEM_TYPES.map((t) => ({ value: t, label: ITEM_TYPE_LABELS[t] }))]}
+              aria-label="Item type"
+            />
             <TextInput
-              placeholder="Search brand or generic"
+              placeholder="Search name, generic, code or barcode"
               leftSection={<IconSearch size={16} />}
               value={q}
               onChange={(e) => {
@@ -127,7 +150,7 @@ export function DrugsPage() {
           <Group gap="md">
             <Switch label="Show inactive" checked={showInactive} onChange={(e) => setShowInactive(e.currentTarget.checked)} />
             <Text size="sm" c="dimmed">
-              {data ? `${data.total} drugs` : ''}
+              {data ? `${data.total} items` : ''}
             </Text>
           </Group>
         </Group>
@@ -135,10 +158,13 @@ export function DrugsPage() {
           <Table highlightOnHover verticalSpacing={8}>
             <Table.Thead>
               <Table.Tr>
+                <Table.Th>Code</Table.Th>
                 <Table.Th>Brand</Table.Th>
                 <Table.Th>Generic</Table.Th>
                 <Table.Th>Strength</Table.Th>
                 <Table.Th>Form</Table.Th>
+                <Table.Th>Unit / pack</Table.Th>
+                <Table.Th>GST</Table.Th>
                 <Table.Th>Manufacturer</Table.Th>
                 <Table.Th>Schedule</Table.Th>
                 <Table.Th w={50} />
@@ -147,9 +173,9 @@ export function DrugsPage() {
             <Table.Tbody>
               {data?.items.length === 0 && (
                 <Table.Tr>
-                  <Table.Td colSpan={7}>
+                  <Table.Td colSpan={10}>
                     <Text c="dimmed" ta="center" py="lg">
-                      No drugs match “{q}”.
+                      No items match “{q}”.
                     </Text>
                   </Table.Td>
                 </Table.Tr>
@@ -157,10 +183,20 @@ export function DrugsPage() {
               {data?.items.map((d) => (
                 <Table.Tr key={d.id} style={d.active ? undefined : { opacity: 0.6 }}>
                   <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {d.code}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
                     <Group gap={6}>
                       <Text size="sm" fw={600}>
                         {d.brand}
                       </Text>
+                      {d.itemType !== 'medicine' && (
+                        <Badge size="xs" variant="light" color="gray">
+                          {ITEM_TYPE_LABELS[d.itemType]}
+                        </Badge>
+                      )}
                       {d.highAlert && (
                         <Badge size="xs" color="red" variant="filled" leftSection={<IconAlertTriangle size={10} />}>
                           High alert
@@ -180,7 +216,16 @@ export function DrugsPage() {
                     <Text size="sm">{d.strength}</Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm">{formLabel(d.form)}</Text>
+                    <Text size="sm">{d.form ? formLabel(d.form) : ''}</Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">
+                      {d.unit}
+                      {d.packSize > 1 ? ` × ${d.packSize}` : ''}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{d.gstPercent}%</Text>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
@@ -237,8 +282,8 @@ export function DrugsPage() {
       <ExcelImportModal<DrugInput>
         opened={importOpen}
         onClose={() => setImportOpen(false)}
-        title="Import drugs from Excel"
-        templateFilename="drugs-template.xlsx"
+        title="Import items from Excel"
+        templateFilename="items-template.xlsx"
         columns={DRUG_IMPORT_COLUMNS}
         toInput={(values) => drugRowToInput(values, forms ?? [])}
         importRow={(input) => saveDrug.mutateAsync({ input })}
@@ -247,7 +292,26 @@ export function DrugsPage() {
   )
 }
 
-const blank: DrugInput = { brand: '', generic: '', strength: '', form: 'TABLET', manufacturer: '', drugClass: '', schedule: 'H', highAlert: false }
+const blank: DrugInput = {
+  brand: '',
+  generic: '',
+  strength: '',
+  form: 'TABLET',
+  manufacturer: '',
+  drugClass: '',
+  schedule: 'H',
+  highAlert: false,
+  itemType: 'medicine',
+  code: '',
+  unit: 'Tablet',
+  packSize: 10,
+  hsnCode: '3004',
+  gstPercent: 12,
+  barcode: '',
+  rackName: '',
+  shelfName: '',
+}
+const TEXT_FIELDS = ['manufacturer', 'drugClass', 'code', 'hsnCode', 'barcode', 'rackName', 'shelfName'] as const
 
 function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: () => void; drug: Drug | null }) {
   const save = useSaveDrug()
@@ -255,9 +319,11 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
   const { data: forms } = useValueList('dosageForm')
   const { register, control, handleSubmit, reset, setError, formState } = useForm<DrugInput>({ resolver: zodResolverFor(drugInputSchema) })
   useEffect(() => {
-    if (opened) reset(drug ? toFormValues<DrugInput>({ ...blank, ...drug }, ['manufacturer', 'drugClass']) : blank)
+    if (opened) reset(drug ? toFormValues<DrugInput>({ ...blank, ...drug }, [...TEXT_FIELDS]) : blank)
   }, [opened, drug, reset])
   const e = formState.errors
+  const type = useWatch({ control, name: 'itemType' }) ?? 'medicine'
+  const isMedicine = type === 'medicine'
 
   const onSubmit = handleSubmit((input) =>
     save.mutate(
@@ -273,31 +339,43 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
   )
 
   return (
-    <Modal opened={opened} onClose={onClose} title={drug ? `Edit ${drug.brand}` : 'Add drug'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={drug ? `Edit ${drug.brand}` : 'Add item'} size="xl">
       <form onSubmit={onSubmit} noValidate>
         <Stack>
+          <Controller
+            control={control}
+            name="itemType"
+            render={({ field }) => (
+              <SegmentedControl
+                aria-label="Item type"
+                value={field.value ?? 'medicine'}
+                onChange={field.onChange}
+                data={ITEM_TYPES.map((t) => ({ value: t, label: ITEM_TYPE_LABELS[t] }))}
+              />
+            )}
+          />
           <Grid gap="sm">
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <TextInput label="Brand name" placeholder="e.g. Dolo 650" withAsterisk data-autofocus {...register('brand')} error={e.brand?.message} />
+              <TextInput label={isMedicine ? 'Brand name' : 'Item name'} placeholder={isMedicine ? 'e.g. Dolo 650' : 'e.g. Surgical gloves'} withAsterisk data-autofocus {...register('brand')} error={e.brand?.message} />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
               <Controller
                 control={control}
                 name="generic"
                 render={({ field, fieldState }) => (
-                  <Autocomplete label="Generic (salt)" placeholder="e.g. Paracetamol" withAsterisk data={generics ?? []} limit={8} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
+                  <Autocomplete label="Generic (salt)" placeholder="e.g. Paracetamol" withAsterisk={isMedicine} data={generics ?? []} limit={8} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
                 )}
               />
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 4 }}>
-              <TextInput label="Strength" placeholder="500 mg" withAsterisk {...register('strength')} error={e.strength?.message} />
+              <TextInput label="Strength" placeholder="500 mg" withAsterisk={isMedicine} {...register('strength')} error={e.strength?.message} />
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 4 }}>
               <Controller
                 control={control}
                 name="form"
                 render={({ field, fieldState }) => (
-                  <Select label="Form" withAsterisk searchable data={(forms ?? []).map((f) => ({ value: f.code, label: f.label }))} allowDeselect={false} value={field.value} onChange={(v) => field.onChange(v ?? '')} error={fieldState.error?.message} />
+                  <Select label="Form" withAsterisk={isMedicine} clearable={!isMedicine} searchable data={(forms ?? []).map((f) => ({ value: f.code, label: f.label }))} allowDeselect={false} value={field.value} onChange={(v) => field.onChange(v ?? '')} error={fieldState.error?.message} />
                 )}
               />
             </Grid.Col>
@@ -313,6 +391,57 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
               <TextInput label="Class" placeholder="e.g. Antibiotic" {...register('drugClass')} />
+            </Grid.Col>
+            <Grid.Col span={12}>
+              <Divider label="Pharmacy" labelPosition="left" />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="Item code" placeholder="e.g. DOLO650" {...register('code')} error={e.code?.message} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="unit"
+                render={({ field }) => (
+                  <Autocomplete label="Unit (sold by)" data={[...ITEM_UNITS]} value={field.value ?? ''} onChange={field.onChange} />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="packSize"
+                render={({ field, fieldState }) => (
+                  <NumberInput label="Pack size" description="Units in one pack" min={1} allowDecimal={false} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : undefined)} error={fieldState.error?.message} />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="gstPercent"
+                render={({ field }) => (
+                  <Select
+                    label="GST"
+                    data={ITEM_GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))}
+                    allowDeselect={false}
+                    value={field.value === undefined ? null : String(field.value)}
+                    onChange={(v) => field.onChange(v === null ? undefined : Number(v))}
+                  />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="HSN code" {...register('hsnCode')} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="Barcode" {...register('barcode')} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="Rack" {...register('rackName')} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="Shelf" {...register('shelfName')} />
             </Grid.Col>
             <Grid.Col span={12}>
               <Controller

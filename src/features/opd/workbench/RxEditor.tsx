@@ -19,9 +19,9 @@ interface Props {
 export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
   const [q, setQ] = useState('')
   const [debounced] = useDebouncedValue(q, 200)
-  const { data: found } = useDrugs({ q: debounced, pageSize: 12 })
+  const { data: found } = useDrugs({ q: debounced, itemType: 'medicine', pageSize: 12 })
   // Every drug the page has seen, so alerts know the class and high-alert flag of lines from templates too.
-  const { data: all } = useDrugs({ pageSize: 1000 })
+  const { data: all } = useDrugs({ itemType: 'medicine', pageSize: 1000 })
   const { data: freq } = useValueList('frequency')
   const { data: timing } = useValueList('timing')
   const { data: routes } = useValueList('route')

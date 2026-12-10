@@ -18,6 +18,7 @@ const PERSONA_COLOR: Record<DemoPersona, string> = {
   doctor: 'teal',
   accounts: 'yellow',
   md: 'red',
+  pharmacist: 'lime',
 }
 
 export function DemoLoginPage() {

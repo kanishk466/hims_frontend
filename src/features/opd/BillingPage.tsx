@@ -547,7 +547,8 @@ function SendReceiptModal({ bill, onClose }: { bill: BillView; onClose: () => vo
   )
 }
 
-function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string; onClose: () => void }) {
+/** Also used by the pharmacy counter (printPath points at the pharmacy invoice). */
+export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillView; upiId: string; onClose: () => void; printPath?: (billId: string) => string }) {
   const { data: modes } = useValueList('paymentMode')
   const { data: advance } = useAdvanceBalance(bill.patientId)
   const pay = useTakePayment()
@@ -614,10 +615,10 @@ function PaymentModal({ bill, upiId, onClose }: { bill: BillView; upiId: string;
           {'receiptNo' in result ? <Text ff="monospace">{result.receiptNo}</Text> : <Text c="dimmed">Paid entirely from advance</Text>}
           <Group>
             <Can permission="opd.billing.print">
-              <Button leftSection={<IconPrinter size={16} />} component="a" href={`/print/receipt/${bill.id}?size=thermal&autoprint=1`} target="_blank" data-autofocus>
+              <Button leftSection={<IconPrinter size={16} />} component="a" href={printPath ? `${printPath(bill.id)}?size=thermal&autoprint=1` : `/print/receipt/${bill.id}?size=thermal&autoprint=1`} target="_blank" data-autofocus>
                 Print receipt (80 mm)
               </Button>
-              <Button variant="default" component="a" href={`/print/receipt/${bill.id}?size=a5&autoprint=1`} target="_blank">
+              <Button variant="default" component="a" href={printPath ? `${printPath(bill.id)}?size=a5&autoprint=1` : `/print/receipt/${bill.id}?size=a5&autoprint=1`} target="_blank">
                 A5
               </Button>
             </Can>
@@ -862,7 +863,7 @@ function PayLaterModal({ bill, onClose }: { bill: BillView; onClose: () => void 
   )
 }
 
-function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
+export function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
   const { data: reasons } = useValueList('cancelReason')
   const { data: modeList } = useValueList('paymentMode')
   const modeLabel = (m: string) => modeList?.find((x) => x.code === m)?.label ?? m
@@ -872,7 +873,9 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
   // person's PIN. BUG-050: the money goes back the way it came by default.
   const earlierDay = bill.visit.date !== todayIST()
   const paidModes = [...new Set(bill.receipts.filter((r) => r.kind === 'payment').flatMap((r) => r.lines.map((l) => l.mode)))]
-  const [refundTo, setRefundTo] = useState<'original' | 'cash' | 'advance'>(paidModes.length ? 'original' : 'advance')
+  // A pharmacy walk-in has no account to hold money in, so their refund never goes to advance.
+  const walkIn = !!bill.details?.pharmacy?.walkIn
+  const [refundTo, setRefundTo] = useState<'original' | 'cash' | 'advance'>(paidModes.length ? 'original' : walkIn ? 'cash' : 'advance')
   const [refundReference, setRefundReference] = useState('')
   const [supUsername, setSupUsername] = useState('')
   const [supPin, setSupPin] = useState('')
@@ -925,7 +928,7 @@ function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: () => voi
             <Group mt={4}>
               {paidModes.length > 0 && <Radio value="original" label={`Refund by ${paidModes.map(modeLabel).join(' / ')} (the mode it was paid in)`} />}
               <Radio value="cash" label="Refund in cash (a refund receipt)" />
-              <Radio value="advance" label="Patient's advance (no cash moves)" />
+              {!walkIn && <Radio value="advance" label="Patient's advance (no cash moves)" />}
             </Group>
           </Radio.Group>
         )}

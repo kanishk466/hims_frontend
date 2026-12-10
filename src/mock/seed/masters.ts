@@ -3,7 +3,7 @@
  * value lists, a starter service list and about 60 common drugs. The admin can edit or
  * deactivate any seeded row. Real system: versioned JSON files in seeds/.
  */
-import type { Drug, Service, ServiceGroup } from '@/types/masters'
+import { ITEM_DEFAULTS, type Drug, type Service, type ServiceGroup } from '@/types/masters'
 import type { ValueListItem } from '@/types/valueLists'
 import type { DbShape } from '../db'
 
@@ -255,6 +255,8 @@ export function seedClinicMasters(db: DbShape, clinicId: string, now: Date) {
       drugClass,
       schedule,
       highAlert,
+      ...ITEM_DEFAULTS,
+      unit: form,
       active: true,
       createdAt: at,
       updatedAt: at,

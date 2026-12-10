@@ -26,6 +26,16 @@ import { ClinicsPage } from '@/features/platform/ClinicsPage'
 import { RolesPage } from '@/features/roles/RolesPage'
 import { SetupWizardPage } from '@/features/setup/SetupWizardPage'
 import { UsersPage } from '@/features/users/UsersPage'
+import { ConsumePage } from '@/features/pharmacy/ConsumePage'
+import { DeptIssuePage } from '@/features/pharmacy/DeptIssuePage'
+import { PatientIssuePage } from '@/features/pharmacy/PatientIssuePage'
+import { PharmacyReportsPage } from '@/features/pharmacy/PharmacyReportsPage'
+import { RequisitionsPage } from '@/features/pharmacy/RequisitionsPage'
+import { ReturnsPage } from '@/features/pharmacy/ReturnsPage'
+import { SalesPage } from '@/features/pharmacy/SalesPage'
+import { StockEntryPage } from '@/features/pharmacy/StockEntryPage'
+import { StockPage } from '@/features/pharmacy/StockPage'
+import { GenericsPage, SuppliersPage } from '@/features/pharmacy/SuppliersPage'
 
 /**
  * Real screens, keyed by menu item key. Menu items without an entry here show
@@ -60,6 +70,17 @@ export const SCREENS: Record<string, ReactNode> = {
   dayEnd: <DayEndPage />,
   reports: <ReportsPage />,
   workbench: <WorkbenchPage />,
+  pharmacyIssue: <PatientIssuePage />,
+  pharmacySales: <SalesPage />,
+  pharmacyReturns: <ReturnsPage />,
+  stockEntry: <StockEntryPage />,
+  stock: <StockPage />,
+  requisitions: <RequisitionsPage />,
+  deptIssue: <DeptIssuePage />,
+  consume: <ConsumePage />,
+  pharmacyReports: <PharmacyReportsPage />,
+  generics: <GenericsPage />,
+  suppliers: <SuppliersPage />,
 }
 
 export const READY_SCREENS = new Set(Object.keys(SCREENS))

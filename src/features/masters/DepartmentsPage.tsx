@@ -107,7 +107,7 @@ export function DepartmentsPage() {
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm">{d.type === 'clinical' ? 'Clinical' : 'Non-clinical'}</Text>
+                    <Text size="sm">{d.type === 'clinical' ? 'Clinical' : d.type === 'pharmacy' ? 'Pharmacy store' : 'Non-clinical'}</Text>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{doctorCount(d.id)}</Text>

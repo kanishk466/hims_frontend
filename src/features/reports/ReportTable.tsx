@@ -5,7 +5,7 @@ import { formatValue } from './format'
 const right = (f: string) => f !== 'text' && f !== 'date'
 
 /** The table view of a report (always present: it is how the numbers are checked and exported). */
-export function ReportTable({ r, maxHeight }: { r: ReportResult; maxHeight?: number }) {
+export function ReportTable({ r, maxHeight }: { r: Pick<ReportResult, 'columns' | 'rows' | 'totals'>; maxHeight?: number }) {
   const table = (
     <Table striped highlightOnHover stickyHeader={!!maxHeight} verticalSpacing={6} fz="sm">
       <Table.Thead>
