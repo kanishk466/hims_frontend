@@ -17,7 +17,9 @@ import {
   IconSettings,
   IconShieldLock,
   IconStethoscope,
-  IconUserCheck,
+  IconUserPlus,
+  IconWallet,
+  IconCashBanknoteOff,
   IconUsers,
   IconUserSearch,
   IconBuildingCommunity,
@@ -71,10 +73,13 @@ export const MENU: MenuGroup[] = [
     items: [
       { key: 'emergency', label: 'Emergency', path: '/opd/emergency', icon: IconAmbulance, permission: 'opd.emergency.view', step: 7, description: 'Casualty: register an unknown patient in seconds with an E-token and MLC details; identify them later.' },
       { key: 'patients', label: 'Patient History', path: '/opd/patients', icon: IconUserSearch, permission: 'opd.registration.view', step: 5, description: 'Search patients by name, mobile or UHID; register new patients with a duplicate check.' },
-      { key: 'appointments', label: 'Appointments', path: '/opd/appointments', icon: IconCalendarEvent, permission: 'opd.appointments.view', step: 5, description: 'Book, reschedule and cancel appointments by doctor and slot.' },
-      { key: 'checkin', label: 'Check-in', path: '/opd/checkin', icon: IconUserCheck, permission: 'opd.checkin.view', step: 5, description: 'Check patients in and issue a token for the doctor queue.' },
+      { key: 'registration', label: 'Patient Registration', path: '/opd/registration', icon: IconUserPlus, permission: 'opd.registration.create', step: 5, description: 'Register a new patient: demographics, contact, ID and medical details.' },
+      // Client change (09-Dec): Appointments and Check-in are one menu item with two tabs.
+      { key: 'appointments', label: 'Appointments & Check-in', path: '/opd/appointments', icon: IconCalendarEvent, permission: 'opd.appointments.view', anyOf: ['opd.checkin.view'], step: 5, description: 'Book appointments by doctor and slot, confirm arrivals, and check walk-in patients in with a token.' },
       { key: 'queue', label: 'Queue', path: '/opd/queue', icon: IconListNumbers, permission: 'opd.queue.view', step: 5, description: 'Live queue per doctor: waiting, in consultation, done.' },
       { key: 'tv', label: 'TV display', path: '/tv', icon: IconDeviceTv, permission: 'opd.tvDisplay.view', step: 5, description: 'Full-screen token display for the waiting area.', fullScreen: true },
+      { key: 'advanceDeposit', label: 'Advance deposit', path: '/opd/advance/deposit', icon: IconWallet, permission: 'opd.advance.create', step: 7, description: 'Search a patient and receive an advance amount against their UHID.' },
+      { key: 'advanceRefund', label: 'Advance refund', path: '/opd/advance/refund', icon: IconCashBanknoteOff, permission: 'opd.advance.create', step: 7, description: 'Search a patient and refund part or all of their advance.' },
       { key: 'billing', label: 'Billing', path: '/opd/billing', icon: IconCash, permission: 'opd.billing.view', step: 5, description: 'Billing counter: fee rules, panel split, UPI/cash and receipts.' },
       {
         key: 'approvals',

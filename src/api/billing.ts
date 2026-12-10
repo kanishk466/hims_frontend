@@ -5,7 +5,7 @@
  */
 import { todayIST } from '@/lib/dates'
 import type { SupervisorPinInput } from '@/types/auth'
-import type { Bill, BillDraftLine, BillLine, BillNote, BillView, CancelBillInput, CreditNoteInput, DebitNoteInput, PatientBrief, PaymentInput, PaymentResult, PayLaterInput, VisitRow } from '@/types/opd'
+import type { Bill, BillDetailsInput, BillDraftLine, BillLine, BillNote, BillView, CancelBillInput, CreditNoteInput, DebitNoteInput, PatientBrief, PaymentInput, PaymentResult, PayLaterInput, VisitRow } from '@/types/opd'
 import { request } from './client'
 
 export interface BillingContext {
@@ -34,6 +34,8 @@ export function getBillingContext(visitId: string): Promise<BillingContext> {
 }
 
 export interface BillDraft {
+  /** Referral, service type, dispatch mode and remarks (client change, 09-Dec). */
+  details?: BillDetailsInput
   lines: BillDraftLine[]
   discountPercent: number
   discountReason?: string
@@ -53,6 +55,9 @@ export interface BillPreview {
   discountPaise: number
   patientNetPaise: number
   discountNeedsApproval: boolean
+  /** The panel's co-pay % (0 for cash) and what the patient pays on the lines the panel covers. */
+  copayPercent: number
+  copayPaise: number
 }
 
 /** Live totals while the cashier builds the bill (nothing saved). */
@@ -62,6 +67,24 @@ export function previewBill(visitId: string, draft: BillDraft): Promise<BillPrev
 
 export function createBill(visitId: string, draft: BillDraft): Promise<BillView> {
   return request(`/opd/billing/visits/${visitId}`, { method: 'POST', body: draft })
+}
+
+/** Client change (09-Dec): bill services straight to any registered patient, with no check-in.
+ *  `doctorId` null means SELF (no consulting doctor). */
+export interface DirectBillDraft extends BillDraft {
+  patientId: string
+  payerId: string
+  panelApprovalNo?: string
+  departmentId?: string
+  doctorId?: string | null
+}
+
+export function previewDirectBill(draft: DirectBillDraft): Promise<BillPreview> {
+  return request('/opd/billing/direct/preview', { method: 'POST', body: draft })
+}
+
+export function createDirectBill(draft: DirectBillDraft): Promise<BillView> {
+  return request('/opd/billing/direct', { method: 'POST', body: draft })
 }
 
 /** Approve or reject a discount above the requester's limit (OPD-05). `selfApprovalReason`

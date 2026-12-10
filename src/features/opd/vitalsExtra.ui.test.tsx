@@ -50,3 +50,14 @@ describe('vitals: the doc\'s extra readings (UI)', () => {
     expect(sent).toEqual({ bpSys: 120, bpDia: 80, pulse: 84 })
   })
 })
+
+describe('vitals on a closed visit (BUG-079)', () => {
+  it('shows them read-only instead of offering a save the server refuses', async () => {
+    await loginAs('nurse')
+    const done = (await listVisits({})).find((v) => v.status === 'completed' && v.hasVitals)!
+    renderRoute(`/opd/vitals?visit=${done.id}`)
+    expect(await screen.findByText(/The visit is closed, so they can no longer be changed/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save vitals' })).toBeNull()
+    expect(screen.queryByText(/You can correct them/)).toBeNull()
+  })
+})

@@ -2,9 +2,9 @@
 import { http, type HttpHandler } from 'msw'
 import { todayIST } from '@/lib/dates'
 import { checkDiscount, splitLines } from '@/lib/opd/billSplit'
-import { nextBillNo, nextCreditNoteNo, nextDebitNoteNo, nextReceiptNo } from '@/mock/numbers'
+import { nextBillNo, nextCreditNoteNo, nextDebitNoteNo, nextReceiptNo, nextToken, nextVisitNo } from '@/mock/numbers'
 import type { SupervisorPinInput, User } from '@/types/auth'
-import type { Bill, BillDraftLine, BillLine, BillNote, BillNoteLine, CreditApproval, Receipt, Visit } from '@/types/opd'
+import type { Bill, BillDetails, BillDetailsInput, BillDraftLine, BillLine, BillNote, BillNoteLine, CreditApproval, Receipt, Visit } from '@/types/opd'
 import { cancelBillInputSchema, creditNoteInputSchema, debitNoteInputSchema, decideNoteInputSchema, payLaterInputSchema, paymentInputSchema } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, notFound, requireClinic, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
@@ -69,6 +69,7 @@ function consultationDue(ctx: RequestContext, v: Visit): boolean {
 }
 
 interface BillDraftInput {
+  details?: BillDetailsInput
   lines: BillDraftLine[]
   discountPercent: number
   discountReason?: string
@@ -86,6 +87,8 @@ interface BillPreview {
   discountPaise: number
   patientNetPaise: number
   discountNeedsApproval: boolean
+  copayPercent: number
+  copayPaise: number
 }
 
 function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPreview {
@@ -144,7 +147,90 @@ function compute(ctx: RequestContext, v: Visit, draft: BillDraftInput): BillPrev
     discountPaise: d.amountPaise,
     patientNetPaise: patientGrossPaise - d.amountPaise,
     discountNeedsApproval: pct > 0 && d.needsApproval,
+    copayPercent: panel?.coverage.copayPercent ?? 0,
+    copayPaise: lines
+      .filter((l) => !!panel && !(panel.coverage.excludedGroups as string[]).includes(l.group) && !(panel.coverage.excludedServiceIds ?? []).includes(l.serviceId))
+      .reduce((s, l) => s + l.patientPaise, 0),
   }
+}
+
+/** Same as the backend's detailsOf: only the fields that apply. */
+function detailsOf(d: BillDetailsInput): BillDetails {
+  return {
+    referralType: d.referralType,
+    ...(d.referralType !== 'walkIn' && d.referredBy ? { referredBy: d.referredBy } : {}),
+    ...(d.serviceType ? { serviceType: d.serviceType } : {}),
+    dispatchMode: d.dispatchMode,
+    ...(d.remarks ? { remarks: d.remarks } : {}),
+  }
+}
+
+function checkDetails(d: BillDetailsInput | undefined) {
+  if (d && d.referralType !== 'walkIn' && !d.referredBy?.trim()) throw new ApiError(400, 'invalid', 'Enter the referring doctor or hospital', { referredBy: 'Enter the referring doctor or hospital' })
+}
+
+interface DirectBillInput extends BillDraftInput {
+  patientId: string
+  payerId?: string
+  panelApprovalNo?: string
+  departmentId?: string
+  doctorId?: string | null
+}
+
+/** Mirrors the backend's directVisit: checks, the hidden SELF doctor, an unsaved visit. */
+function directVisit(ctx: RequestContext, input: DirectBillInput, withNumbers: boolean): { visit: Visit; pricingDoctorId: string; details: BillDetails } {
+  const clinicId = requireClinic(ctx)
+  const today = todayIST()
+  const patient = findInClinic(ctx.db.patients, ctx, input.patientId, 'Patient')
+  const payerId = input.payerId ?? 'cash'
+  if (input.lines.some((l) => l.orderId)) throw new ApiError(400, 'invalid', "A direct bill cannot carry a doctor's order. Bill orders on their visit.")
+  if (input.lines.some((l) => l.serviceId === consultServiceOf(clinicId))) throw new ApiError(400, 'invalid', 'A consultation is billed at check-in, not on a direct bill.')
+  checkDetails(input.details)
+  if (payerId !== 'cash') {
+    const panel = ctx.db.panels.find((p) => p.id === payerId && p.clinicId === clinicId && p.active)
+    if (!panel) throw new ApiError(400, 'invalid', 'Choose an active panel.', { payerId: 'Choose an active panel' })
+    if (panel.contract.validTo < today) throw new ApiError(409, 'contract_expired', `${panel.name}'s contract ended on ${panel.contract.validTo}. Bill as cash or renew the contract.`, { payerId: 'Contract expired' })
+    if (panel.requirements.priorApproval && !input.panelApprovalNo) throw new ApiError(400, 'approval', `${panel.name} needs a prior-approval number.`, { panelApprovalNo: 'Enter the approval number' })
+  }
+  const doctor = input.doctorId ? ctx.db.doctors.find((d) => d.id === input.doctorId && d.clinicId === clinicId && d.active) : undefined
+  if (input.doctorId && !doctor) throw new ApiError(400, 'invalid', 'Choose an active doctor, or SELF.', { doctorId: 'Choose an active doctor' })
+  const depts = ctx.db.departments.filter((d) => d.clinicId === clinicId && d.active)
+  const department = input.departmentId ? depts.find((d) => d.id === input.departmentId) : doctor ? ctx.db.departments.find((d) => d.id === doctor.departmentId) : [...depts].sort((a, b) => a.name.localeCompare(b.name))[0]
+  if (!department) throw new ApiError(400, 'invalid', 'Choose an active department.', { departmentId: 'Choose an active department' })
+  if (doctor && doctor.departmentId !== department.id) throw new ApiError(400, 'invalid', `${doctor.name} is not in ${department.name}.`, { doctorId: 'Choose a doctor of this department' })
+  let self = ctx.db.doctors.find((d) => d.clinicId === clinicId && (d.type as string) === 'self')
+  if (!self) {
+    const template = ctx.db.doctors.find((d) => d.clinicId === clinicId)!
+    self = { ...template, id: crypto.randomUUID(), name: 'SELF', departmentId: department.id, qualification: '', council: '', registrationNo: 'SELF (no doctor)', feeNewPaise: 0, feeFollowUpPaise: 0, type: 'self' as never, mobile: undefined, userId: undefined, sortOrder: 9999, active: false }
+    ctx.db.doctors.push(self)
+  }
+  const at = nowIso()
+  const tokenNo = withNumbers ? nextToken(ctx.db, clinicId, self.id, today) : 0
+  const visit: Visit = {
+    id: crypto.randomUUID(),
+    clinicId,
+    visitNo: withNumbers ? nextVisitNo(ctx.db, clinicId, today) : '',
+    patientId: patient.id,
+    doctorId: self.id,
+    departmentId: department.id,
+    date: today,
+    visitType: 'direct',
+    payerId,
+    category: patient.category,
+    tokenNo,
+    token: `D${tokenNo}`,
+    priority: false,
+    queueOrder: tokenNo,
+    status: 'completed',
+    consultPaid: true,
+    panelApprovalNo: input.panelApprovalNo || undefined,
+    waiveConsultation: true,
+    checkedInAt: at,
+    completedAt: at,
+    history: [{ at, by: ctx.user.name, action: `Direct billing (no check-in)${doctor ? `, doctor ${doctor.name}` : ', SELF'}` }],
+  }
+  const details: BillDetails = { ...detailsOf(input.details ?? { referralType: 'walkIn', dispatchMode: 'handOver' }), departmentName: department.name, doctorName: doctor?.name ?? 'SELF' }
+  return { visit, pricingDoctorId: doctor?.id ?? self.id, details }
 }
 
 /** Runs whenever a bill is cleared (fully paid, or an approved outstanding/pay-later) —
@@ -240,6 +326,75 @@ function applyApprovedCreditNote(ctx: RequestContext, bill: Bill, note: BillNote
   }
 }
 
+/** Bills a visit. A direct bill passes its new visit (saved here) and the doctor priced on it. */
+function billVisit(ctx: RequestContext, v: Visit, draft: BillDraftInput, direct: { pricingDoctorId: string; details: BillDetails } | null) {
+  checkDetails(draft.details)
+  const c = compute(ctx, direct ? { ...v, doctorId: direct.pricingDoctorId } : v, draft)
+  if (direct) ctx.db.visits.push(v)
+  if (c.discountPaise > 0 && !draft.discountReason) throw new ApiError(400, 'invalid', 'Choose a discount reason.', { discountReason: 'Choose a reason' })
+  if (draft.lines.some((l) => l.serviceId === consultServiceOf(v.clinicId)) && !consultationDue(ctx, v)) throw new ApiError(409, 'duplicate', 'The consultation is already billed for this visit.')
+  // BUG-043: open panel dues plus this bill may not pass the panel's credit limit without a supervisor PIN.
+  if (c.panelCredit?.exceeded) {
+    if (!draft.creditOverride) {
+      const { panelName, openPaise, thisBillPaise, limitPaise } = c.panelCredit
+      throw new ApiError(
+        403,
+        'panel_limit',
+        `This bill takes ${panelName}'s open dues to ₹${((openPaise + thisBillPaise) / 100).toFixed(2)}, above its ₹${(limitPaise / 100).toFixed(2)} credit limit — a supervisor PIN is needed.`,
+        { creditOverride: 'Ask a supervisor to approve' },
+      )
+    }
+    verifySupervisorOutstandingOverride(ctx, draft.creditOverride)
+  }
+  const override = c.discountNeedsApproval && draft.supervisorOverride ? verifySupervisorOverride(ctx, draft.discountPercent, draft.supervisorOverride) : null
+  const at = nowIso()
+  const bill: Bill = {
+    id: crypto.randomUUID(),
+    clinicId: v.clinicId,
+    billNo: nextBillNo(ctx.db, v.clinicId, todayIST()),
+    visitId: v.id,
+    patientId: v.patientId,
+    payerId: v.payerId,
+    lines: c.lines,
+    grossPaise: c.grossPaise,
+    panelPaise: c.panelPaise,
+    patientGrossPaise: c.patientGrossPaise,
+    discount:
+      c.discountPaise > 0
+        ? {
+            percent: draft.discountPercent,
+            amountPaise: c.discountPaise,
+            reason: draft.discountReason!,
+            status: override ? 'approved' : c.discountNeedsApproval ? 'pending' : 'auto',
+            requestedBy: ctx.user.id,
+            requestedByName: ctx.user.name,
+            ...(override ? { decidedBy: override.id, decidedByName: override.name, decidedAt: at } : {}),
+          }
+        : null,
+    patientNetPaise: c.discountNeedsApproval && !override ? c.patientGrossPaise : c.patientNetPaise,
+    paidPaise: 0,
+    status: 'unpaid',
+    details: direct ? direct.details : draft.details ? detailsOf(draft.details) : null,
+    createdBy: ctx.user.id,
+    createdByName: ctx.user.name,
+    createdAt: at,
+  }
+  ctx.db.bills.push(bill)
+  // Nothing to collect (free follow-up, fully covered by the panel): settled at once.
+  if (bill.patientNetPaise === 0 && bill.discount?.status !== 'pending') {
+    bill.status = 'paid'
+    bill.clearance = 'paid'
+    applyClearance(ctx, bill)
+  }
+  writeAudit(ctx, {
+    action: 'create',
+    entity: 'bill',
+    entityId: bill.id,
+    summary: `${direct ? 'Direct bill' : 'Bill'} ${bill.billNo} for ${v.visitNo}: ₹${(bill.grossPaise / 100).toFixed(2)}${bill.discount ? `, discount ${bill.discount.percent}% (${bill.discount.status === 'pending' ? 'awaiting approval' : override ? `approved by ${override.name} via PIN` : bill.discount.reason})` : ''}`,
+  })
+  return view(ctx, bill)
+}
+
 export const billingHandlers: HttpHandler[] = [
   http.get(url('/opd/billing/visits/:visitId/context'), ({ request, params }) =>
     respond(() => {
@@ -297,68 +452,28 @@ export const billingHandlers: HttpHandler[] = [
       const visitId = params.visitId as string
       const v = findInClinic(ctx.db.visits, ctx, visitId, 'Visit')
       if (['cancelled', 'noShow'].includes(v.status)) throw new ApiError(409, 'state', 'This visit is cancelled.')
-      const c = compute(ctx, v, draft)
-      if (c.discountPaise > 0 && !draft.discountReason) throw new ApiError(400, 'invalid', 'Choose a discount reason.', { discountReason: 'Choose a reason' })
-      if (draft.lines.some((l) => l.serviceId === consultServiceOf(v.clinicId)) && !consultationDue(ctx, v)) throw new ApiError(409, 'duplicate', 'The consultation is already billed for this visit.')
-      // BUG-043: open panel dues plus this bill may not pass the panel's credit limit without a supervisor PIN.
-      if (c.panelCredit?.exceeded) {
-        if (!draft.creditOverride) {
-          const { panelName, openPaise, thisBillPaise, limitPaise } = c.panelCredit
-          throw new ApiError(
-            403,
-            'panel_limit',
-            `This bill takes ${panelName}'s open dues to ₹${((openPaise + thisBillPaise) / 100).toFixed(2)}, above its ₹${(limitPaise / 100).toFixed(2)} credit limit — a supervisor PIN is needed.`,
-            { creditOverride: 'Ask a supervisor to approve' },
-          )
-        }
-        verifySupervisorOutstandingOverride(ctx, draft.creditOverride)
-      }
-      const override = c.discountNeedsApproval && draft.supervisorOverride ? verifySupervisorOverride(ctx, draft.discountPercent, draft.supervisorOverride) : null
-      const at = nowIso()
-      const bill: Bill = {
-        id: crypto.randomUUID(),
-        clinicId: v.clinicId,
-        billNo: nextBillNo(ctx.db, v.clinicId, todayIST()),
-        visitId,
-        patientId: v.patientId,
-        payerId: v.payerId,
-        lines: c.lines,
-        grossPaise: c.grossPaise,
-        panelPaise: c.panelPaise,
-        patientGrossPaise: c.patientGrossPaise,
-        discount:
-          c.discountPaise > 0
-            ? {
-                percent: draft.discountPercent,
-                amountPaise: c.discountPaise,
-                reason: draft.discountReason!,
-                status: override ? 'approved' : c.discountNeedsApproval ? 'pending' : 'auto',
-                requestedBy: ctx.user.id,
-                requestedByName: ctx.user.name,
-                ...(override ? { decidedBy: override.id, decidedByName: override.name, decidedAt: at } : {}),
-              }
-            : null,
-        patientNetPaise: c.discountNeedsApproval && !override ? c.patientGrossPaise : c.patientNetPaise,
-        paidPaise: 0,
-        status: 'unpaid',
-        createdBy: ctx.user.id,
-        createdByName: ctx.user.name,
-        createdAt: at,
-      }
-      ctx.db.bills.push(bill)
-      // Nothing to collect (free follow-up, fully covered by the panel): settled at once.
-      if (bill.patientNetPaise === 0 && bill.discount?.status !== 'pending') {
-        bill.status = 'paid'
-        bill.clearance = 'paid'
-        applyClearance(ctx, bill)
-      }
-      writeAudit(ctx, {
-        action: 'create',
-        entity: 'bill',
-        entityId: bill.id,
-        summary: `Bill ${bill.billNo} for ${v.visitNo}: ₹${(bill.grossPaise / 100).toFixed(2)}${bill.discount ? `, discount ${bill.discount.percent}% (${bill.discount.status === 'pending' ? 'awaiting approval' : override ? `approved by ${override.name} via PIN` : bill.discount.reason})` : ''}`,
-      })
-      return view(ctx, bill)
+      return billVisit(ctx, v, draft, null)
+    }, 201)
+  }),
+
+  http.post(url('/opd/billing/direct/preview'), async ({ request }) => {
+    const raw = (await request.json()) as DirectBillInput
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.billing.view')
+      const { visit, pricingDoctorId } = directVisit(ctx, raw, false)
+      return compute(ctx, { ...visit, doctorId: pricingDoctorId }, raw)
+    }, 201)
+  }),
+
+  http.post(url('/opd/billing/direct'), async ({ request }) => {
+    const raw = (await request.json()) as DirectBillInput
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.billing.create')
+      directVisit(ctx, raw, false)
+      const { visit, pricingDoctorId, details } = directVisit(ctx, raw, true)
+      return billVisit(ctx, visit, raw, { pricingDoctorId, details })
     }, 201)
   }),
 
@@ -684,6 +799,11 @@ export const billingHandlers: HttpHandler[] = [
         if (v.status === 'billed') v.status = 'checkedIn'
       }
       v.history.push({ at, by: ctx.user.name, action: `Bill ${bill.billNo} cancelled: ${data.reason.trim()}` })
+      // A direct bill's visit exists only for its bills: with none left, it is cancelled too.
+      if (v.visitType === 'direct' && !ctx.db.bills.some((b) => b.visitId === v.id && b.status !== 'cancelled')) {
+        v.status = 'cancelled'
+        v.cancelReason = `Bill ${bill.billNo} cancelled`
+      }
       writeAudit(ctx, {
         action: 'cancel',
         entity: 'bill',

@@ -25,6 +25,8 @@ interface Props {
   /** The user chose an existing patient from the duplicate warning. */
   onOpenExisting?: (p: PatientBrief) => void
   onCancel: () => void
+  /** Values to start a new registration with (e.g. a guest appointment's basic details). */
+  initial?: Partial<PatientInput>
 }
 
 const CHRONIC = ['Hypertension', 'Type 2 diabetes', 'Asthma', 'COPD', 'Hypothyroidism', 'Heart disease', 'Chronic kidney disease', 'Epilepsy', 'Osteoarthritis of knee', 'Pregnancy']
@@ -70,7 +72,7 @@ function blank(prefill = ''): PatientInput {
  * CheckInRegisterPage and IdentifyEmergencyPatientPage (Stage 7-Patients) — each wraps
  * this in `FormPage` and supplies its own onSaved/onOpenExisting/onCancel navigation.
  */
-export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCancel }: Props) {
+export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCancel, initial }: Props) {
   const saveRegular = useSavePatient()
   const confirmTemp = useConfirmTemporaryPatient()
   // An emergency record being identified gets a normal UHID instead of a plain edit.
@@ -103,7 +105,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
     // accepts a string (or, for a couple of them, the literal ""); filter those nulls out so
     // blank()'s own "" defaults show through instead of failing validation on an untouched field.
     const nonNull = patient ? (Object.fromEntries(Object.entries(patient).filter(([, v]) => v !== null)) as Partial<PatientInput>) : null
-    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...nonNull, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : blank(prefill))
+    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...nonNull, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : { ...blank(prefill), ...initial })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id, prefill])
 

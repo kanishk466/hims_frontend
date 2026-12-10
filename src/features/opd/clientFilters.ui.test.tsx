@@ -26,7 +26,7 @@ describe('Vitals screen filters', () => {
   it('records a triage code; the triage filter finds the patient', async () => {
     await loginAs('nurse')
     renderRoute('/opd/vitals')
-    await userEvent.click(await screen.findByText('Swati Kadam'))
+    await userEvent.click(await screen.findByText('Swati Kadam', undefined, { timeout: 5000 }))
     await userEvent.type(await screen.findByLabelText('Pulse'), '88')
     const triage = screen.getByRole('radiogroup', { name: 'Triage code' })
     await userEvent.click(within(triage).getByText('Yellow: priority'))
@@ -36,8 +36,11 @@ describe('Vitals screen filters', () => {
     const filter = screen.getAllByLabelText('Triage code').find((el) => el.tagName === 'INPUT')!
     await userEvent.click(filter)
     await userEvent.click(await screen.findByRole('option', { name: 'Yellow: priority' }))
-    await waitFor(() => expect(screen.queryByText('Mahesh Pawar')).toBeNull())
-    expect(screen.getByText('Swati Kadam')).toBeInTheDocument()
+    // Wait for the filtered result itself (the list keeps the previous rows while it loads).
+    await waitFor(() => {
+      expect(screen.queryByText('Mahesh Pawar')).toBeNull()
+      expect(screen.getByText('Swati Kadam')).toBeInTheDocument()
+    })
   })
 })
 

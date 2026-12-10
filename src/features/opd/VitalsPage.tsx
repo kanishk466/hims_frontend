@@ -143,7 +143,10 @@ function VitalsForm({ visit, onSaved }: { visit: VisitRow; onSaved: () => void }
 
 function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existing: Vitals | null; onSaved: () => void }) {
   const save = useSaveVitals()
-  const canEdit = useCan(existing ? 'opd.vitals.edit' : 'opd.vitals.create')
+  const allowed = useCan(existing ? 'opd.vitals.edit' : 'opd.vitals.create')
+  // BUG-079: the server refuses vitals on a closed visit; show them read-only instead of a failing form.
+  const closed = ['completed', 'cancelled', 'noShow'].includes(visit.status)
+  const canEdit = allowed && !closed
   const [v, setV] = useState<Partial<VitalsInput>>(() => (existing ? editableVitals(existing) : {}))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const age = yearsSince(visit.patient.dob, todayIST())
@@ -189,7 +192,12 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
           {existing && (
             <Text size="xs" c="dimmed">
               Recorded by {existing.recordedByName} at {formatTime(existing.recordedAt)}
-              {canEdit ? '. You can correct them.' : '.'}
+              {canEdit ? '. You can correct them.' : closed ? '. The visit is closed, so they can no longer be changed.' : '.'}
+            </Text>
+          )}
+          {!existing && closed && (
+            <Text size="sm" c="dimmed">
+              No vitals were recorded, and the visit is closed.
             </Text>
           )}
           <Grid gap="sm">

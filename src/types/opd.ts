@@ -119,16 +119,31 @@ export interface PatientBrief {
 export const APPOINTMENT_STATUSES = ['booked', 'arrived', 'cancelled', 'noShow'] as const
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]
 
-export const appointmentInputSchema = z.object({
-  patientId: z.string().min(1, 'Choose a patient'),
-  doctorId: z.string().min(1, 'Choose a doctor'),
-  date: z.string().regex(DATE_RE),
-  slot: z.string().regex(/^\d{2}:\d{2}$/),
-  note: optionalText,
+/** Client change (09-Dec): book someone not registered yet with basic details only. */
+export const appointmentGuestSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the name').max(100),
+  gender: z.enum(['M', 'F', 'O'], { error: 'Choose gender' }),
+  ageYears: z.number().int().min(0).max(120).nullable().optional(),
+  mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'),
 })
+export type AppointmentGuest = z.infer<typeof appointmentGuestSchema>
+
+export const appointmentInputSchema = z
+  .object({
+    patientId: z.string().min(1).optional(),
+    guest: appointmentGuestSchema.optional(),
+    doctorId: z.string().min(1, 'Choose a doctor'),
+    date: z.string().regex(DATE_RE),
+    slot: z.string().regex(/^\d{2}:\d{2}$/),
+    note: optionalText,
+  })
+  .refine((a) => !!a.patientId !== !!a.guest, { path: ['patientId'], message: 'Choose a registered patient or fill in the basic details' })
 export type AppointmentInput = z.infer<typeof appointmentInputSchema>
 
-export interface Appointment extends AppointmentInput {
+export interface Appointment extends Omit<AppointmentInput, 'patientId' | 'guest'> {
+  /** Null while the booking is for someone not registered yet. */
+  patientId: string | null
+  guest?: { name: string; gender: 'M' | 'F' | 'O'; ageYears: number | null; mobile: string } | null
   id: string
   clinicId: string
   status: AppointmentStatus
@@ -457,6 +472,29 @@ export interface BillLine {
 /** P1 §3.1: 'partlyPaid' added alongside outstanding/pay-later (step 2). */
 export type BillStatus = 'unpaid' | 'partlyPaid' | 'paid' | 'cancelled'
 
+/* Client change (09-Dec): billing details typed at the counter. */
+export const REFERRAL_TYPES = { walkIn: 'Walk-In', doctor: 'Referred by doctor', hospital: 'Referred by hospital' } as const
+export const SERVICE_TYPES = { routine: 'Routine', urgent: 'Urgent', emergency: 'Emergency' } as const
+export const DISPATCH_MODES = { handOver: 'Hand-Over', email: 'Email', whatsapp: 'WhatsApp', courier: 'Courier' } as const
+export type ReferralType = keyof typeof REFERRAL_TYPES
+export type ServiceType = keyof typeof SERVICE_TYPES
+export type DispatchMode = keyof typeof DISPATCH_MODES
+
+export interface BillDetailsInput {
+  referralType: ReferralType
+  referredBy?: string
+  serviceType?: ServiceType
+  dispatchMode: DispatchMode
+  remarks?: string
+}
+
+export interface BillDetails extends BillDetailsInput {
+  /** Direct bills only. */
+  departmentName?: string
+  /** Direct bills only: the doctor named on the bill, or "SELF". */
+  doctorName?: string
+}
+
 export interface DiscountRequest {
   percent: number
   amountPaise: Paise
@@ -510,6 +548,8 @@ export interface Bill {
   /** P1 §3.1, §5.5/§5.6 — net of approved debit (+) and credit (−) notes on the patient
    *  share, not yet set by any screen (step 5). */
   adjustmentPaise?: Paise
+  /** Billing details typed at the counter (client change, 09-Dec). */
+  details?: BillDetails | null
   cancelReason?: string
   cancelledBy?: string
   cancelledAt?: IsoDateTime

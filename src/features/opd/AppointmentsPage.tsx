@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Card, Group, Menu, Modal, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput, Timeline, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Card, Group, Menu, Modal, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, TextInput, Timeline, UnstyledButton } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { IconCalendarOff, IconChevronLeft, IconChevronRight, IconHistory, IconUserCheck, IconX, IconArrowsExchange } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -8,11 +8,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { addDays, formatDateTime, formatLongDate, todayIST } from '@/lib/dates'
 import { formatClock } from '@/lib/india'
-import type { DaySlots, PatientBrief, Slot } from '@/types/opd'
+import { isApiError } from '@/api/client'
+import { checkInPathFor } from '@/lib/opd/guest'
+import { appointmentGuestSchema, type Appointment, type AppointmentInput, type DaySlots, type PatientBrief, type Slot } from '@/types/opd'
 import { useDepartments, useDoctors } from '../masters/queries'
+import { patientAgeSex } from './format'
+import { GuestArrivalModal } from './GuestArrivalModal'
 import { PatientBadge } from './PatientBadge'
 import { PatientPicker } from './PatientPicker'
-import { useBookAppointment, useCancelAppointment, useDaySlots, usePatient, useRescheduleAppointment } from './queries'
+import { useAppointments, useBookAppointment, useCancelAppointment, useDaySlots, usePatient, useRescheduleAppointment } from './queries'
 
 const toYmd = (d: Date | string | null) =>
   d ? (typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) : todayIST()
@@ -36,6 +40,8 @@ export function AppointmentsPage() {
   const { data: presetPatient } = usePatient(presetPatientId)
   const { data: day } = useDaySlots(doctorId, date)
   const [booking, setBooking] = useState<Slot | null>(null)
+  // A guest booking being confirmed: registration opens first (client change, 09-Dec).
+  const [confirming, setConfirming] = useState<Booking | null>(null)
   const set = (k: string, v: string | null) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -45,7 +51,7 @@ export function AppointmentsPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Appointments" subtitle="Pick a department, doctor and day. Available slots are white; click one to book. Patients who don’t arrive by the end of the session become no-shows." />
+      <PageHeader title="Appointments" />
       {presetPatient && (
         <Alert variant="light" color="teal" withCloseButton onClose={() => set('patient', null)}>
           Booking for <b>{presetPatient.name}</b> ({presetPatient.uhid}). Pick a free slot.
@@ -104,9 +110,12 @@ export function AppointmentsPage() {
             onChange={(v) => set('slots', v === 'all' ? null : v)}
             data={SLOT_FILTERS.map((f) => ({ value: f, label: `${SLOT_FILTER_LABEL[f]} (${countSlots(day, f)})` }))}
           />
+          <SlotLegend />
         </Group>
       )}
-      {day && doctorId && <DayView day={day} filter={slotFilter} onBook={setBooking} />}
+      {day && doctorId && <DayView day={day} filter={slotFilter} onBook={setBooking} onConfirm={setConfirming} />}
+      {doctorId && <BookingsList date={date} doctorId={doctorId} onConfirm={setConfirming} />}
+      {confirming && <GuestArrivalModal booking={confirming} onClose={() => setConfirming(null)} />}
       {booking && day && (
         <BookModal
           slot={booking}
@@ -134,7 +143,34 @@ function slotStatus(slot: Slot): Exclude<SlotFilter, 'all'> {
 }
 const countSlots = (day: DaySlots, f: SlotFilter) => day.sessions.reduce((n, s) => n + s.slots.filter((x) => f === 'all' || slotStatus(x) === f).length, 0)
 
-function DayView({ day, filter, onBook }: { day: DaySlots; filter: SlotFilter; onBook: (s: Slot) => void }) {
+type Booking = Pick<Appointment, 'id' | 'doctorId' | 'patientId' | 'guest'> & { patient: PatientBrief }
+
+/** Client change (09-Dec): one colour per slot status, shown in a legend. */
+const SLOT_COLOR: Record<Exclude<SlotFilter, 'all'>, string> = { available: 'green', booked: 'blue', expired: 'gray' }
+
+function SlotLegend() {
+  return (
+    <Group gap="md" aria-label="Slot colours">
+      {(['available', 'booked', 'expired'] as const).map((k) => (
+        <Group key={k} gap={6}>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 3,
+              display: 'inline-block',
+              background: `var(--mantine-color-${SLOT_COLOR[k]}-light)`,
+              border: `1px solid var(--mantine-color-${SLOT_COLOR[k]}-filled)`,
+            }}
+          />
+          <Text size="xs">{SLOT_FILTER_LABEL[k]}</Text>
+        </Group>
+      ))}
+    </Group>
+  )
+}
+
+function DayView({ day, filter, onBook, onConfirm }: { day: DaySlots; filter: SlotFilter; onBook: (s: Slot) => void; onConfirm: (b: Booking) => void }) {
   const canBook = useCan('opd.appointments.create')
   if (day.onLeave)
     return (
@@ -173,7 +209,7 @@ function DayView({ day, filter, onBook }: { day: DaySlots; filter: SlotFilter; o
               .filter((x) => filter === 'all' || slotStatus(x) === filter)
               .map((slot) =>
                 slot.appointment ? (
-                  <BookedSlot key={slot.time} slot={slot} />
+                  <BookedSlot key={slot.time} slot={slot} onConfirm={onConfirm} />
                 ) : (
                   <UnstyledButton
                     key={slot.time}
@@ -181,10 +217,12 @@ function DayView({ day, filter, onBook }: { day: DaySlots; filter: SlotFilter; o
                     onClick={() => onBook(slot)}
                     aria-label={`Book ${slot.time}`}
                     p={8}
+                    data-status={slot.past ? 'expired' : 'available'}
                     style={{
-                      border: '1px dashed var(--mantine-color-gray-4)',
+                      border: `1px solid var(--mantine-color-${slot.past ? SLOT_COLOR.expired : SLOT_COLOR.available}-filled)`,
+                      background: `var(--mantine-color-${slot.past ? SLOT_COLOR.expired : SLOT_COLOR.available}-light)`,
                       borderRadius: 8,
-                      opacity: slot.past ? 0.4 : 1,
+                      opacity: slot.past ? 0.7 : 1,
                       cursor: slot.past || !canBook ? 'not-allowed' : 'pointer',
                     }}
                   >
@@ -206,7 +244,7 @@ function DayView({ day, filter, onBook }: { day: DaySlots; filter: SlotFilter; o
 
 const APPT_COLOR = { booked: 'blue', arrived: 'teal', noShow: 'red', cancelled: 'gray' } as const
 
-function BookedSlot({ slot }: { slot: Slot }) {
+function BookedSlot({ slot, onConfirm }: { slot: Slot; onConfirm: (b: Booking) => void }) {
   const a = slot.appointment!
   const navigate = useNavigate()
   const canCheckIn = useCan('opd.checkin.create')
@@ -219,7 +257,8 @@ function BookedSlot({ slot }: { slot: Slot }) {
         <Menu.Target>
           <UnstyledButton
             p={8}
-            style={{ borderRadius: 8, background: `var(--mantine-color-${APPT_COLOR[a.status]}-light)`, border: `1px solid var(--mantine-color-${APPT_COLOR[a.status]}-3)` }}
+            data-status="booked"
+            style={{ borderRadius: 8, background: `var(--mantine-color-${APPT_COLOR[a.status]}-light)`, border: `1px solid var(--mantine-color-${APPT_COLOR[a.status]}-filled)` }}
             aria-label={`${slot.time} ${a.patient.name}`}
           >
             <Group gap={4} justify="space-between" wrap="nowrap">
@@ -235,15 +274,20 @@ function BookedSlot({ slot }: { slot: Slot }) {
             <Text size="xs" truncate>
               {a.patient.name}
             </Text>
+            {!a.patientId && (
+              <Text size="xs" c="dimmed">
+                Not registered
+              </Text>
+            )}
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>
-            {a.patient.name} · {a.patient.uhid}
+            {a.patient.name} · {a.patient.uhid || 'not registered'} · {a.patient.mobile}
           </Menu.Label>
           {a.status === 'booked' && canCheckIn && (
-            <Menu.Item leftSection={<IconUserCheck size={16} />} onClick={() => navigate(`/opd/checkin?patient=${a.patientId}&appointment=${a.id}&doctor=${a.doctorId}`)}>
-              Patient arrived: check in
+            <Menu.Item leftSection={<IconUserCheck size={16} />} onClick={() => (a.patientId ? navigate(checkInPathFor(a.patientId, a)) : onConfirm(a))}>
+              {a.patientId ? 'Confirm: check in and take payment' : 'Confirm: register, check in and take payment'}
             </Menu.Item>
           )}
           {a.status === 'booked' && canEdit && (
@@ -281,24 +325,107 @@ function BookedSlot({ slot }: { slot: Slot }) {
 }
 
 function BookModal({ slot, day, presetPatient, onClose, onBooked }: { slot: Slot; day: DaySlots; presetPatient: PatientBrief | null; onClose: () => void; onBooked: () => void }) {
+  // Client change (09-Dec): the basic details form comes first; a registered patient can be searched instead.
+  const [mode, setMode] = useState<'new' | 'registered'>(presetPatient ? 'registered' : 'new')
   const [patient, setPatient] = useState<PatientBrief | null>(presetPatient)
+  const [guest, setGuest] = useState<{ name: string; gender: '' | 'M' | 'F' | 'O'; age: number | ''; mobile: string }>({ name: '', gender: '', age: '', mobile: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const book = useBookAppointment()
-  const submit = () =>
-    patient &&
-    book.mutate(
-      { patientId: patient.id, doctorId: day.doctorId, date: day.date, slot: slot.time },
-      {
-        onSuccess: () => {
-          notifySaved(`Booked ${patient.name} at ${formatClock(slot.time)}. Confirmation SMS goes out with the SMS integration.`)
-          onBooked()
-        },
-        onError: (e) => showApiError(e),
+  const submit = () => {
+    let input: AppointmentInput
+    if (mode === 'registered') {
+      if (!patient) return
+      input = { patientId: patient.id, doctorId: day.doctorId, date: day.date, slot: slot.time }
+    } else {
+      const parsed = appointmentGuestSchema.safeParse({ name: guest.name, gender: guest.gender || undefined, ageYears: guest.age === '' ? null : guest.age, mobile: guest.mobile })
+      if (!parsed.success) {
+        setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])))
+        return
+      }
+      setErrors({})
+      input = { guest: parsed.data, doctorId: day.doctorId, date: day.date, slot: slot.time }
+    }
+    const name = mode === 'registered' ? patient!.name : guest.name
+    book.mutate(input, {
+      onSuccess: () => {
+        notifySaved(`Booked ${name} at ${formatClock(slot.time)}. Confirmation SMS goes out with the SMS integration.`)
+        onBooked()
       },
-    )
+      onError: (e) => (isApiError(e) && e.fieldErrors ? setErrors(e.fieldErrors) : showApiError(e)),
+    })
+  }
   return (
     <Modal opened onClose={onClose} title={`Book ${formatClock(slot.time)} · ${formatLongDate(`${day.date}T06:00:00Z`)}`} size="lg">
       <Stack>
-        {patient ? (
+        <SegmentedControl
+          aria-label="Who is booking"
+          value={mode}
+          onChange={(v) => setMode(v as 'new' | 'registered')}
+          data={[
+            { value: 'new', label: 'New patient: basic details' },
+            { value: 'registered', label: 'Search registered patient' },
+          ]}
+        />
+        {mode === 'new' ? (
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <TextInput
+              label="Name"
+              withAsterisk
+              data-autofocus
+              value={guest.name}
+              onChange={(e) => {
+                const name = e.currentTarget.value
+                setGuest((g) => ({ ...g, name }))
+              }}
+              error={errors.name}
+            />
+            <TextInput
+              label="Mobile"
+              withAsterisk
+              inputMode="numeric"
+              maxLength={10}
+              value={guest.mobile}
+              onChange={(e) => {
+                const mobile = e.currentTarget.value.replace(/\D/g, '')
+                setGuest((g) => ({ ...g, mobile }))
+              }}
+              error={errors.mobile}
+            />
+            <div>
+              <Text size="sm" fw={500} mb={4}>
+                Gender <span style={{ color: 'var(--mantine-color-error)' }}>*</span>
+              </Text>
+              <SegmentedControl
+                aria-label="Gender"
+                fullWidth
+                value={guest.gender}
+                onChange={(v) => setGuest((g) => ({ ...g, gender: v as 'M' | 'F' | 'O' }))}
+                data={[
+                  { value: 'M', label: 'Male' },
+                  { value: 'F', label: 'Female' },
+                  { value: 'O', label: 'Other' },
+                ]}
+              />
+              {errors.gender && (
+                <Text size="xs" c="red" mt={4}>
+                  {errors.gender}
+                </Text>
+              )}
+            </div>
+            <NumberInput
+              label="Age (years)"
+              min={0}
+              max={120}
+              allowDecimal={false}
+              value={guest.age}
+              onChange={(v) => setGuest((g) => ({ ...g, age: typeof v === 'number' ? v : '' }))}
+              error={errors.ageYears}
+            />
+            <Text size="xs" c="dimmed" style={{ gridColumn: '1 / -1' }}>
+              The patient is registered when they arrive and you confirm the booking.
+            </Text>
+          </SimpleGrid>
+        ) : patient ? (
           <Group justify="space-between">
             <PatientBadge patient={patient} />
             <Button variant="subtle" size="xs" onClick={() => setPatient(null)}>
@@ -312,12 +439,103 @@ function BookModal({ slot, day, presetPatient, onClose, onBooked }: { slot: Slot
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={!patient} loading={book.isPending} data-autofocus={!!patient || undefined}>
+          <Button onClick={submit} disabled={mode === 'registered' && !patient} loading={book.isPending}>
             Book appointment
           </Button>
         </Group>
       </Stack>
     </Modal>
+  )
+}
+
+/** Client change (09-Dec): the day's bookings with their details; Confirm sends a registered
+ *  patient to check-in (then payment), and registers a guest first. */
+function BookingsList({ date, doctorId, onConfirm }: { date: string; doctorId: string; onConfirm: (b: Booking) => void }) {
+  const { data } = useAppointments(date, doctorId)
+  const navigate = useNavigate()
+  const canCheckIn = useCan('opd.checkin.create')
+  const canCancel = useCan('opd.appointments.cancel')
+  const [cancelling, setCancelling] = useState<{ id: string; name: string } | null>(null)
+  const rows = data ?? []
+  return (
+    <Card withBorder radius="md" p={0}>
+      <Text fw={600} p="sm">
+        Bookings ({rows.filter((a) => a.status !== 'cancelled').length})
+      </Text>
+      <Table.ScrollContainer minWidth={800}>
+        <Table verticalSpacing={6} aria-label="Bookings">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Time</Table.Th>
+              <Table.Th>Patient</Table.Th>
+              <Table.Th>UHID</Table.Th>
+              <Table.Th>Mobile</Table.Th>
+              <Table.Th>Age / sex</Table.Th>
+              <Table.Th>Doctor</Table.Th>
+              <Table.Th>Status</Table.Th>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.length === 0 && (
+              <Table.Tr>
+                <Table.Td colSpan={8}>
+                  <Text c="dimmed" ta="center" size="sm" py="sm">
+                    No bookings for this doctor on this day.
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
+            )}
+            {rows.map((a) => (
+              <Table.Tr key={a.id}>
+                <Table.Td>{formatClock(a.slot)}</Table.Td>
+                <Table.Td>
+                  <Text size="sm" fw={500}>
+                    {a.patient.name}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  {a.patientId ? (
+                    <Text size="sm" ff="monospace">
+                      {a.patient.uhid}
+                    </Text>
+                  ) : (
+                    <Badge size="xs" variant="light" color="orange">
+                      Not registered
+                    </Badge>
+                  )}
+                </Table.Td>
+                <Table.Td>{a.patient.mobile}</Table.Td>
+                <Table.Td>{a.patientId ? patientAgeSex(a.patient) : `${a.guest?.ageYears != null ? `${a.guest.ageYears} Y` : '—'} / ${a.guest?.gender ?? ''}`}</Table.Td>
+                <Table.Td>{a.doctorName}</Table.Td>
+                <Table.Td>
+                  <Badge size="xs" variant="light" color={APPT_COLOR[a.status]}>
+                    {a.status === 'noShow' ? 'no-show' : a.status}
+                  </Badge>
+                </Table.Td>
+                <Table.Td>
+                  {a.status === 'booked' && (
+                    <Group gap={6} justify="flex-end" wrap="nowrap">
+                      {canCheckIn && (
+                        <Button size="compact-xs" onClick={() => (a.patientId ? navigate(checkInPathFor(a.patientId, a)) : onConfirm(a))}>
+                          Confirm
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <Button size="compact-xs" variant="subtle" color="red" onClick={() => setCancelling({ id: a.id, name: a.patient.name })}>
+                          Cancel
+                        </Button>
+                      )}
+                    </Group>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {cancelling && <CancelModal id={cancelling.id} name={cancelling.name} onClose={() => setCancelling(null)} />}
+    </Card>
   )
 }
 

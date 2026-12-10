@@ -56,6 +56,13 @@ export const patientsHandlers: HttpHandler[] = [
             p.name.toLowerCase().includes(q.toLowerCase()),
         )
       }
+      // Client change (09-Dec): `all=true` with no query lists every registered patient, newest first.
+      if (!q && u.searchParams.get('all') === 'true') {
+        return [...rows]
+          .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+          .slice(0, limit)
+          .map((p) => brief(ctx.db, p))
+      }
       return rows
         .map((p) => brief(ctx.db, p))
         .sort((a, b) => (b.lastVisitDate ?? '').localeCompare(a.lastVisitDate ?? '') || a.name.localeCompare(b.name))

@@ -54,7 +54,7 @@ const departmentHandlers: HttpHandler[] = [
   http.get(url('/masters/departments'), ({ request }) =>
     respond(() => {
       const ctx = authenticateFromRequest(request)
-      requirePermission(ctx, ['masters.departments.view', 'masters.doctors.view', 'admin.setup.view'])
+      requirePermission(ctx, ['masters.departments.view', 'masters.doctors.view', 'admin.setup.view', 'opd.billing.view'])
       const clinicId = requireClinic(ctx)
       const includeInactive = qBool(new URL(request.url), 'includeInactive')
       return ctx.db.departments
@@ -169,11 +169,12 @@ const doctorHandlers: HttpHandler[] = [
   http.get(url('/masters/doctors'), ({ request }) =>
     respond(() => {
       const ctx = authenticateFromRequest(request)
-      requirePermission(ctx, ['masters.doctors.view', 'admin.setup.view', 'opd.queue.view', 'opd.appointments.view'])
+      requirePermission(ctx, ['masters.doctors.view', 'admin.setup.view', 'opd.queue.view', 'opd.appointments.view', 'opd.billing.view'])
       const clinicId = requireClinic(ctx)
       const includeInactive = qBool(new URL(request.url), 'includeInactive')
       return ctx.db.doctors
-        .filter((d) => d.clinicId === clinicId && (includeInactive || d.active))
+        // The hidden SELF doctor behind direct bills is not in the master.
+        .filter((d) => d.clinicId === clinicId && (d.type as string) !== 'self' && (includeInactive || d.active))
         .sort((a, b) => Number(b.active) - Number(a.active) || a.sortOrder - b.sortOrder)
     }),
   ),

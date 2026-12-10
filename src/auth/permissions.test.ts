@@ -37,8 +37,9 @@ describe('permission catalogue', () => {
     // permissions would show nothing anyway (ApprovalsInboxPage renders each section only for
     // the matching approve permission, via Can). Receipt reprint (P1 §6 screen 8) is purely a
     // reprint action — its route has only ever required opd.billing.print, with no separate
-    // "view" permission of its own.
-    const actionOnlyScreens = new Set(['view', 'approve', 'print'])
+    // "view" permission of its own. Patient Registration, Advance deposit and Advance refund
+    // (client change, 09-Dec) are single-action screens guarded by their create permission.
+    const actionOnlyScreens = new Set(['view', 'approve', 'print', 'create'])
     for (const item of ALL_MENU_ITEMS) expect(actionOnlyScreens.has(item.permission.split('.')[2]!)).toBe(true)
   })
 })

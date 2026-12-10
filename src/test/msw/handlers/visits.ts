@@ -123,7 +123,7 @@ export const visitsHandlers: HttpHandler[] = [
       let priority = false
       if (data.appointmentId) {
         const a = findInClinic(ctx.db.appointments, ctx, data.appointmentId, 'Appointment')
-        if (a.status !== 'booked' || a.patientId !== data.patientId) throw new ApiError(409, 'appointment', 'This appointment cannot be checked in.')
+        if (a.status !== 'booked' || (a.patientId !== null && a.patientId !== data.patientId)) throw new ApiError(409, 'appointment', 'This appointment cannot be checked in.')
         priority = settingsOf(ctx.db, clinicId).appointmentPriority
       }
       const at = nowIso()
@@ -162,6 +162,10 @@ export const visitsHandlers: HttpHandler[] = [
         a.status = 'arrived'
         a.visitId = visit.id
         a.history.push({ at, by: ctx.user.name, action: `Arrived, token ${token}` })
+        if (!a.patientId) {
+          a.patientId = data.patientId
+          a.history.push({ at, by: ctx.user.name, action: 'Registered on arrival and linked to the new patient' })
+        }
       }
       writeAudit(ctx, { action: 'create', entity: 'visit', entityId: visit.id, summary: `Checked in ${visit.visitNo} with ${doctor.name}, token ${token}` })
       return toRow(ctx.db, visit)

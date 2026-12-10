@@ -14,6 +14,8 @@ import { AccountStrip } from './AccountStrip'
 import { EmergencyButton } from './EmergencyButton'
 import { PatientBadge } from './PatientBadge'
 import { VisitFlow } from './VisitFlow'
+import type { AppointmentRow } from '@/api/appointments'
+import { GuestArrivalModal } from './GuestArrivalModal'
 import { PatientPicker } from './PatientPicker'
 import { useAppointments, useCheckIn, useCheckInPreview, usePatient } from './queries'
 
@@ -25,12 +27,19 @@ export function CheckInPage() {
   const appointmentId = params.get('appointment') ?? undefined
   const { data: patient } = usePatient(patientId)
   const [done, setDone] = useState<VisitRow | null>(null)
+  const [registering, setRegistering] = useState<AppointmentRow | null>(null)
   const today = todayIST()
   const { data: appointments } = useAppointments(today)
   const expected = (appointments ?? []).filter((a) => a.status === 'booked')
 
+  // Shown inside the merged Appointments & Check-in screen: keep its ?tab= while this tab changes the query.
+  const withTab = (q: URLSearchParams) => {
+    const tab = params.get('tab')
+    if (tab) q.set('tab', tab)
+    return q
+  }
   const pick = (id: string, appointment?: { id: string; doctorId: string }) => {
-    const next = new URLSearchParams({ patient: id })
+    const next = withTab(new URLSearchParams({ patient: id }))
     if (appointment) {
       next.set('appointment', appointment.id)
       next.set('doctor', appointment.doctorId)
@@ -52,7 +61,7 @@ export function CheckInPage() {
                 <Stack gap="xs">
                   <Group justify="space-between" wrap="nowrap">
                     <PatientBadge patient={patient} size="lg" />
-                    <Button variant="subtle" size="xs" leftSection={<IconX size={14} />} onClick={() => setParams({})}>
+                    <Button variant="subtle" size="xs" leftSection={<IconX size={14} />} onClick={() => setParams(withTab(new URLSearchParams()))}>
                       Change
                     </Button>
                   </Group>
@@ -91,8 +100,8 @@ export function CheckInPage() {
                         </Text>
                       </Table.Td>
                       <Table.Td ta="right">
-                        <Button size="compact-xs" variant="light" onClick={() => pick(a.patientId, a)}>
-                          Arrived
+                        <Button size="compact-xs" variant="light" onClick={() => (a.patientId ? pick(a.patientId, a) : setRegistering(a))}>
+                          {a.patientId ? 'Arrived' : 'Register & check in'}
                         </Button>
                       </Table.Td>
                     </Table.Tr>
@@ -114,9 +123,10 @@ export function CheckInPage() {
           )}
         </Grid.Col>
       </Grid>
+      {registering && <GuestArrivalModal booking={registering} onClose={() => setRegistering(null)} />}
       <TokenModal visit={done} onClose={() => {
         setDone(null)
-        setParams({})
+        setParams(withTab(new URLSearchParams()))
       }} />
     </Stack>
   )

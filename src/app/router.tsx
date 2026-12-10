@@ -36,6 +36,7 @@ import { RxPrint } from '@/features/print/RxPrint'
 import { SlipPrint } from '@/features/print/SlipPrint'
 import { UhidCardPrint } from '@/features/print/UhidCardPrint'
 import { UserFormPage } from '@/features/users/UserFormPage'
+import { CheckInRedirect } from '@/features/opd/FrontDeskPage'
 import { HomeRedirect } from './HomeRedirect'
 import { AppLayout } from './layout/AppLayout'
 import { ALL_MENU_ITEMS, itemPermissions } from './menu'
@@ -57,6 +58,7 @@ const detailRoutes: RouteObject[] = [
   guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />),
   guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
   guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />),
+  guarded('/opd/checkin', 'opd.checkin.view', <CheckInRedirect />),
   { path: '/reports/:key', element: <ReportViewPage /> },
 ]
 

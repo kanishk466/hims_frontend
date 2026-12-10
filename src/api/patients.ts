@@ -2,10 +2,12 @@
 import type { Patient, PatientBrief, PatientInput, VisitRow } from '@/types/opd'
 import { request } from './client'
 
-export function searchPatients(q: string, limit = 20): Promise<PatientBrief[]> {
+/** `all`: with an empty query, every registered patient newest first (not just recently visited). */
+export function searchPatients(q: string, limit = 20, all = false): Promise<PatientBrief[]> {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (limit !== 20) params.set('limit', String(limit))
+  if (all && !q) params.set('all', 'true')
   const qs = params.toString()
   return request(`/opd/patients${qs ? `?${qs}` : ''}`)
 }

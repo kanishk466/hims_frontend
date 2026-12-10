@@ -2,12 +2,21 @@
 import { http, type HttpHandler } from 'msw'
 import { todayIST } from '@/lib/dates'
 import { sessionsOn, slotTimes } from '@/lib/opd/slots'
-import type { Appointment, AppointmentInput, DaySlots } from '@/types/opd'
+import type { Appointment, AppointmentInput, DaySlots, PatientBrief } from '@/types/opd'
 import { appointmentInputSchema } from '@/types/opd'
 import { ApiError } from '@/api/client'
 import { findInClinic, nowIso, requireClinic, requirePermission, validate, writeAudit, type RequestContext } from '@/api/_server'
 import { brief, housekeeping, nowHHMM } from './opdCommon.js'
 import { authenticateFromRequest, respond, url } from './common.js'
+
+/** Mirrors hims-server's briefFor: the registered patient, or a guest's basic details. */
+function briefFor(ctx: RequestContext, a: Appointment): PatientBrief {
+  const p = a.patientId ? ctx.db.patients.find((x) => x.id === a.patientId) : undefined
+  if (p) return brief(ctx.db, p)
+  const g = a.guest
+  const year = new Date().getFullYear() - (g?.ageYears ?? 0)
+  return { id: '', uhid: '', name: g?.name ?? '?', gender: g?.gender ?? 'O', dob: `${year}-01-01`, dobApprox: true, mobile: g?.mobile ?? '', category: 'general', allergies: [] }
+}
 
 function leaveOn(ctx: RequestContext, doctorId: string, date: string): string | null {
   const clinicId = requireClinic(ctx)
@@ -27,12 +36,11 @@ function buildDay(ctx: RequestContext, doctorId: string, date: string): DaySlots
     sessions: sessionsOn(ctx.db.schedules, doctorId, date).map((s) => {
       const slots = slotTimes(s).map((time) => {
         const a = appts.find((x) => x.slot === time)
-        const patient = a ? ctx.db.patients.find((p) => p.id === a.patientId) : undefined
         return {
           time,
           scheduleId: s.id,
           room: s.room,
-          appointment: a && patient ? { ...a, patient: brief(ctx.db, patient) } : undefined,
+          appointment: a ? { ...a, patient: briefFor(ctx, a) } : undefined,
           past: date < today || (date === today && time < hhmm),
         }
       })
@@ -41,9 +49,9 @@ function buildDay(ctx: RequestContext, doctorId: string, date: string): DaySlots
   }
 }
 
-function checkSlot(ctx: RequestContext, data: AppointmentInput, selfId?: string) {
+function checkSlot(ctx: RequestContext, data: Pick<AppointmentInput, 'doctorId' | 'date' | 'slot'> & { patientId?: string | null; guest?: { name: string; mobile: string } | null }, selfId?: string) {
   const clinicId = requireClinic(ctx)
-  findInClinic(ctx.db.patients, ctx, data.patientId, 'Patient')
+  if (data.patientId) findInClinic(ctx.db.patients, ctx, data.patientId, 'Patient')
   const doctor = findInClinic(ctx.db.doctors, ctx, data.doctorId, 'Doctor')
   if (!doctor.active) throw new ApiError(400, 'invalid', `${doctor.name} is inactive.`)
   const leave = leaveOn(ctx, data.doctorId, data.date)
@@ -54,7 +62,13 @@ function checkSlot(ctx: RequestContext, data: AppointmentInput, selfId?: string)
   if (slot.past) throw new ApiError(400, 'past', 'That time has already passed.')
   if (slot.appointment && slot.appointment.id !== selfId) throw new ApiError(409, 'taken', 'That slot was just booked by someone else. Pick another.')
   const same = ctx.db.appointments.find(
-    (a) => a.clinicId === clinicId && a.id !== selfId && a.patientId === data.patientId && a.doctorId === data.doctorId && a.date === data.date && a.status === 'booked',
+    (a) =>
+      a.clinicId === clinicId &&
+      a.id !== selfId &&
+      a.doctorId === data.doctorId &&
+      a.date === data.date &&
+      a.status === 'booked' &&
+      (data.patientId ? a.patientId === data.patientId : !a.patientId && a.guest?.mobile === data.guest?.mobile && a.guest?.name.toLowerCase() === data.guest?.name.toLowerCase()),
   )
   if (same) throw new ApiError(409, 'already_booked', `This patient already has a ${same.slot} appointment with ${doctor.name} that day.`)
 }
@@ -85,7 +99,7 @@ export const appointmentsHandlers: HttpHandler[] = [
       return ctx.db.appointments
         .filter((a) => a.clinicId === clinicId && a.date === date && (!doctorId || a.doctorId === doctorId))
         .sort((a, b) => a.slot.localeCompare(b.slot))
-        .map((a) => ({ ...a, patient: brief(ctx.db, ctx.db.patients.find((p) => p.id === a.patientId)!), doctorName: ctx.db.doctors.find((d) => d.id === a.doctorId)?.name ?? '?' }))
+        .map((a) => ({ ...a, patient: briefFor(ctx, a), doctorName: ctx.db.doctors.find((d) => d.id === a.doctorId)?.name ?? '?' }))
     }),
   ),
 
@@ -99,11 +113,24 @@ export const appointmentsHandlers: HttpHandler[] = [
       if (doc && ctx.db.departments.find((d) => d.id === doc.departmentId)?.casualty) throw new ApiError(400, 'casualty', 'Casualty does not take appointments. Use emergency registration.', { doctorId: 'Casualty takes no appointments' })
       checkSlot(ctx, data)
       const at = nowIso()
-      const a: Appointment = { ...data, id: crypto.randomUUID(), clinicId: requireClinic(ctx), status: 'booked', source: 'counter', history: [{ at, by: ctx.user.name, action: `Booked for ${data.date} ${data.slot}` }], createdAt: at }
+      const a: Appointment = {
+        doctorId: data.doctorId,
+        date: data.date,
+        slot: data.slot,
+        note: data.note,
+        patientId: data.patientId ?? null,
+        guest: data.guest ? { name: data.guest.name, gender: data.guest.gender, ageYears: data.guest.ageYears ?? null, mobile: data.guest.mobile } : null,
+        id: crypto.randomUUID(),
+        clinicId: requireClinic(ctx),
+        status: 'booked',
+        source: 'counter',
+        history: [{ at, by: ctx.user.name, action: `Booked for ${data.date} ${data.slot}${data.guest ? ' (not registered yet)' : ''}` }],
+        createdAt: at,
+      }
       ctx.db.appointments.push(a)
       const doctorName = ctx.db.doctors.find((d) => d.id === a.doctorId)!.name
       writeAudit(ctx, { action: 'create', entity: 'appointment', entityId: a.id, summary: `Booked appointment with ${doctorName} on ${a.date} at ${a.slot}` })
-      return { ...a, patient: brief(ctx.db, ctx.db.patients.find((p) => p.id === a.patientId)!), doctorName }
+      return { ...a, patient: briefFor(ctx, a), doctorName }
     }, 201)
   }),
 

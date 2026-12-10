@@ -26,7 +26,8 @@ describe('Appointments: department and slot-status filters', () => {
     expect(within(control).getByText('Expired (14)')).toBeInTheDocument()
     await userEvent.click(within(control).getByText('Available (0)'))
     expect(await screen.findByText('No available slots in this session.')).toBeInTheDocument()
-    expect(screen.queryByText('Expired')).toBeNull()
+    // Only the legend still names Expired: no expired slot is listed.
+    expect(document.querySelectorAll('[data-status="expired"]').length).toBe(0)
   })
 
   it('future day: every slot is available and marked so', async () => {
@@ -35,6 +36,7 @@ describe('Appointments: department and slot-status filters', () => {
     const control = await screen.findByRole('radiogroup', { name: 'Slot status' })
     expect(within(control).getByText('Available (14)')).toBeInTheDocument()
     expect(within(control).getByText('Booked (0)')).toBeInTheDocument()
-    expect(screen.getAllByText('Available').length).toBe(14)
+    // 14 slots plus the colour legend entry.
+    expect(screen.getAllByText('Available').length).toBe(15)
   })
 })

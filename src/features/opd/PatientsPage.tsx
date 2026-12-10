@@ -1,13 +1,9 @@
-import { Button, Card, Stack, Table, Text } from '@mantine/core'
-import { useHotkeys } from '@mantine/hooks'
-import { IconUserPlus } from '@tabler/icons-react'
+import { Card, Stack, Table, Text } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Can } from '@/auth/Can'
 import { PageHeader } from '@/components/PageHeader'
 import { formatDay } from '@/lib/dates'
 import type { Patient } from '@/types/opd'
-import { EmergencyButton } from './EmergencyButton'
 import { patientAgeSex } from './format'
 import { PatientPicker } from './PatientPicker'
 import { usePatientSearch } from './queries'
@@ -19,8 +15,6 @@ export function PatientsPage() {
   const location = useLocation()
   const [registered, setRegistered] = useState<Patient | null>(() => (location.state as { registered?: Patient } | null)?.registered ?? null)
   const { data: recent } = usePatientSearch('')
-  // F2 opens registration from anywhere on the page.
-  useHotkeys([['F2', () => navigate('/opd/patients/new')]], [])
 
   useEffect(() => {
     if (location.state) navigate(location.pathname, { replace: true, state: null })
@@ -30,22 +24,10 @@ export function PatientsPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Patient History"
-        subtitle="Search first to avoid duplicates. Registration needs only name, gender, age and mobile."
-        actions={
-          <>
-            <EmergencyButton />
-            <Can permission="opd.registration.create">
-              <Button leftSection={<IconUserPlus size={16} />} onClick={() => navigate('/opd/patients/new')}>
-                Register new patient (F2)
-              </Button>
-            </Can>
-          </>
-        }
-      />
+      {/* Client change (09-Dec): registration has its own menu (Patient Registration); this screen only finds patients. */}
+      <PageHeader title="Patient History" subtitle="Search a patient by UHID, mobile, name or ABHA to see their visits." />
       <Card withBorder radius="md">
-        <PatientPicker autoFocus onPick={(p) => navigate(`/opd/patients/${p.id}`)} onRegister={(prefill) => navigate(`/opd/patients/new?prefill=${encodeURIComponent(prefill)}`)} />
+        <PatientPicker autoFocus onPick={(p) => navigate(`/opd/patients/${p.id}`)} />
       </Card>
       <Card withBorder radius="md" p={0}>
         <Text fw={600} p="sm">

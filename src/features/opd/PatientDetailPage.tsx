@@ -1,5 +1,5 @@
-import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Table, Text, Title } from '@mantine/core'
-import { IconCalendarPlus, IconId, IconPencil, IconReceipt, IconShieldCheck, IconUserCheck } from '@tabler/icons-react'
+import { Alert, Badge, Button, Card, Group, Loader, Stack, Table, Text, Title } from '@mantine/core'
+import { IconId, IconPencil, IconReceipt, IconShieldCheck } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -31,193 +31,185 @@ export function PatientDetailPage() {
   const [viewing, setViewing] = useState<VisitRow | null>(null)
   if (isError) return <Alert color="red">Patient not found.</Alert>
   if (!p) return <Loader />
-  const row = (label: string, value?: string | null) =>
+  // Client change (09-Dec): the patient's basic details sit at the top in two rows and the
+  // visits use the full width; check-in and booking live on Appointments & Check-in.
+  const item = (label: string, value?: React.ReactNode | null) =>
     value ? (
-      <Group gap="xs" wrap="nowrap">
-        <Text size="sm" c="dimmed" w={130}>
+      <Group gap={6} wrap="nowrap">
+        <Text size="sm" c="dimmed">
           {label}
         </Text>
-        <Text size="sm">{value}</Text>
+        <Text size="sm" fw={500}>
+          {value}
+        </Text>
       </Group>
     ) : null
 
   return (
     <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2} fz="h3">
-            {p.name}
-          </Title>
-          <Group gap="xs">
-            <Text ff="monospace" c="teal.8" fw={600}>
-              {p.uhid}
-            </Text>
-            <Text c="dimmed">· {patientAgeSex(p)}</Text>
-            <Badge variant="light" color="gray">
-              {categories?.find((c) => c.code === p.category)?.label ?? p.category}
-            </Badge>
-            <AccountStrip patientId={p.id} />
+      <Card withBorder radius="md">
+        <Stack gap="sm">
+          <Group justify="space-between" align="flex-start">
+            <Group gap="sm" align="baseline">
+              <Title order={2} fz="h3">
+                {p.name}
+              </Title>
+              <Text ff="monospace" c="teal.8" fw={600}>
+                {p.uhid}
+              </Text>
+              <Text c="dimmed">{patientAgeSex(p)}</Text>
+              <Badge variant="light" color="gray">
+                {categories?.find((c) => c.code === p.category)?.label ?? p.category}
+              </Badge>
+              <AccountStrip patientId={p.id} />
+            </Group>
+            <Group gap="xs">
+              <Can permission="opd.registration.edit">
+                <Button size="xs" variant="default" leftSection={<IconPencil size={14} />} onClick={() => navigate(`/opd/patients/${p.id}/edit`)}>
+                  Edit
+                </Button>
+              </Can>
+              <Can permission="opd.registration.print">
+                <Button size="xs" variant="default" leftSection={<IconId size={14} />} component="a" href={`/print/uhid/${p.id}`} target="_blank">
+                  UHID card
+                </Button>
+              </Can>
+              <Can permission="opd.settlement.view">
+                <Button size="xs" variant="default" leftSection={<IconReceipt size={14} />} component={Link} to={`/opd/patients/${p.id}/account`}>
+                  Account
+                </Button>
+              </Can>
+              <Can permission="opd.advance.create">
+                <Button size="xs" variant="default" onClick={() => setDepositing(true)}>
+                  Deposit advance
+                </Button>
+              </Can>
+              <Can permission="opd.advance.create">
+                <Button size="xs" variant="default" disabled={!advance?.advancePaise} onClick={() => setRefunding(true)}>
+                  Refund advance
+                </Button>
+              </Can>
+            </Group>
           </Group>
-        </div>
-        <Group gap="xs">
-          <Can permission="opd.checkin.create">
-            <Button leftSection={<IconUserCheck size={16} />} component={Link} to={`/opd/checkin?patient=${p.id}`}>
-              Check in
-            </Button>
-          </Can>
-          <Can permission="opd.appointments.create">
-            <Button variant="light" leftSection={<IconCalendarPlus size={16} />} component={Link} to={`/opd/appointments?patient=${p.id}`}>
-              Book appointment
-            </Button>
-          </Can>
-          <Can permission="opd.registration.edit">
-            <Button variant="default" leftSection={<IconPencil size={16} />} onClick={() => navigate(`/opd/patients/${p.id}/edit`)}>
-              Edit
-            </Button>
-          </Can>
-          <Can permission="opd.registration.print">
-            <Button variant="default" leftSection={<IconId size={16} />} component="a" href={`/print/uhid/${p.id}`} target="_blank">
-              UHID card
-            </Button>
-          </Can>
-          <Can permission="opd.settlement.view">
-            <Button variant="default" leftSection={<IconReceipt size={16} />} component={Link} to={`/opd/patients/${p.id}/account`}>
-              Account
-            </Button>
-          </Can>
-          <Can permission="opd.advance.create">
-            <Button variant="default" onClick={() => setDepositing(true)}>
-              Deposit advance
-            </Button>
-          </Can>
-          <Can permission="opd.advance.create">
-            <Button variant="default" disabled={!advance?.advancePaise} onClick={() => setRefunding(true)}>
-              Refund advance
-            </Button>
-          </Can>
-        </Group>
-      </Group>
+          <Group gap="xl" data-testid="patient-basic-info">
+            {item('Mobile', p.mobile)}
+            {item('Alternate mobile', p.altMobile)}
+            {item('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
+            {item('Registered', formatDateTime(p.createdAt))}
+            {item('Email', p.email)}
+            {item('Address', [p.addressLine, p.city, p.pinCode].filter(Boolean).join(', '))}
+            {item('Guardian', p.guardianName)}
+            {p.abhaNumber && (
+              <Group gap={6} wrap="nowrap">
+                <Text size="sm" c="dimmed">
+                  ABHA
+                </Text>
+                <Text size="sm" fw={500}>
+                  {p.abhaNumber}
+                </Text>
+                {p.abhaVerifiedAt ? (
+                  <Badge size="sm" color="teal" variant="light" leftSection={<IconShieldCheck size={12} />}>
+                    Verified
+                  </Badge>
+                ) : integrations?.abdmEnabled && canEdit ? (
+                  <Button size="compact-xs" variant="default" loading={verifyAbha.isPending} onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}>
+                    Verify (simulated)
+                  </Button>
+                ) : (
+                  <Badge size="sm" color="gray" variant="light">
+                    Not verified
+                  </Badge>
+                )}
+              </Group>
+            )}
+            {p.allergies.length > 0 && (
+              <Group gap={6}>
+                <Text size="sm" c="dimmed">
+                  Allergies
+                </Text>
+                {p.allergies.map((a) => (
+                  <Badge key={a} color="red" variant="light">
+                    {a}
+                  </Badge>
+                ))}
+              </Group>
+            )}
+            {item('Conditions', p.chronicConditions.join(', '))}
+          </Group>
+        </Stack>
+      </Card>
       {depositing && <DepositAdvanceModal patientId={p.id} patientName={p.name} onClose={() => setDepositing(false)} />}
       {refunding && <RefundAdvanceModal patientId={p.id} patientName={p.name} advancePaise={advance?.advancePaise ?? 0} onClose={() => setRefunding(false)} />}
 
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 4 }}>
-          <Card withBorder radius="md">
-            <Stack gap={6}>
-              {row('Mobile', p.mobile)}
-              {row('Alternate mobile', p.altMobile)}
-              {row('Email', p.email)}
-              {row('Address', [p.addressLine, p.city, p.pinCode].filter(Boolean).join(', '))}
-              {row('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
-              {p.abhaNumber && (
-                <Group gap="xs" wrap="nowrap">
-                  <Text size="sm" c="dimmed" w={130}>
-                    ABHA
-                  </Text>
-                  <Text size="sm">{p.abhaNumber}</Text>
-                  {p.abhaVerifiedAt ? (
-                    <Badge size="sm" color="teal" variant="light" leftSection={<IconShieldCheck size={12} />}>
-                      Verified
-                    </Badge>
-                  ) : integrations?.abdmEnabled && canEdit ? (
-                    <Button size="compact-xs" variant="default" loading={verifyAbha.isPending} onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}>
-                      Verify (simulated)
-                    </Button>
-                  ) : (
-                    <Badge size="sm" color="gray" variant="light">
-                      Not verified
-                    </Badge>
-                  )}
-                </Group>
-              )}
-              {row('Guardian', p.guardianName)}
-              {p.allergies.length > 0 && (
-                <Group gap="xs">
-                  <Text size="sm" c="dimmed" w={130}>
-                    Allergies
-                  </Text>
-                  {p.allergies.map((a) => (
-                    <Badge key={a} color="red" variant="light">
-                      {a}
-                    </Badge>
-                  ))}
-                </Group>
-              )}
-              {row('Conditions', p.chronicConditions.join(', '))}
-              {row('Registered', formatDateTime(p.createdAt))}
-            </Stack>
-          </Card>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 8 }}>
-          {p.visits
-            .filter((v) => v.date === todayIST() && !['cancelled', 'noShow'].includes(v.status))
-            .map((v) => (
-              <Card key={v.id} withBorder radius="md" mb="md">
-                <Text fw={600} mb="xs">
-                  Today · token {v.token} · {v.doctorName}
-                </Text>
-                <VisitFlow visit={v} />
-              </Card>
-            ))}
-          <Card withBorder radius="md" p={0}>
-            <Group justify="space-between" p="sm">
-              <Text fw={600}>Visits ({p.visits.length})</Text>
-              {p.visits.length > 0 && (
-                <Text size="xs" c="dimmed">
-                  Click a visit to see that day’s consultation
-                </Text>
-              )}
-            </Group>
-            <Table verticalSpacing={8} highlightOnHover>
-              <Table.Thead>
+      <div>
+        {p.visits
+          .filter((v) => v.date === todayIST() && !['cancelled', 'noShow'].includes(v.status))
+          .map((v) => (
+            <Card key={v.id} withBorder radius="md" mb="md">
+              <Text fw={600} mb="xs">
+                Today · token {v.token} · {v.doctorName}
+              </Text>
+              <VisitFlow visit={v} />
+            </Card>
+          ))}
+        <Card withBorder radius="md" p={0}>
+          <Group justify="space-between" p="sm">
+            <Text fw={600}>Visits ({p.visits.length})</Text>
+            {p.visits.length > 0 && (
+              <Text size="xs" c="dimmed">
+                Click a visit to see that day’s consultation
+              </Text>
+            )}
+          </Group>
+          <Table verticalSpacing={8} highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Date</Table.Th>
+                <Table.Th>Visit no.</Table.Th>
+                <Table.Th>Doctor</Table.Th>
+                <Table.Th>Type</Table.Th>
+                <Table.Th>Status</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {p.visits.length === 0 && (
                 <Table.Tr>
-                  <Table.Th>Date</Table.Th>
-                  <Table.Th>Visit no.</Table.Th>
-                  <Table.Th>Doctor</Table.Th>
-                  <Table.Th>Type</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th />
+                  <Table.Td colSpan={6}>
+                    <Text c="dimmed" ta="center" py="md">
+                      No visits yet.
+                    </Text>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {p.visits.length === 0 && (
-                  <Table.Tr>
-                    <Table.Td colSpan={6}>
-                      <Text c="dimmed" ta="center" py="md">
-                        No visits yet.
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                )}
-                {p.visits.map((v) => (
-                  <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => setViewing(v)} aria-label={`View visit ${v.visitNo}`}>
-                    <Table.Td>{formatDay(v.date)}</Table.Td>
-                    <Table.Td>
-                      <Text size="sm" ff="monospace">
-                        {v.visitNo}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>{v.doctorName}</Table.Td>
-                    <Table.Td>{v.visitTypeLabel}</Table.Td>
-                    <Table.Td>
-                      <VisitStatusBadge status={v.status} />
-                    </Table.Td>
-                    <Table.Td>
-                      {v.status === 'completed' && (
-                        <Can permission="opd.prescription.print">
-                          <Button size="compact-xs" variant="subtle" component="a" href={`/print/rx/${v.id}`} target="_blank" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                            Prescription
-                          </Button>
-                        </Can>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Card>
-        </Grid.Col>
-      </Grid>
+              )}
+              {p.visits.map((v) => (
+                <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => setViewing(v)} aria-label={`View visit ${v.visitNo}`}>
+                  <Table.Td>{formatDay(v.date)}</Table.Td>
+                  <Table.Td>
+                    <Text size="sm" ff="monospace">
+                      {v.visitNo}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{v.doctorName}</Table.Td>
+                  <Table.Td>{v.visitTypeLabel}</Table.Td>
+                  <Table.Td>
+                    <VisitStatusBadge status={v.status} />
+                  </Table.Td>
+                  <Table.Td>
+                    {v.status === 'completed' && (
+                      <Can permission="opd.prescription.print">
+                        <Button size="compact-xs" variant="subtle" component="a" href={`/print/rx/${v.id}`} target="_blank" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                          Prescription
+                        </Button>
+                      </Can>
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Card>
+      </div>
       {viewing && <VisitDetailModal visit={viewing} onClose={() => setViewing(null)} />}
     </Stack>
   )

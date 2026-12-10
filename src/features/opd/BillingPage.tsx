@@ -1,9 +1,9 @@
-import { ActionIcon, Alert, Badge, Box, Button, Card, Divider, Grid, Group, Menu, Modal, NumberInput, PinInput, Radio, Select, Stack, Table, Tabs, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core'
-import { useHotkeys } from '@mantine/hooks'
-import { IconAlertTriangle, IconCash, IconCheck, IconClipboardCheck, IconDots, IconMessage, IconMinus, IconPlus, IconPrinter, IconQrcode, IconTrash, IconX } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ActionIcon, Alert, Badge, Box, Button, Card, Grid, Group, Loader, Menu, Modal, PinInput, Radio, ScrollArea, Select, Stack, Tabs, Text, TextInput, Title, UnstyledButton } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
+import { IconAlertTriangle, IconCash, IconCheck, IconClipboardCheck, IconDots, IconMessage, IconMinus, IconPlus, IconPrinter, IconQrcode, IconSearch, IconTrash, IconX } from '@tabler/icons-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { BillDraft, BillListRow } from '@/api/billing'
+import type { BillListRow } from '@/api/billing'
 import type { SendMessageResult } from '@/api/messages'
 import { isApiError } from '@/api/client'
 import { Can } from '@/auth/Can'
@@ -13,15 +13,17 @@ import { MoneyInput } from '@/components/MoneyInput'
 import { PageHeader } from '@/components/PageHeader'
 import { QrCode } from '@/components/QrCode'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
-import { formatTime, todayIST } from '@/lib/dates'
+import { formatDay, formatTime, todayIST } from '@/lib/dates'
 import { matchesText } from '@/lib/filters'
 import { formatINR } from '@/lib/money'
 import { changeDue } from '@/lib/opd/billSplit'
-import type { BillDraftLine, BillView, PaymentResult, VisitRow } from '@/types/opd'
-import { useServices, useValueList } from '../masters/queries'
+import { DISPATCH_MODES, REFERRAL_TYPES, SERVICE_TYPES, type BillView, type PatientBrief, type PaymentResult, type VisitRow } from '@/types/opd'
+import { useValueList } from '../masters/queries'
 import { useIntegrationSettings } from '../setup/queries'
+import { BillBuilder } from './BillBuilder'
+import { patientAgeSex } from './format'
 import { PatientBadge } from './PatientBadge'
-import { useAdvanceBalance, useBillPreview, useBillingContext, useBillingSettings, useBills, useCancelBill, useCreateBill, useDecideDiscount, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
+import { useAdvanceBalance, useAllPatients, useBillingContext, useBillingSettings, useBills, useCancelBill, useDecideDiscount, usePatient, usePatientSearch, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
 import { NeedsAnotherApprover, SelfApprovalInput } from './SelfApprovalInput'
 import { AccountStrip } from './AccountStrip'
 import { CreditNoteModal, DebitNoteModal } from './CreditDebitNoteModal'
@@ -33,6 +35,8 @@ import { VisitStatusBadge } from './VisitStatusBadge'
 export function BillingPage() {
   const [params, setParams] = useSearchParams()
   const visitId = params.get('visit')
+  const patientId = visitId ? null : params.get('patient')
+  const payBillId = params.get('pay')
   const { data: bills } = useBills()
   const { data: modes } = useValueList('paymentMode')
   const modeLabel = (c: string) => modes?.find((m) => m.code === c)?.label ?? c
@@ -64,23 +68,190 @@ export function BillingPage() {
         }
       />
       <Can permission="opd.billing.approve">{(bills?.pendingApprovals ?? 0) > 0 && <ApprovalsCard />}</Can>
+      {/* Client change (09-Dec): once a patient is picked, their details sit on top, full width. */}
+      {visitId ? (
+        <VisitPatientCard visitId={visitId} onChange={() => setParams({})} />
+      ) : patientId ? (
+        <DirectPatientCard patientId={patientId} onChange={() => setParams({})} />
+      ) : (
+        <AllPatientsSearch onPick={(p) => setParams({ patient: p.id })} />
+      )}
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <VisitList selected={visitId} onSelect={(id) => setParams({ visit: id })} />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
           {visitId ? (
-            <BillingPanel key={visitId} visitId={visitId} />
+            <BillingPanel key={visitId} visitId={visitId} payBillId={payBillId} />
+          ) : patientId ? (
+            <DirectBillPanel key={patientId} patientId={patientId} onCreated={(b) => setParams({ visit: b.visitId, ...(b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? { pay: b.id } : {}) })} />
           ) : (
             <Card withBorder radius="md" py="xl">
               <Text c="dimmed" ta="center">
-                Pick a patient on the left. Patients waiting to pay are listed first.
+                Search a registered patient above to bill any service directly, or pick a visit on the left. Patients waiting to pay are listed first.
               </Text>
             </Card>
           )}
         </Grid.Col>
       </Grid>
     </Stack>
+  )
+}
+
+/** Client change (09-Dec): the billing search lists every registered patient (newest first), filtered as you type. */
+function AllPatientsSearch({ onPick }: { onPick: (p: PatientBrief) => void }) {
+  const [q, setQ] = useState('')
+  const [debounced] = useDebouncedValue(q, 150)
+  const searching = debounced.trim().length >= 2
+  const { data: all, isFetching: loadingAll } = useAllPatients(!searching)
+  const { data: found, isFetching } = usePatientSearch(debounced, searching)
+  const rows = (searching ? found : all) ?? []
+  return (
+    <Card withBorder radius="md">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Text fw={600}>Bill a patient</Text>
+          <Text size="xs" c="dimmed">
+            {searching ? `${rows.length} matching` : 'All registered patients, newest first'}
+          </Text>
+        </Group>
+        <TextInput
+          placeholder="Search by UHID, mobile, name or ABHA"
+          leftSection={<IconSearch size={16} />}
+          rightSection={isFetching || loadingAll ? <Loader size={14} /> : null}
+          value={q}
+          onChange={(e) => setQ(e.currentTarget.value)}
+          aria-label="Search registered patients"
+        />
+        <ScrollArea.Autosize mah={260}>
+          <Stack gap={0} role="listbox" aria-label="Registered patients">
+            {rows.map((p) => (
+              <UnstyledButton key={p.id} role="option" aria-selected={false} onClick={() => onPick(p)} px="sm" py={6} style={{ borderTop: '1px solid var(--app-divider)' }}>
+                <Group justify="space-between" wrap="nowrap">
+                  <PatientBadge patient={p} />
+                  <Text size="xs" c="dimmed">
+                    {p.mobile}
+                    {p.lastVisitDate ? ` · last visit ${formatDay(p.lastVisitDate)}` : ' · no visits yet'}
+                  </Text>
+                </Group>
+              </UnstyledButton>
+            ))}
+            {!rows.length && !isFetching && !loadingAll && (
+              <Text c="dimmed" ta="center" py="md" size="sm">
+                {searching ? `No patient matches “${debounced}”.` : 'No patients registered yet.'}
+              </Text>
+            )}
+          </Stack>
+        </ScrollArea.Autosize>
+      </Stack>
+    </Card>
+  )
+}
+
+/** The picked patient's details, on top of the screen, full width. */
+function PatientTopCard({ patient, onChange, children, aside }: { patient: PatientBrief; onChange: () => void; children?: ReactNode; aside?: ReactNode }) {
+  return (
+    <Card withBorder radius="md" data-testid="billing-patient">
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <Stack gap="xs">
+          <Group gap="sm">
+            <PatientBadge patient={patient} size="lg" />
+            <Button size="compact-xs" variant="subtle" onClick={onChange}>
+              Change patient
+            </Button>
+          </Group>
+          <Group gap="lg">
+            <Text size="sm">
+              <Text span c="dimmed">
+                Mobile{' '}
+              </Text>
+              {patient.mobile || '—'}
+            </Text>
+            <Text size="sm">
+              <Text span c="dimmed">
+                Age/Sex{' '}
+              </Text>
+              {patientAgeSex(patient)}
+            </Text>
+            {patient.allergies.length > 0 && (
+              <Text size="sm" c="red.7">
+                Allergies: {patient.allergies.join(', ')}
+              </Text>
+            )}
+          </Group>
+          <AccountStrip patientId={patient.id} />
+        </Stack>
+        {aside}
+      </Group>
+      {children}
+    </Card>
+  )
+}
+
+function VisitPatientCard({ visitId, onChange }: { visitId: string; onChange: () => void }) {
+  const { data: ctx } = useBillingContext(visitId)
+  if (!ctx) return null
+  const v = ctx.visit
+  return (
+    <PatientTopCard
+      patient={v.patient}
+      onChange={onChange}
+      aside={
+        <Stack gap={2} align="flex-end">
+          <Text size="sm">
+            Token <b>{v.token}</b> · {v.doctorName}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {v.visitTypeLabel} · {v.payerName} · {ctx.categoryLabel}
+          </Text>
+          <VisitStatusBadge status={v.status} />
+          <MlcBadge mlc={v.mlc} />
+        </Stack>
+      }
+    >
+      {v.visitType !== 'direct' && (
+        <Box mt="sm">
+          <VisitFlow visit={v} here="pay" />
+        </Box>
+      )}
+      {ctx.panel && (
+        <Text size="xs" c="grape.8" mt="xs">
+          {ctx.panel.name}: patient pays {ctx.panel.copayPercent}% co-pay{ctx.panel.excluded.length ? `; ${ctx.panel.excluded.join(', ')} not covered` : ''}
+          {ctx.panel.capPaise ? `; panel pays at most ${formatINR(ctx.panel.capPaise)} per visit` : ''}
+          {v.panelApprovalNo ? ` · approval ${v.panelApprovalNo}` : ''}
+        </Text>
+      )}
+    </PatientTopCard>
+  )
+}
+
+function DirectPatientCard({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const { data: patient } = usePatient(patientId)
+  if (!patient) return null
+  return <PatientTopCard patient={patient} onChange={onChange} aside={<Badge variant="light">Direct billing · no check-in needed</Badge>} />
+}
+
+function DirectBillPanel({ patientId, onCreated }: { patientId: string; onCreated: (b: BillView) => void }) {
+  const { data: patient } = usePatient(patientId)
+  if (!patient) return null
+  return <BillBuilder target={{ kind: 'direct', patient }} onCreated={onCreated} />
+}
+
+/** Referral, service type, dispatch mode, remarks, and a direct bill's department and doctor. */
+function BillDetailsLine({ bill }: { bill: BillView }) {
+  const d = bill.details!
+  const parts = [
+    d.doctorName ? `Doctor: ${d.doctorName}` : null,
+    d.departmentName ? `Dept.: ${d.departmentName}` : null,
+    `${REFERRAL_TYPES[d.referralType]}${d.referredBy ? `: ${d.referredBy}` : ''}`,
+    d.serviceType ? `Service type: ${SERVICE_TYPES[d.serviceType]}` : null,
+    `Dispatch: ${DISPATCH_MODES[d.dispatchMode]}`,
+    d.remarks ? `Remarks: ${d.remarks}` : null,
+  ].filter(Boolean)
+  return (
+    <Text size="xs" c="dimmed" aria-label={`Billing details of ${bill.billNo}`}>
+      {parts.join(' · ')}
+    </Text>
   )
 }
 
@@ -183,48 +354,33 @@ function BillStatus({ status, pending }: { status: BillView['status']; pending?:
   )
 }
 
-function BillingPanel({ visitId }: { visitId: string }) {
+function BillingPanel({ visitId, payBillId }: { visitId: string; payBillId: string | null }) {
   const { data: ctx } = useBillingContext(visitId)
   const [paying, setPaying] = useState<BillView | null>(null)
+  // A direct bill just saved opens its payment straight away (?pay=<bill id>).
+  const [autoPayDone, setAutoPayDone] = useState(false)
+  // Set once, while rendering (React's "adjust state on a prop change" pattern), so it never re-opens.
+  if (!autoPayDone && payBillId && ctx) {
+    setAutoPayDone(true)
+    const b = ctx.bills.find((x) => x.id === payBillId)
+    if (b && (b.status === 'unpaid' || b.status === 'partlyPaid')) setPaying(b)
+  }
   const [payingLater, setPayingLater] = useState<BillView | null>(null)
   const [cancelling, setCancelling] = useState<BillView | null>(null)
   const [sending, setSending] = useState<BillView | null>(null)
   const [crediting, setCrediting] = useState<BillView | null>(null)
   const [debiting, setDebiting] = useState<BillView | null>(null)
   if (!ctx) return null
-  const v = ctx.visit
 
   return (
     <Stack>
-      <Card withBorder radius="md">
-        <Group justify="space-between" align="flex-start">
-          <Stack gap="xs">
-            <PatientBadge patient={v.patient} size="lg" />
-            <AccountStrip patientId={v.patient.id} />
-          </Stack>
-          <Stack gap={2} align="flex-end">
-            <Text size="sm">
-              Token <b>{v.token}</b> · {v.doctorName}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {v.visitTypeLabel} · {v.payerName} · {ctx.categoryLabel}
-            </Text>
-            <VisitStatusBadge status={v.status} />
-            <MlcBadge mlc={v.mlc} />
-          </Stack>
-        </Group>
-        <Box mt="sm">
-          <VisitFlow visit={v} here="pay" />
-        </Box>
-        {ctx.panel && (
-          <Text size="xs" c="grape.8" mt="xs">
-            {ctx.panel.name}: patient pays {ctx.panel.copayPercent}% co-pay{ctx.panel.excluded.length ? `; ${ctx.panel.excluded.join(', ')} not covered` : ''}
-            {ctx.panel.capPaise ? `; panel pays at most ${formatINR(ctx.panel.capPaise)} per visit` : ''}
-            {v.panelApprovalNo ? ` · approval ${v.panelApprovalNo}` : ''}
+      {ctx.bills.length === 0 && ctx.suggested.length === 0 && (
+        <Card withBorder radius="md" py="lg">
+          <Text c="dimmed" ta="center" size="sm">
+            Nothing to bill on this visit.
           </Text>
-        )}
-      </Card>
-
+        </Card>
+      )}
       {ctx.bills.map((b) => (
         <Card key={b.id} withBorder radius="md" padding="sm" style={b.status === 'cancelled' ? { opacity: 0.6 } : undefined}>
           <Group justify="space-between">
@@ -258,6 +414,7 @@ function BillingPanel({ visitId }: { visitId: string }) {
             {b.discount ? ` · discount ${b.discount.percent}% (${b.discount.status})` : ''}
             {b.cancelReason ? ` · cancelled: ${b.cancelReason}` : ''}
           </Text>
+          {b.details && <BillDetailsLine bill={b} />}
           {/* BUG-048: an open bill shows what is still owed, not just what was billed. */}
           {(b.status === 'unpaid' || b.status === 'partlyPaid') && (
             <Text size="xs" c={b.paidPaise > 0 ? 'orange.8' : 'dimmed'} aria-label={`Paid and balance on bill ${b.billNo}`}>
@@ -274,7 +431,13 @@ function BillingPanel({ visitId }: { visitId: string }) {
 
       {/* BUG-031: nothing left to put on a bill means no empty "New bill" — a consultation
        *  already on an active bill stays there until that bill is paid or cancelled. */}
-      {ctx.suggested.length > 0 ? <BillBuilder key={ctx.suggested.map((s) => s.orderId ?? s.serviceId).join()} visitId={visitId} ctx={ctx} onCreated={(b) => (b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? setPaying(b) : null)} /> : null}
+      {ctx.suggested.length > 0 ? (
+        <BillBuilder
+          key={ctx.suggested.map((s) => s.orderId ?? s.serviceId).join()}
+          target={{ kind: 'visit', visitId, ctx }}
+          onCreated={(b) => (b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? setPaying(b) : null)}
+        />
+      ) : null}
       {paying && <PaymentModal bill={paying} upiId={ctx.upiId} onClose={() => setPaying(null)} />}
       {payingLater && <PayLaterModal bill={payingLater} onClose={() => setPayingLater(null)} />}
       {cancelling && <CancelBillModal bill={cancelling} onClose={() => setCancelling(null)} />}
@@ -381,240 +544,6 @@ function SendReceiptModal({ bill, onClose }: { bill: BillView; onClose: () => vo
         )}
       </Stack>
     </Modal>
-  )
-}
-
-function BillBuilder({ visitId, ctx, onCreated }: { visitId: string; ctx: NonNullable<ReturnType<typeof useBillingContext>['data']>; onCreated: (b: BillView) => void }) {
-  const { data: services } = useServices()
-  const { data: reasons } = useValueList('discountReason')
-  const create = useCreateBill()
-  const [lines, setLines] = useState<BillDraftLine[]>(ctx.suggested)
-  const [pct, setPct] = useState(ctx.categoryDiscountPercent)
-  const [reason, setReason] = useState<string | null>(ctx.categoryDiscountPercent > 0 ? (reasons?.find((r) => r.label.toLowerCase().includes(ctx.categoryLabel.toLowerCase().split(' ')[0] ?? ''))?.code ?? null) : null)
-  const [overrideOpen, setOverrideOpen] = useState(false)
-  const [supUsername, setSupUsername] = useState('')
-  const [supPin, setSupPin] = useState('')
-  const [creditOpen, setCreditOpen] = useState(false)
-  const [creditUsername, setCreditUsername] = useState('')
-  const [creditPin, setCreditPin] = useState('')
-  const draft: BillDraft = { lines, discountPercent: pct, discountReason: reason ?? undefined }
-  const { data: preview, error } = useBillPreview(visitId, draft)
-  const add = (serviceId: string | null) => serviceId && setLines((l) => [...l, { serviceId, qty: 1 }])
-  const save = () =>
-    create.mutate(
-      {
-        visitId,
-        draft: {
-          ...draft,
-          ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
-          ...(creditOpen && creditUsername && creditPin ? { creditOverride: { username: creditUsername, pin: creditPin } } : {}),
-        },
-      },
-      {
-        onSuccess: (b) => {
-          notifySaved(
-            b.discount?.status === 'approved' && overrideOpen
-              ? `Bill ${b.billNo} saved. Discount approved by ${b.discount.decidedByName}.`
-              : b.discount?.status === 'pending'
-                ? `Bill ${b.billNo} saved. The discount is waiting for approval.`
-                : b.status === 'paid'
-                  ? `Bill ${b.billNo}: nothing to collect.`
-                  : `Bill ${b.billNo} saved.`,
-          )
-          onCreated(b)
-        },
-        onError: (e) => showApiError(e),
-      },
-    )
-  useHotkeys([['mod+Enter', save]], [])
-  const svc = (id: string) => services?.find((s) => s.id === id)
-
-  return (
-    <Card withBorder radius="md">
-      <Stack>
-        <Text fw={600}>New bill</Text>
-        <Table verticalSpacing={6}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Service</Table.Th>
-              <Table.Th w={70}>Qty</Table.Th>
-              <Table.Th ta="right">Rate</Table.Th>
-              <Table.Th ta="right">Panel</Table.Th>
-              <Table.Th ta="right">Patient</Table.Th>
-              <Table.Th w={40} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {lines.map((l, i) => {
-              const p = preview?.lines[i]
-              const s = svc(l.serviceId)
-              return (
-                <Table.Tr key={`${l.serviceId}-${i}`}>
-                  <Table.Td>
-                    <Text size="sm" fw={500}>
-                      {p?.name ?? s?.name}
-                    </Text>
-                    {p && (
-                      <Tooltip label={p.priceNote} multiline maw={360}>
-                        <Text size="xs" c="dimmed" style={{ cursor: 'help' }} truncate maw={300}>
-                          {l.orderId ? 'Ordered by doctor · ' : ''}
-                          {p.priceNote}
-                        </Text>
-                      </Tooltip>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <NumberInput size="xs" min={1} max={20} value={l.qty} onChange={(x) => setLines((ls) => ls.map((y, j) => (j === i ? { ...y, qty: Number(x) || 1 } : y)))} aria-label="Quantity" />
-                  </Table.Td>
-                  <Table.Td ta="right">
-                    {s?.openPrice ? (
-                      <MoneyInput size="xs" w={110} value={l.ratePaise ?? p?.ratePaise} onChange={(x) => setLines((ls) => ls.map((y, j) => (j === i ? { ...y, ratePaise: x ?? 0 } : y)))} aria-label="Rate" />
-                    ) : (
-                      formatINR(p?.ratePaise ?? 0)
-                    )}
-                  </Table.Td>
-                  <Table.Td ta="right">{p?.panelPaise ? formatINR(p.panelPaise) : '—'}</Table.Td>
-                  <Table.Td ta="right" fw={600}>
-                    {formatINR(p?.patientPaise ?? 0)}
-                  </Table.Td>
-                  <Table.Td>
-                    <ActionIcon variant="subtle" color="red" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove ${s?.name}`}>
-                      <IconTrash size={14} />
-                    </ActionIcon>
-                  </Table.Td>
-                </Table.Tr>
-              )
-            })}
-          </Table.Tbody>
-        </Table>
-        <Select
-          placeholder="Add a service (type to search)…"
-          leftSection={<IconPlus size={14} />}
-          searchable
-          data={(services ?? []).filter((s) => !s.auto).map((s) => ({ value: s.id, label: `${s.code} – ${s.name}` }))}
-          value={null}
-          onChange={add}
-          aria-label="Add a service"
-        />
-        <Divider />
-        <Grid gap="sm" align="flex-end">
-          <Grid.Col span={{ base: 6, sm: 3 }}>
-            <NumberInput label="Discount" suffix=" %" min={0} max={100} allowDecimal={false} value={pct} onChange={(x) => setPct(Number(x) || 0)} description={`Your limit: ${ctx.myDiscountLimit}%`} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 4 }}>
-            <Select label="Reason" data={(reasons ?? []).map((r) => ({ value: r.code, label: r.label }))} value={reason} onChange={setReason} disabled={pct === 0} clearable error={pct > 0 && !reason ? 'Choose a reason' : undefined} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 5 }}>
-            {preview && (
-              <Stack gap={2} align="flex-end">
-                <Text size="sm" c="dimmed">
-                  Total {formatINR(preview.grossPaise)}
-                  {preview.panelPaise ? ` · panel ${formatINR(preview.panelPaise)}` : ''}
-                  {preview.discountPaise ? ` · discount −${formatINR(preview.discountPaise)}` : ''}
-                </Text>
-                <Text size="xl" fw={800} aria-label="To collect">
-                  {formatINR(preview.patientNetPaise)}
-                </Text>
-                {preview.discountNeedsApproval && (
-                  <Text size="xs" c="yellow.8">
-                    after approval ({formatINR(preview.patientGrossPaise)} until approved)
-                  </Text>
-                )}
-              </Stack>
-            )}
-          </Grid.Col>
-        </Grid>
-        {preview?.panelCredit?.exceeded && (
-          <Alert color="orange" icon={<IconAlertTriangle />} p="xs">
-            <Stack gap="xs">
-              <Group justify="space-between">
-                <Text size="sm">
-                  {preview.panelCredit.panelName} has {formatINR(preview.panelCredit.openPaise)} open dues already; this bill takes it to {formatINR(preview.panelCredit.openPaise + preview.panelCredit.thisBillPaise)}, above its {formatINR(preview.panelCredit.limitPaise)} credit limit. A supervisor must approve it.
-                </Text>
-                {!creditOpen && (
-                  <Button size="compact-xs" variant="default" onClick={() => setCreditOpen(true)}>
-                    Use a supervisor's PIN
-                  </Button>
-                )}
-              </Group>
-              {creditOpen && (
-                <Group gap="xs" align="center" wrap="wrap">
-                  <TextInput
-                    size="xs"
-                    placeholder="Supervisor's username"
-                    value={creditUsername}
-                    onChange={(e) => setCreditUsername(e.currentTarget.value)}
-                    aria-label="Supervisor's username for the panel credit limit"
-                    w={180}
-                  />
-                  <PinInput size="xs" length={4} type="number" value={creditPin} onChange={setCreditPin} aria-label="Supervisor's PIN for the panel credit limit" />
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => {
-                      setCreditOpen(false)
-                      setCreditUsername('')
-                      setCreditPin('')
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </Group>
-              )}
-            </Stack>
-          </Alert>
-        )}
-        {preview?.discountNeedsApproval && (
-          <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
-            <Stack gap="xs">
-              <Group justify="space-between">
-                <Text size="sm">{pct}% is above your limit. The bill will wait for an approver (Admin, Accounts or MD); collect payment after approval.</Text>
-                {!overrideOpen && (
-                  <Button size="compact-xs" variant="default" onClick={() => setOverrideOpen(true)}>
-                    Use a supervisor's PIN instead
-                  </Button>
-                )}
-              </Group>
-              {overrideOpen && (
-                <Group gap="xs" align="center" wrap="wrap">
-                  <TextInput
-                    size="xs"
-                    placeholder="Supervisor's username"
-                    value={supUsername}
-                    onChange={(e) => setSupUsername(e.currentTarget.value)}
-                    aria-label="Supervisor's username"
-                    w={180}
-                  />
-                  <PinInput size="xs" length={4} type="number" value={supPin} onChange={setSupPin} aria-label="Supervisor's PIN" />
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => {
-                      setOverrideOpen(false)
-                      setSupUsername('')
-                      setSupPin('')
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </Group>
-              )}
-            </Stack>
-          </Alert>
-        )}
-        {error && <Alert color="red">{(error as Error).message}</Alert>}
-        <Group justify="space-between">
-          <Text size="xs" c="dimmed">
-            Ctrl+Enter saves the bill
-          </Text>
-          <Can permission="opd.billing.create">
-            <Button size="md" onClick={save} loading={create.isPending} disabled={!lines.length || (pct > 0 && !reason)}>
-              Save bill
-            </Button>
-          </Can>
-        </Group>
-      </Stack>
-    </Card>
   )
 }
 

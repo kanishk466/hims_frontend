@@ -33,7 +33,7 @@ export function brief(db: DbShape, p: Patient): PatientBrief {
 }
 
 export const label = (db: DbShape, clinicId: string, type: string, code: string) =>
-  db.valueListItems.find((v) => v.clinicId === clinicId && v.type === type && v.code === code)?.label ?? code
+  type === 'visitType' && code === 'direct' ? 'Direct billing' : (db.valueListItems.find((v) => v.clinicId === clinicId && v.type === type && v.code === code)?.label ?? code)
 
 export function payerName(db: DbShape, payerId: string) {
   return payerId === 'cash' ? 'Cash' : (db.panels.find((p) => p.id === payerId)?.name ?? payerId)

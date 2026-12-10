@@ -8,10 +8,11 @@ import { PanelsPage } from '@/features/masters/PanelsPage'
 import { SchedulesPage } from '@/features/masters/SchedulesPage'
 import { ServicesPage } from '@/features/masters/ServicesPage'
 import { ValueListsPage } from '@/features/masters/ValueListsPage'
-import { AppointmentsPage } from '@/features/opd/AppointmentsPage'
+import { FrontDeskPage } from '@/features/opd/FrontDeskPage'
 import { ApprovalsInboxPage } from '@/features/opd/ApprovalsInboxPage'
 import { BillingPage } from '@/features/opd/BillingPage'
-import { CheckInPage } from '@/features/opd/CheckInPage'
+import { AdvancePage } from '@/features/opd/AdvancePage'
+import { RegisterPatientPage } from '@/features/opd/RegisterPatientPage'
 import { ReceiptReprintPage } from '@/features/opd/ReceiptReprintPage'
 import { DayEndPage } from '@/features/dayEnd/DayEndPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
@@ -45,8 +46,10 @@ export const SCREENS: Record<string, ReactNode> = {
   drugs: <DrugsPage />,
   valueLists: <ValueListsPage />,
   patients: <PatientsPage />,
-  appointments: <AppointmentsPage />,
-  checkin: <CheckInPage />,
+  appointments: <FrontDeskPage />,
+  registration: <RegisterPatientPage />,
+  advanceDeposit: <AdvancePage mode="deposit" />,
+  advanceRefund: <AdvancePage mode="refund" />,
   queue: <QueuePage />,
   tv: <TvPage />,
   billing: <BillingPage />,

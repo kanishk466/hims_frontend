@@ -33,6 +33,8 @@ export function VisitDetailModal({ visit, onClose }: { visit: VisitRow; onClose:
         </Text>
       </div>
     ) : null
+  // Client change (09-Dec): the visit shows vitals, then investigations, procedures and medications as lists.
+  const live = (c?.orders ?? []).filter((o) => o.status !== 'cancelled' && o.group !== 'consultation')
   const empty = n && !n.complaints.length && !n.complaintText && !n.hpi && !n.examination && !n.diagnoses.length && !n.rx.length && !n.advice
   return (
     <Modal opened onClose={onClose} size="xl" title={<Text fw={700}>Doctor workbench · {formatDmy(visit.date)}</Text>}>
@@ -82,10 +84,13 @@ export function VisitDetailModal({ visit, onClose }: { visit: VisitRow; onClose:
                 </Group>
               </div>
             )}
+            <OrderList title="Investigations" orders={live.filter((o) => o.group !== 'procedure')} empty="No investigations ordered." />
+            <OrderList title="Procedures" orders={live.filter((o) => o.group === 'procedure')} empty="No procedures." />
+            {n.rx.length === 0 && <OrderList title="Medications" orders={[]} empty="No medicines prescribed." />}
             {n.rx.length > 0 && (
               <div>
                 <Text size="xs" c="dimmed" fw={600} tt="uppercase" mb={4}>
-                  Prescription
+                  Medications
                 </Text>
                 <Table withTableBorder fz="sm" verticalSpacing={4}>
                   <Table.Thead>
@@ -120,14 +125,6 @@ export function VisitDetailModal({ visit, onClose }: { visit: VisitRow; onClose:
                 </Table>
               </div>
             )}
-            {c.orders.filter((o) => o.status !== 'cancelled').length > 0 &&
-              section(
-                'Tests and procedures',
-                c.orders
-                  .filter((o) => o.status !== 'cancelled')
-                  .map((o) => o.serviceName)
-                  .join(', '),
-              )}
             {section('Advice', n.advice)}
             {n.followUpDate && section('Follow-up on', formatDmy(n.followUpDate))}
             {section('Doctor notes', n.doctorNotes)}
@@ -137,5 +134,36 @@ export function VisitDetailModal({ visit, onClose }: { visit: VisitRow; onClose:
         )}
       </Stack>
     </Modal>
+  )
+}
+
+function OrderList({ title, orders, empty }: { title: string; orders: { id: string; serviceName: string; status: string }[]; empty: string }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed" fw={600} tt="uppercase" mb={4}>
+        {title}
+      </Text>
+      {orders.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          {empty}
+        </Text>
+      ) : (
+        <Table withTableBorder fz="sm" verticalSpacing={4}>
+          <Table.Tbody>
+            {orders.map((o, i) => (
+              <Table.Tr key={o.id}>
+                <Table.Td w={36}>{i + 1}</Table.Td>
+                <Table.Td>{o.serviceName}</Table.Td>
+                <Table.Td w={120}>
+                  <Text size="xs" c="dimmed">
+                    {o.status === 'billed' ? 'Billed' : 'Ordered'}
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+    </div>
   )
 }

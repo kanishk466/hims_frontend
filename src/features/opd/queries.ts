@@ -15,8 +15,11 @@ import {
   listBills,
   payLater,
   previewBill,
+  previewDirectBill,
+  createDirectBill,
   takePayment,
   type BillDraft,
+  type DirectBillDraft,
 } from '@/api/billing'
 import { addAddendum, cancelOrder, completeConsultation, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
 import { confirmTemporaryPatient, getEmergencyContext, mergeTemporaryPatient, recordMlc, registerEmergency } from '@/api/emergency'
@@ -61,6 +64,8 @@ function useOpdMutation<TVars, TResult>(fn: (v: TVars) => Promise<TResult>) {
 /* Patients */
 export const usePatientSearch = (q: string, enabled = true) =>
   useQuery({ queryKey: ['patients', q], queryFn: () => searchPatients(q), enabled, placeholderData: keepPreviousData })
+/** Every registered patient, newest first (billing counter, client change 09-Dec). */
+export const useAllPatients = (enabled = true) => useQuery({ queryKey: ['patients', 'all'], queryFn: () => searchPatients('', 200, true), enabled })
 export const usePatient = (id: string | null | undefined) => useQuery({ queryKey: ['patient', id], queryFn: () => getPatient(id!), enabled: !!id })
 export const useSavePatient = () => useOpdMutation(({ id, input }: { id?: string; input: PatientInput }) => (id ? updatePatient(id, input) : createPatient(input)))
 export const useVerifyAbha = () => useOpdMutation((id: string) => verifyAbha(id))
@@ -105,6 +110,10 @@ export const useBillPreview = (visitId: string | null, draft: BillDraft) =>
   useQuery({ queryKey: ['billing', 'preview', visitId, draft], queryFn: () => previewBill(visitId!, draft), enabled: !!visitId && draft.lines.length > 0, placeholderData: keepPreviousData, retry: false })
 export const useBills = (date?: string) => useQuery({ queryKey: ['bills', date], queryFn: () => listBills(date) })
 export const useBill = (id: string | null | undefined) => useQuery({ queryKey: ['bills', 'one', id], queryFn: () => getBill(id!), enabled: !!id })
+/** Client change (09-Dec): direct billing of any registered patient. */
+export const useDirectBillPreview = (draft: DirectBillDraft | null) =>
+  useQuery({ queryKey: ['billing', 'directPreview', draft], queryFn: () => previewDirectBill(draft!), enabled: !!draft && draft.lines.length > 0, placeholderData: keepPreviousData, retry: false })
+export const useCreateDirectBill = () => useOpdMutation((draft: DirectBillDraft) => createDirectBill(draft))
 export const useCreateBill = () => useOpdMutation(({ visitId, draft }: { visitId: string; draft: BillDraft }) => createBill(visitId, draft))
 export const useTakePayment = () => useOpdMutation(({ billId, input }: { billId: string; input: PaymentInput }) => takePayment(billId, input))
 export const usePayLater = () => useOpdMutation(({ billId, input }: { billId: string; input: PayLaterInput }) => payLater(billId, input))

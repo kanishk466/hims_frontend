@@ -1,4 +1,4 @@
-import { Button, Card, Group, Kbd, Loader, ScrollArea, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { Button, Card, Group, Loader, ScrollArea, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconSearch, IconUserPlus } from '@tabler/icons-react'
 import { useState, type KeyboardEvent } from 'react'
@@ -87,18 +87,16 @@ export function PatientPicker({ onPick, onRegister, autoFocus, placeholder = 'UH
           No patient matches “{debounced}”.
         </Text>
       )}
-      <Group justify="space-between">
-        <Text size="xs" c="dimmed">
-          <Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> to move, <Kbd size="xs">Enter</Kbd> to pick
-        </Text>
-        {onRegister && (
+      {/* Client change (09-Dec): no keyboard hint line under the search. */}
+      {onRegister && (
+        <Group justify="flex-end">
           <Can permission="opd.registration.create">
             <Button size="compact-sm" variant="light" leftSection={<IconUserPlus size={14} />} onClick={() => onRegister(q)}>
               Register new patient
             </Button>
           </Can>
-        )}
-      </Group>
+        </Group>
+      )}
     </Stack>
   )
 }
