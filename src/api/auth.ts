@@ -1,4 +1,4 @@
-import type { DemoUser, InviteInfo, LoginResult, MfaConfirmResult, MfaEnrollmentInfo, MfaSelfConfirmResult, MfaStatus, SessionInfo, AcceptInviteInput, ChangePasswordInput, ResetPasswordInput, ResetRequestResult, SignInInput } from '@/types/auth'
+import type { DemoUser, InviteInfo, LoginResult, MfaConfirmResult, MfaEnrollmentInfo, MfaSelfConfirmResult, MfaStatus, SessionInfo, AcceptInviteInput, ChangePasswordInput, ResetPasswordInput, ResetRequestResult, SignInInput, ResetLinkInfo, ResetLinkPasswordInput } from '@/types/auth'
 import { request } from './client'
 
 /** Users shown on the demo login screen: the six demo cards first, then everyone else. Public. */
@@ -57,7 +57,7 @@ export function mfaVerify(mfaToken: string, code: string): Promise<{ token: stri
 }
 
 /** Same as mfaVerify, but with a one-time recovery code for a lost/replaced device. */
-export function mfaRecover(mfaToken: string, recoveryCode: string): Promise<{ token: string }> {
+export function mfaRecover(mfaToken: string, recoveryCode: string): Promise<{ token: string; recoveryCodesLeft?: number }> {
   return request('/auth/mfa/recover', { method: 'POST', body: { mfaToken, recoveryCode } })
 }
 
@@ -102,6 +102,17 @@ export function getInvite(token: string): Promise<InviteInfo> {
  */
 export function acceptInvite(token: string, input: AcceptInviteInput): Promise<LoginResult> {
   return request('/auth/accept-invite', { method: 'POST', body: { token, ...input } })
+}
+
+/* ---------- Account recovery (10-Dec): admin-made reset link ---------- */
+
+export function getResetLink(token: string): Promise<ResetLinkInfo> {
+  return request(`/auth/reset-link/${encodeURIComponent(token)}`)
+}
+
+/** Public: set a new password through the link, then sign in (through the authenticator step if the account has one). */
+export function redeemResetLink(token: string, input: ResetLinkPasswordInput): Promise<LoginResult> {
+  return request('/auth/reset-link', { method: 'POST', body: { token, ...input } })
 }
 
 /* ---------- "See as this user" ---------- */

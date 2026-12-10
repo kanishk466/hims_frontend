@@ -1,6 +1,6 @@
 import { ActionIcon, Anchor, Badge, Button, Card, Group, Menu, Progress, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconDots, IconMail, IconPencil, IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconDots, IconMail, IconPencil, IconPlus, IconSearch, IconUserShield } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { formatDate } from '@/lib/dates'
 import { inviteUrl } from '@/lib/invite'
 import { PLAN_LABELS, type ClinicSummary, type ProvisionResult } from '@/types/clinic'
+import { ClinicUsersModal, SuperAdminsCard } from './PlatformRecovery'
 import { ProvisionResultModal } from './ProvisionResultModal'
 import { useClinics, useResendAdminInvite } from './queries'
 
@@ -22,6 +23,7 @@ export function ClinicsPage() {
   const [result, setResult] = useState<ProvisionResult | null>(() => (location.state as { provisionResult?: ProvisionResult } | null)?.provisionResult ?? null)
   const resend = useResendAdminInvite()
   const canEdit = useCan('platform.clinics.edit')
+  const [loginsOf, setLoginsOf] = useState<ClinicSummary | null>(null)
 
   // Clear the one-time navigation state so a later refresh or back-nav doesn't replay the result.
   useEffect(() => {
@@ -182,6 +184,9 @@ export function ClinicsPage() {
                               Re-send admin invite
                             </Menu.Item>
                           )}
+                          <Menu.Item leftSection={<IconUserShield size={16} />} onClick={() => setLoginsOf(c)}>
+                            Logins: reset password or two-step login
+                          </Menu.Item>
                         </Menu.Dropdown>
                       </Menu>
                     )}
@@ -193,6 +198,8 @@ export function ClinicsPage() {
         </Table.ScrollContainer>
       </Card>
 
+      {canEdit && <SuperAdminsCard />}
+      <ClinicUsersModal clinic={loginsOf} onClose={() => setLoginsOf(null)} />
       <ProvisionResultModal result={result} onClose={() => setResult(null)} />
     </Stack>
   )

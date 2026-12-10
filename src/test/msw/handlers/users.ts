@@ -27,6 +27,7 @@ function summarise(db: DbShape, u: User) {
     doctor: doctor ? { id: doctor.id, name: doctor.name } : null,
     lastLoginAt: u.lastLoginAt,
     hasOverridePin: !!u.pinHash,
+    mfaEnabled: !!db.credentials.find((c) => c.userId === u.id)?.totpEnabled,
   }
 }
 

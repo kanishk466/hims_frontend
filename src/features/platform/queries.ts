@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClinic, listClinics, resendAdminInvite, updateClinic } from '@/api/platform'
+import { createClinic, listClinicUsers, listClinics, listSuperAdmins, platformResetMfa, platformResetPasswordLink, resendAdminInvite, updateClinic } from '@/api/platform'
 import type { UpdateClinicInput } from '@/types/clinic'
 
 export const useClinics = () => useQuery({ queryKey: ['clinics'], queryFn: listClinics })
@@ -23,3 +23,13 @@ export function useUpdateClinic() {
 export function useResendAdminInvite() {
   return useMutation({ mutationFn: resendAdminInvite, onSuccess: useRefresh() })
 }
+
+export const useClinicUsers = (clinicId: string | null) => useQuery({ queryKey: ['platformUsers', clinicId], queryFn: () => listClinicUsers(clinicId!), enabled: !!clinicId })
+export const useSuperAdmins = () => useQuery({ queryKey: ['platformUsers', 'super'], queryFn: listSuperAdmins })
+
+export function usePlatformResetMfa() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: platformResetMfa, onSuccess: () => qc.invalidateQueries({ queryKey: ['platformUsers'] }) })
+}
+
+export const usePlatformResetPasswordLink = () => useMutation({ mutationFn: platformResetPasswordLink })

@@ -3,6 +3,7 @@ import type { Permission } from '@/auth/permissions'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { ChangePasswordPage } from '@/features/account/ChangePasswordPage'
 import { InvitePage } from '@/features/invite/InvitePage'
+import { ResetLinkPage } from '@/features/invite/ResetLinkPage'
 import { DemoLoginPage } from '@/features/login/DemoLoginPage'
 import { LoginPage } from '@/features/login/LoginPage'
 import { MfaChallengePage } from '@/features/login/MfaChallengePage'
@@ -112,6 +113,7 @@ export const routes: RouteObject[] = [
   { path: '/login/demo', element: <DemoLoginPage /> },
   { path: '/login/mfa', element: <MfaChallengePage /> },
   { path: '/invite/:token', element: <InvitePage /> },
+  { path: '/reset/:token', element: <ResetLinkPage /> },
   { element: <BareLayout />, children: [...menuRoute(true), ...printRoutes] },
   {
     path: '/',

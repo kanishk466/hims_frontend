@@ -1,6 +1,6 @@
 import { zodResolverFor } from '@/lib/zodResolverFor'
 import { FormErrorSummary } from '@/components/FormErrorSummary'
-import { Alert, Anchor, Button, Divider, Paper, PasswordInput, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Button, Divider, Group, Modal, Paper, PasswordInput, Stack, Text, TextInput } from '@mantine/core'
 import { IconAlertTriangle, IconLock, IconUsers } from '@tabler/icons-react'
 import { AuthLayout } from '@/components/AuthLayout'
 import { useState } from 'react'
@@ -10,7 +10,6 @@ import { isApiError } from '@/api/client'
 import { useDemoUsers, usePasswordLogin, useSession } from '@/auth/queries'
 import { signInSchema, type SignInInput } from '@/types/auth'
 import { goPastLogin } from './goPastLogin'
-import { ForgotPasswordModal } from './ForgotPasswordModal'
 
 /** Sign in with username (or mobile) and password. The demo user picker is one click away. */
 export function LoginPage() {
@@ -22,7 +21,7 @@ export function LoginPage() {
   // BUG-003: ask the server once whether demo login is enabled, and only then offer the picker.
   const demo = useDemoUsers()
   const [forgot, setForgot] = useState(false)
-  const { register, handleSubmit, formState, getValues, setFocus } = useForm<SignInInput>({ resolver: zodResolverFor(signInSchema), defaultValues: { identifier: '', password: '' } })
+  const { register, handleSubmit, formState, setFocus } = useForm<SignInInput>({ resolver: zodResolverFor(signInSchema), defaultValues: { identifier: '', password: '' } })
 
   if (token && session) return <Navigate to={from} replace />
 
@@ -71,7 +70,19 @@ export function LoginPage() {
           </Text>
         </>
       )}
-      {forgot && <ForgotPasswordModal initialIdentifier={getValues('identifier')} onClose={() => setForgot(false)} onDone={(result) => goPastLogin(navigate, result, from)} />}
+      {/* Account recovery (10-Dec): no SMS service is connected yet, so a forgotten password goes through
+          the hospital admin's one-time reset link. ForgotPasswordModal (mobile code) is kept for when SMS is added. */}
+      <Modal opened={forgot} onClose={() => setForgot(false)} title="Forgot your password?">
+        <Stack>
+          <Text size="sm">Ask your hospital admin to reset your password. They will send you a link (for example on WhatsApp) where you choose a new one yourself.</Text>
+          <Text size="sm" c="dimmed">
+            Lost the phone with your authenticator app too? Ask the admin to reset your two-step login as well. If you saved your recovery codes, you can use one of those instead.
+          </Text>
+          <Group justify="flex-end">
+            <Button onClick={() => setForgot(false)}>OK</Button>
+          </Group>
+        </Stack>
+      </Modal>
     </AuthLayout>
   )
 }

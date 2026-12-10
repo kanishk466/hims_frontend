@@ -26,4 +26,8 @@ export interface Credential {
   /** One-time code for "Forgot password" (shown on screen in the demo, sent by SMS in the live system). */
   resetOtp?: { code: string; expiresAt: string; attempts: number }
   passwordChangedAt: string
+  /** Uses an authenticator app (two-step login). */
+  totpEnabled?: boolean
+  /** Admin-made one-time reset link (account recovery, 10-Dec). */
+  resetLink?: { token: string; expiresAt: string }
 }

@@ -1,6 +1,6 @@
 import { ActionIcon, Badge, Button, Card, Group, Menu, Modal, PinInput, SegmentedControl, Select, Stack, Table, Text, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconDots, IconEye, IconKey, IconLink, IconPencil, IconPlus, IconSearch } from '@tabler/icons-react'
+import { IconDots, IconEye, IconKey, IconLink, IconLockOpen, IconPencil, IconPlus, IconSearch, IconShieldOff } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -11,8 +11,9 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/dates'
 import { inviteUrl } from '@/lib/invite'
-import type { UserStatus, UserSummary } from '@/types/auth'
-import { useResendInvite, useRoles, useSetOverridePin, useUsers } from './queries'
+import type { ResetLinkResult, UserStatus, UserSummary } from '@/types/auth'
+import { ResetMfaModal, ResetPasswordLinkModal, type RecoveryTarget } from './AccountRecovery'
+import { useResendInvite, useResetUserMfa, useResetUserPasswordLink, useRoles, useSetOverridePin, useUsers } from './queries'
 
 type StatusFilter = UserStatus | 'all'
 
@@ -29,6 +30,12 @@ export function UsersPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [pinModal, setPinModal] = useState<UserSummary | null>(null)
+  // Account recovery (10-Dec).
+  const resetMfa = useResetUserMfa()
+  const makeLink = useResetUserPasswordLink()
+  const [mfaTarget, setMfaTarget] = useState<RecoveryTarget | null>(null)
+  const [linkTarget, setLinkTarget] = useState<RecoveryTarget | null>(null)
+  const [link, setLink] = useState<ResetLinkResult | null>(null)
   const roleFilter = params.get('role')
 
   const rows = useMemo(() => {
@@ -216,6 +223,17 @@ export function UsersPage() {
                               {u.hasOverridePin ? 'Change approval PIN' : 'Set approval PIN'}
                             </Menu.Item>
                           )}
+                          {/* Account recovery (10-Dec): never for your own account; ask another admin. */}
+                          {canEdit && u.status === 'active' && !isMe && (
+                            <Menu.Item leftSection={<IconLockOpen size={16} />} onClick={() => setLinkTarget(u)}>
+                              Reset password
+                            </Menu.Item>
+                          )}
+                          {canEdit && u.status === 'active' && !isMe && u.mfaEnabled && (
+                            <Menu.Item leftSection={<IconShieldOff size={16} />} color="red" onClick={() => setMfaTarget(u)}>
+                              Reset two-step login
+                            </Menu.Item>
+                          )}
                         </Menu.Dropdown>
                       </Menu>
                     </Table.Td>
@@ -228,6 +246,30 @@ export function UsersPage() {
       </Card>
 
       <OverridePinModal user={pinModal} onClose={() => setPinModal(null)} />
+      <ResetMfaModal
+        user={mfaTarget}
+        pending={resetMfa.isPending}
+        onClose={() => setMfaTarget(null)}
+        onConfirm={(u) =>
+          resetMfa.mutate(u.id, {
+            onSuccess: () => {
+              notifySaved(`Two-step login reset for ${u.name}. They set up the app again at their next login.`)
+              setMfaTarget(null)
+            },
+            onError: (e) => showApiError(e),
+          })
+        }
+      />
+      <ResetPasswordLinkModal
+        user={linkTarget}
+        link={link}
+        pending={makeLink.isPending}
+        onClose={() => {
+          setLinkTarget(null)
+          setLink(null)
+        }}
+        onCreate={(u) => makeLink.mutate(u.id, { onSuccess: setLink, onError: (e) => showApiError(e) })}
+      />
     </Stack>
   )
 }

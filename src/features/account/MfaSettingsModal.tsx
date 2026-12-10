@@ -71,9 +71,32 @@ export function MfaSettingsModal({ onClose }: { onClose: () => void }) {
               {status.data.enabled ? 'On' : 'Off'}
             </Badge>
           </Group>
+          {status.data.enabled && (
+            <Group justify="space-between">
+              <Text size="sm">Recovery codes left</Text>
+              <Badge color={status.data.recoveryCodesLeft <= 2 ? 'orange' : 'gray'} variant="light">
+                {status.data.recoveryCodesLeft}
+              </Badge>
+            </Group>
+          )}
+          {status.data.enabled && status.data.recoveryCodesLeft <= 2 && (
+            <Alert color="orange" icon={<IconAlertTriangle size={16} />} p="xs">
+              <Text size="sm">You're running out of recovery codes. Set up again to get a fresh set.</Text>
+            </Alert>
+          )}
           {status.data.required && (
             <Text size="xs" c="dimmed">
               Two-factor authentication is required for your role and cannot be turned off here.
+            </Text>
+          )}
+          {status.data.enabled && !disabling && (
+            <Button variant="light" onClick={startEnroll} loading={enroll.isPending}>
+              Set up on a new phone (new recovery codes)
+            </Button>
+          )}
+          {status.data.enabled && !disabling && (
+            <Text size="xs" c="dimmed">
+              Your current app keeps working until you confirm a code from the new one.
             </Text>
           )}
           {!status.data.enabled && (

@@ -1,5 +1,5 @@
 /** Clinic users (Users screen). */
-import type { OverridePinInput, Role, UserInput, UserSummary } from '@/types/auth'
+import type { OverridePinInput, ResetLinkResult, Role, UserInput, UserSummary } from '@/types/auth'
 import { request } from './client'
 
 export function listUsers(): Promise<UserSummary[]> {
@@ -30,4 +30,14 @@ export function setOverridePin(id: string, input: OverridePinInput): Promise<voi
 
 export function resendUserInvite(id: string): Promise<{ inviteToken: string }> {
   return request(`/admin/users/${id}/resend-invite`, { method: 'POST' })
+}
+
+/** Account recovery (10-Dec): the user lost their authenticator app and recovery codes. Not for your own account. */
+export function resetUserMfa(id: string): Promise<UserSummary> {
+  return request(`/admin/users/${id}/reset-mfa`, { method: 'POST' })
+}
+
+/** Account recovery (10-Dec): a one-time link (24 hours) for a user who forgot their password. */
+export function resetUserPasswordLink(id: string): Promise<ResetLinkResult> {
+  return request(`/admin/users/${id}/reset-password-link`, { method: 'POST' })
 }

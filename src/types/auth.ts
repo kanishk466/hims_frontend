@@ -97,7 +97,42 @@ export interface UserSummary {
   lastLoginAt?: IsoDateTime
   /** Can type a PIN at the billing counter to approve a discount above the cashier's limit on the spot. */
   hasOverridePin: boolean
+  /** Uses an authenticator app (two-step login). */
+  mfaEnabled: boolean
 }
+
+/** Account recovery (10-Dec): a one-time password-reset link an admin passes on. */
+export interface ResetLinkResult {
+  token: string
+  expiresAt: IsoDateTime
+}
+
+/** The page behind a reset link, before any password is set. */
+export interface ResetLinkInfo {
+  name: string
+  username: string
+  expiresAt: IsoDateTime
+}
+
+/** A person on the platform's account-recovery lists (a clinic's users, or the super admins). */
+export interface PlatformUserRow {
+  id: string
+  name: string
+  username: string
+  designation: string
+  status: UserStatus
+  isAdmin: boolean
+  mfaEnabled: boolean
+  isMe: boolean
+}
+
+export const resetLinkPasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Use at least 8 characters'),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
+export type ResetLinkPasswordInput = z.infer<typeof resetLinkPasswordSchema>
 
 /** What the login screen shows for each selectable user. */
 export interface DemoUser {
@@ -159,6 +194,8 @@ export interface MfaStatus {
   enabled: boolean
   /** True for isSuperAdmin or any role holding admin.users.edit — self/disable is refused when true. */
   required: boolean
+  /** Unused recovery codes (0 when two-step login is off). */
+  recoveryCodesLeft: number
 }
 
 export const mfaCodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') })

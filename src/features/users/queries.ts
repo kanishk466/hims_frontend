@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createUser, listRoles, listUsers, resendUserInvite, setOverridePin, updateUser } from '@/api/users'
+import { createUser, listRoles, listUsers, resendUserInvite, resetUserMfa, resetUserPasswordLink, setOverridePin, updateUser } from '@/api/users'
 import type { OverridePinInput, UserInput } from '@/types/auth'
 
 export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: listUsers })
@@ -27,3 +27,10 @@ export function useSetOverridePin() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   })
 }
+
+export function useResetUserMfa() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: resetUserMfa, onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }) })
+}
+
+export const useResetUserPasswordLink = () => useMutation({ mutationFn: resetUserPasswordLink })

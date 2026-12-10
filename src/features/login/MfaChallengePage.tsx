@@ -5,6 +5,7 @@ import { Alert, Anchor, Button, Center, CopyButton, Group, Image, List, Paper, P
 import { IconAlertTriangle, IconCheck, IconCopy, IconDeviceMobile } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { notifications } from '@mantine/notifications'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/api/client'
 import { useMfaConfirm, useMfaEnroll, useMfaRecover, useMfaVerify, useSession } from '@/auth/queries'
@@ -177,7 +178,22 @@ function VerifyStep({ mfaToken, from }: { mfaToken: string; from: string }) {
 
   const submitCode = codeForm.handleSubmit((input) => verify.mutate({ mfaToken, code: input.code }, { onSuccess: () => navigate(from, { replace: true }), onError: () => codeForm.setFocus('code') }))
   const submitRecovery = recoveryForm.handleSubmit((input) =>
-    recover.mutate({ mfaToken, recoveryCode: input.recoveryCode }, { onSuccess: () => navigate(from, { replace: true }), onError: () => recoveryForm.setFocus('recoveryCode') }),
+    recover.mutate(
+      { mfaToken, recoveryCode: input.recoveryCode },
+      {
+        onSuccess: ({ recoveryCodesLeft }) => {
+          // Account recovery (10-Dec): the app is probably lost — say how many codes are left and how to set up again.
+          notifications.show({
+            color: recoveryCodesLeft !== undefined && recoveryCodesLeft <= 2 ? 'orange' : 'blue',
+            autoClose: false,
+            title: 'Signed in with a recovery code',
+            message: `${recoveryCodesLeft === undefined ? 'That code is now used up.' : `You have ${recoveryCodesLeft} recovery code${recoveryCodesLeft === 1 ? '' : 's'} left.`} If you lost your phone, set up the authenticator again: your name (top right) → Two-factor authentication → Set up on a new phone.`,
+          })
+          navigate(from, { replace: true })
+        },
+        onError: () => recoveryForm.setFocus('recoveryCode'),
+      },
+    ),
   )
 
   const error = useRecovery ? recover.error : verify.error
