@@ -152,7 +152,8 @@ export interface DemoUser {
 export interface SessionInfo {
   user: Pick<User, 'id' | 'name' | 'username' | 'designation' | 'isSuperAdmin' | 'clinicId' | 'doctorId' | 'tourDoneAt'>
   clinic: (Pick<Clinic, 'id' | 'code' | 'name' | 'city' | 'status' | 'plan'> & { setupComplete: boolean }) | null
-  roles: Pick<Role, 'id' | 'name'>[]
+  /** Each role's own permissions: the role picker shows one role's modules at a time. */
+  roles: (Pick<Role, 'id' | 'name'> & { permissions: Permission[] })[]
   permissions: Permission[]
   /** Set in "See as this user" mode: who is really logged in. `user` is then the previewed user. */
   preview: { realUser: { id: string; name: string } } | null

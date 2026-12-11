@@ -52,6 +52,10 @@ export const emergencyHandlers: HttpHandler[] = [
           .filter((v) => v.clinicId === clinicId && v.emergency && (v.date === today || !['completed', 'cancelled', 'noShow'].includes(v.status)))
           .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
           .map((v) => toRow(ctx.db, v)),
+        // App modifications (11-Dec): no beds in the test clinic; active panels as payers.
+        beds: [],
+        panels: ctx.db.panels.filter((p) => p.clinicId === clinicId && p.active).map((p) => ({ id: p.id, name: p.name })),
+        admissions: {},
       }
     }),
   ),

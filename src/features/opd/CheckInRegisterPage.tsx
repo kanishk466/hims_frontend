@@ -18,7 +18,7 @@ export function CheckInRegisterPage() {
   const continueWith = (id: string) => navigate(`${LIST_PATH}?patient=${id}`)
 
   return (
-    <FormPage title="Register new patient" subtitle="For check-in" onBack={back} width={900}>
+    <FormPage title="Register new patient" subtitle="For check-in" onBack={back} width="100%">
       <PatientForm patient={null} prefill={prefill} onCancel={back} onSaved={(p) => continueWith(p.id)} onOpenExisting={(p) => continueWith(p.id)} />
     </FormPage>
   )

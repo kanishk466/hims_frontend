@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogout, useSession, useStopPreview } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
+import { RolePicker } from './RolePicker'
 import { AppearanceModal } from '@/features/account/AppearanceModal'
 import { MfaSettingsModal } from '@/features/account/MfaSettingsModal'
 import { useShowGettingStarted } from '@/features/gettingStarted/queries'
@@ -78,6 +79,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
       </UnstyledButton>
 
       <Group gap="md" wrap="nowrap">
+        <RolePicker />
         <Text size="sm" c="dimmed" visibleFrom="lg">
           {formatLongDate(now)}
         </Text>

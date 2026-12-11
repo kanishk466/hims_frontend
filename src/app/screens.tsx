@@ -17,6 +17,8 @@ import { ReceiptReprintPage } from '@/features/opd/ReceiptReprintPage'
 import { DayEndPage } from '@/features/dayEnd/DayEndPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { EmergencyPage } from '@/features/opd/EmergencyPage'
+import { CasualtyListPage } from '@/features/opd/CasualtyListPage'
+import { RoomMasterPage } from '@/features/masters/RoomMasterPage'
 import { PatientsPage } from '@/features/opd/PatientsPage'
 import { QueuePage } from '@/features/opd/QueuePage'
 import { TvPage } from '@/features/opd/TvPage'
@@ -67,6 +69,8 @@ export const SCREENS: Record<string, ReactNode> = {
   receipts: <ReceiptReprintPage />,
   vitals: <VitalsPage />,
   emergency: <EmergencyPage />,
+  casualty: <CasualtyListPage />,
+  beds: <RoomMasterPage />,
   dayEnd: <DayEndPage />,
   reports: <ReportsPage />,
   workbench: <WorkbenchPage />,

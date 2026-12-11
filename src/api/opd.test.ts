@@ -71,9 +71,11 @@ describe('registration (OPD-01)', () => {
     const err = await createPatient(newPatient({ name: 'Kishor P Patankar' })).catch((e: ApiError) => e)
     expect(err).toMatchObject({ code: 'possible_duplicate' })
     expect((err as ApiError).details).toHaveLength(1)
-    // A family member on the same mobile is fine; so is confirming.
+    // A family member on the same mobile is fine.
     await createPatient(newPatient({ name: 'Rutuja Patankar', gender: 'F', dob: '2012-01-01' }))
-    await createPatient(newPatient({ name: 'Kishor P Patankar', confirmNotDuplicate: true }))
+    // App modifications (11-Dec): duplicates are blocked; the front office cannot confirm alone.
+    const refused = await createPatient(newPatient({ name: 'Kishor P Patankar', confirmNotDuplicate: true })).catch((e: ApiError) => e)
+    expect(refused).toMatchObject({ code: 'possible_duplicate' })
   })
 })
 

@@ -1,8 +1,8 @@
 import { zodResolverFor } from '@/lib/zodResolverFor'
 import { FormErrorSummary } from '@/components/FormErrorSummary'
-import { Alert, Button, Card, Grid, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Switch, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Grid, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Switch, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
-import { IconAmbulance, IconPrinter, IconUserCheck, IconUserPlus } from '@tabler/icons-react'
+import { IconAmbulance, IconBed, IconListDetails, IconPrinter, IconUserCheck, IconUserPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -11,14 +11,34 @@ import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatTime } from '@/lib/dates'
-import { emergencyInputSchema, type EmergencyInput, type PatientBrief, type VisitRow } from '@/types/opd'
+import { admitKnownSchema, emergencyInputSchema, type AdmitKnownInput, type BedOption, type EmergencyInput, type PatientBrief, type VisitRow } from '@/types/opd'
+import type { EmergencyContext } from '@/api/emergency'
+import { BedPicker } from './BedPicker'
+import { PatientBadge } from './PatientBadge'
 import { MlcBadge, TempBadge } from './MlcBadge'
 import { PatientPicker } from './PatientPicker'
 import { patientAgeSex } from './format'
-import { useEmergencyContext, useMergeTemporaryPatient, useRegisterEmergency } from './queries'
+import { useAdmitKnown, useEmergencyContext, useMergeTemporaryPatient, usePatient, useRegisterEmergency } from './queries'
 import { VisitStatusBadge } from './VisitStatusBadge'
 
-const blank = (doctorId: string | null): EmergencyInput => ({ name: '', gender: undefined as unknown as EmergencyInput['gender'], approxAge: undefined as unknown as number, mobile: '', broughtBy: '', complaint: '', doctorId: doctorId ?? '', isMlc: false, policeStation: '', mlcNo: '', officerName: '' })
+const blank = (doctorId: string | null): EmergencyInput => ({
+  name: '',
+  gender: undefined as unknown as EmergencyInput['gender'],
+  approxAge: undefined as unknown as number,
+  mobile: '',
+  broughtBy: '',
+  broughtFrom: '',
+  complaint: '',
+  doctorId: doctorId ?? '',
+  payerId: 'cash',
+  bedId: null,
+  isMlc: false,
+  policeStation: '',
+  mlcNo: '',
+  officerName: '',
+})
+
+const payerOptions = (panels: { id: string; name: string }[]) => [{ value: 'cash', label: 'Cash (self-pay)' }, ...panels.map((p) => ({ value: p.id, label: p.name }))]
 
 /**
  * Casualty (OPD-14): register an unknown or unconscious patient in seconds, straight into the
@@ -46,9 +66,18 @@ export function EmergencyPage() {
         subtitle="Minimal details now, full registration later. Casualty patients are seen before they pay."
         actions={
           ctx && (
-            <Text size="sm" c="dimmed">
-              On duty: {ctx.doctors.filter((d) => d.onDuty).map((d) => d.name).join(', ') || 'nobody now'}
-            </Text>
+            <Group gap="sm">
+              <Text size="sm" c="dimmed">
+                On duty:{' '}
+                {ctx.doctors
+                  .filter((d) => d.onDuty)
+                  .map((d) => d.name)
+                  .join(', ') || 'nobody now'}
+              </Text>
+              <Button size="xs" variant="default" leftSection={<IconListDetails size={14} />} component={Link} to="/opd/casualty">
+                Casualty list
+              </Button>
+            </Group>
           )
         }
       />
@@ -74,7 +103,7 @@ export function EmergencyPage() {
       <Grid gap="lg">
         {canCreate && ctx && ctx.doctors.length > 0 && (
           <Grid.Col span={{ base: 12, lg: 5 }}>
-            <EmergencyForm doctors={ctx.doctors} defaultDoctorId={ctx.defaultDoctorId} onDone={setDone} />
+            <EmergencyIntake ctx={ctx} onDone={setDone} />
           </Grid.Col>
         )}
         <Grid.Col span={{ base: 12, lg: canCreate ? 7 : 12 }}>
@@ -141,30 +170,38 @@ export function EmergencyPage() {
                       </Table.Td>
                     </Table.Tr>
                   )}
-                  {ctx?.today.map((v) => (
-                    <Table.Tr key={v.id}>
-                      <Table.Td w={50}>
-                        <Text fw={800} c="red.7">
-                          {v.token}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={6}>
-                          <Text size="sm" fw={500}>
-                            {v.patient.name}
+                  {ctx &&
+                    ctx.today.map((v) => (
+                      <Table.Tr key={v.id}>
+                        <Table.Td w={50}>
+                          <Text fw={800} c="red.7">
+                            {v.token}
                           </Text>
-                          <TempBadge temporary={v.patient.temporary} size="xs" />
-                          <MlcBadge mlc={v.mlc} size="xs" />
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                          {formatTime(v.checkedInAt)} · {v.doctorName}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td ta="right">
-                        <VisitStatusBadge status={v.status} />
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
+                        </Table.Td>
+                        <Table.Td>
+                          <Group gap={6}>
+                            <Text size="sm" fw={500}>
+                              {v.patient.name}
+                            </Text>
+                            <TempBadge temporary={v.patient.temporary} size="xs" />
+                            <MlcBadge mlc={v.mlc} size="xs" />
+                          </Group>
+                          <Text size="xs" c="dimmed">
+                            {ctx.admissions?.[v.id]?.emgNo ? `${ctx.admissions[v.id]!.emgNo} · ` : ''}
+                            {formatTime(v.checkedInAt)} · {v.doctorName}
+                            {ctx.admissions?.[v.id]?.payerId && ctx.admissions[v.id]!.payerId !== 'cash' ? ` · ${ctx.admissions[v.id]!.payerName}` : ''}
+                          </Text>
+                          {ctx.admissions?.[v.id]?.bedLabel && (
+                            <Badge size="xs" variant="light" color="grape" leftSection={<IconBed size={10} />}>
+                              {ctx.admissions[v.id]!.bedLabel}
+                            </Badge>
+                          )}
+                        </Table.Td>
+                        <Table.Td ta="right">
+                          <VisitStatusBadge status={v.status} />
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
                 </Table.Tbody>
               </Table>
             </Card>
@@ -172,12 +209,196 @@ export function EmergencyPage() {
         </Grid.Col>
       </Grid>
       {done && <RegisteredModal visit={done} onClose={() => setDone(null)} />}
-      {identify && <IdentifyModal temp={identify} initialTarget={identifyTarget} onClose={() => setIdentify(null)} />}
+      {identify && (
+        <IdentifyModal
+          temp={identify}
+          initialTarget={identifyTarget}
+          panels={ctx?.panels ?? []}
+          currentPayerId={ctx?.toIdentify.find((t) => t.id === identify.id)?.visit?.payerId ?? 'cash'}
+          onClose={() => setIdentify(null)}
+        />
+      )}
     </Stack>
   )
 }
 
-function EmergencyForm({ doctors, defaultDoctorId, onDone }: { doctors: { id: string; name: string; onDuty: boolean }[]; defaultDoctorId: string | null; onDone: (v: VisitRow) => void }) {
+/** App modifications (11-Dec): quick registration of an unknown patient, or EMG admission of a registered one. */
+function EmergencyIntake({ ctx, onDone }: { ctx: EmergencyContext; onDone: (v: VisitRow) => void }) {
+  const [mode, setMode] = useState<'unknown' | 'known'>('unknown')
+  return (
+    <Card withBorder radius="md" style={{ borderColor: 'var(--mantine-color-red-4)' }}>
+      <Stack gap="sm">
+        <Group gap="xs">
+          <IconAmbulance color="var(--mantine-color-red-6)" />
+          <Title order={4}>{mode === 'unknown' ? 'Quick registration' : 'EMG admission: known patient'}</Title>
+        </Group>
+        <SegmentedControl
+          value={mode}
+          onChange={(v) => setMode(v as 'unknown' | 'known')}
+          data={[
+            { value: 'unknown', label: 'New / unknown patient' },
+            { value: 'known', label: 'Registered patient' },
+          ]}
+          aria-label="Patient"
+        />
+        {mode === 'unknown' ? (
+          <EmergencyForm doctors={ctx.doctors} defaultDoctorId={ctx.defaultDoctorId} beds={ctx.beds ?? []} panels={ctx.panels ?? []} onDone={onDone} />
+        ) : (
+          <KnownPatientAdmission ctx={ctx} onDone={onDone} />
+        )}
+      </Stack>
+    </Card>
+  )
+}
+
+function KnownPatientAdmission({ ctx, onDone }: { ctx: EmergencyContext; onDone: (v: VisitRow) => void }) {
+  const [picked, setPicked] = useState<PatientBrief | null>(null)
+  const { data: full } = usePatient(picked?.id)
+  const admit = useAdmitKnown()
+  const blankAdmit = (p: PatientBrief | null): AdmitKnownInput => ({
+    patientId: p?.id ?? '',
+    doctorId: ctx.defaultDoctorId ?? '',
+    payerId: p?.panelId && (ctx.panels ?? []).some((x) => x.id === p.panelId) ? p.panelId : 'cash',
+    bedId: null,
+    broughtBy: '',
+    broughtFrom: '',
+    complaint: '',
+    isMlc: false,
+    policeStation: '',
+    mlcNo: '',
+    officerName: '',
+  })
+  const { control, register: field, handleSubmit, reset, setError, formState } = useForm<AdmitKnownInput>({ resolver: zodResolverFor(admitKnownSchema), defaultValues: blankAdmit(null) })
+  const isMlc = useWatch({ control, name: 'isMlc' })
+  const e = formState.errors
+
+  const pick = (p: PatientBrief) => {
+    if (p.temporary) return
+    setPicked(p)
+    reset(blankAdmit(p))
+  }
+  const submit = handleSubmit((input) =>
+    admit.mutate(input, {
+      onSuccess: (v) => {
+        setPicked(null)
+        reset(blankAdmit(null))
+        onDone(v)
+      },
+      onError: (err) => showApiError(err, setError),
+    }),
+  )
+
+  if (!picked)
+    return (
+      <Stack gap="xs">
+        <Text size="sm" c="dimmed">
+          Search the patient by UHID, mobile or name. Their registered details are used; you add the casualty details.
+        </Text>
+        <PatientPicker autoFocus onPick={pick} />
+      </Stack>
+    )
+
+  const item = (label: string, value?: string | null) =>
+    value ? (
+      <Text size="xs">
+        <Text span c="dimmed">
+          {label}:
+        </Text>{' '}
+        {value}
+      </Text>
+    ) : null
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack gap="sm">
+        <Card withBorder p="sm" bg="var(--mantine-color-gray-0)">
+          <Group justify="space-between" align="flex-start">
+            <PatientBadge patient={picked} />
+            <Button size="compact-xs" variant="subtle" onClick={() => setPicked(null)}>
+              Change
+            </Button>
+          </Group>
+          {full && (
+            <Stack gap={2} mt={6} data-testid="known-patient-details">
+              {item('Address', [full.addressLine, full.city, full.pinCode].filter(Boolean).join(', '))}
+              {item('Emergency contact', [full.emergencyName, full.emergencyMobile].filter(Boolean).join(', '))}
+              {item('Panel', full.panelId ? `${full.panelName ?? 'Panel'}${full.panelCardNo ? ` (${full.panelCardNo})` : ''}` : 'Cash')}
+              {item('Blood group', full.bloodGroup)}
+              {item('Conditions', full.chronicConditions.join(', '))}
+              {item('Last visit', full.visits[0] ? `${full.visits[0].date} · ${full.visits[0].doctorName}` : null)}
+            </Stack>
+          )}
+        </Card>
+        <Grid gap="xs">
+          <Grid.Col span={6}>
+            <Controller
+              control={control}
+              name="doctorId"
+              render={({ field: f }) => (
+                <Select
+                  label="Duty doctor"
+                  withAsterisk
+                  data={ctx.doctors.map((d) => ({ value: d.id, label: `${d.name}${d.onDuty ? ' (on duty)' : ''}` }))}
+                  value={f.value || null}
+                  onChange={(v) => f.onChange(v ?? '')}
+                  allowDeselect={false}
+                  error={e.doctorId?.message}
+                />
+              )}
+            />
+          </Grid.Col>
+          <Grid.Col span={6}>
+            <Controller
+              control={control}
+              name="payerId"
+              render={({ field: f }) => <Select label="Panel" data={payerOptions(ctx.panels ?? [])} value={f.value} onChange={(v) => f.onChange(v ?? 'cash')} allowDeselect={false} />}
+            />
+          </Grid.Col>
+        </Grid>
+        <Controller control={control} name="bedId" render={({ field: f }) => <BedPicker beds={ctx.beds ?? []} value={f.value} onChange={f.onChange} error={e.bedId?.message} />} />
+        <Group grow align="flex-start">
+          <TextInput label="Brought by" placeholder="108 ambulance, relative, police…" {...field('broughtBy')} />
+          <TextInput label="What happened" {...field('complaint')} />
+        </Group>
+        <Textarea label="Brought from (full address)" autosize minRows={2} {...field('broughtFrom')} />
+        <Controller
+          control={control}
+          name="isMlc"
+          render={({ field: f }) => <Switch label="Medico-legal case (MLC)" checked={f.value} onChange={(ev) => f.onChange(ev.currentTarget.checked)} color="red" />}
+        />
+        {isMlc && (
+          <Card withBorder bg="var(--mantine-color-red-light)" p="sm">
+            <Stack gap="xs">
+              <TextInput label="Police station" withAsterisk {...field('policeStation')} error={e.policeStation?.message} />
+              <Group grow align="flex-start">
+                <TextInput label="MLC number" withAsterisk {...field('mlcNo')} error={e.mlcNo?.message} />
+                <TextInput label="Officer (name, buckle no.)" {...field('officerName')} />
+              </Group>
+            </Stack>
+          </Card>
+        )}
+        <FormErrorSummary errors={formState.errors} />
+        <Button type="submit" color="red" size="md" loading={admit.isPending} leftSection={<IconAmbulance size={18} />}>
+          Admit to casualty
+        </Button>
+      </Stack>
+    </form>
+  )
+}
+
+function EmergencyForm({
+  doctors,
+  defaultDoctorId,
+  beds,
+  panels,
+  onDone,
+}: {
+  doctors: { id: string; name: string; onDuty: boolean }[]
+  defaultDoctorId: string | null
+  beds: BedOption[]
+  panels: { id: string; name: string }[]
+  onDone: (v: VisitRow) => void
+}) {
   const register = useRegisterEmergency()
   const { control, register: field, handleSubmit, reset, setError, formState } = useForm<EmergencyInput>({ resolver: zodResolverFor(emergencyInputSchema), defaultValues: blank(defaultDoctorId) })
   const isMlc = useWatch({ control, name: 'isMlc' })
@@ -196,83 +417,129 @@ function EmergencyForm({ doctors, defaultDoctorId, onDone }: { doctors: { id: st
   useHotkeys([['mod+Enter', () => submit()]], [])
 
   return (
-    <Card withBorder radius="md" style={{ borderColor: 'var(--mantine-color-red-4)' }}>
-      <form onSubmit={submit} noValidate>
-        <Stack gap="sm">
-          <Group gap="xs">
-            <IconAmbulance color="var(--mantine-color-red-6)" />
-            <Title order={4}>Quick registration</Title>
-          </Group>
+    <form onSubmit={submit} noValidate>
+      <Stack gap="sm">
+        <Controller
+          control={control}
+          name="gender"
+          render={({ field: f }) => (
+            <Stack gap={4}>
+              <Text size="sm" fw={500}>
+                Gender <span style={{ color: 'var(--mantine-color-red-6)' }}>*</span>
+              </Text>
+              <SegmentedControl
+                fullWidth
+                value={f.value ?? ''}
+                onChange={f.onChange}
+                data={[
+                  { value: 'M', label: 'Male' },
+                  { value: 'F', label: 'Female' },
+                  { value: 'O', label: 'Not known' },
+                ]}
+              />
+              {e.gender && (
+                <Text size="xs" c="red">
+                  {e.gender.message}
+                </Text>
+              )}
+            </Stack>
+          )}
+        />
+        <Group grow align="flex-start">
           <Controller
             control={control}
-            name="gender"
+            name="approxAge"
             render={({ field: f }) => (
-              <Stack gap={4}>
-                <Text size="sm" fw={500}>
-                  Gender <span style={{ color: 'var(--mantine-color-red-6)' }}>*</span>
-                </Text>
-                <SegmentedControl
-                  fullWidth
-                  value={f.value ?? ''}
-                  onChange={f.onChange}
-                  data={[
-                    { value: 'M', label: 'Male' },
-                    { value: 'F', label: 'Female' },
-                    { value: 'O', label: 'Not known' },
-                  ]}
-                />
-                {e.gender && (
-                  <Text size="xs" c="red">
-                    {e.gender.message}
-                  </Text>
-                )}
-              </Stack>
+              <NumberInput
+                label="Approximate age"
+                withAsterisk
+                min={0}
+                max={120}
+                hideControls
+                value={f.value ?? ''}
+                onChange={(v) => f.onChange(typeof v === 'number' ? v : undefined)}
+                error={e.approxAge?.message}
+                data-autofocus
+              />
             )}
           />
-          <Group grow align="flex-start">
-            <Controller
-              control={control}
-              name="approxAge"
-              render={({ field: f }) => <NumberInput label="Approximate age" withAsterisk min={0} max={120} hideControls value={f.value ?? ''} onChange={(v) => f.onChange(typeof v === 'number' ? v : undefined)} error={e.approxAge?.message} data-autofocus />}
-            />
-            <TextInput label="Name, if known" placeholder="Leave empty: “Unknown male”" {...field('name')} />
-          </Group>
-          <Group grow align="flex-start">
-            <TextInput label="Brought by" placeholder="108 ambulance, relative, police…" {...field('broughtBy')} />
-            <TextInput label="Attendant’s mobile" maxLength={10} {...field('mobile')} error={e.mobile?.message} />
-          </Group>
-          <Textarea label="What happened" placeholder="Road accident, fall, chest pain, poisoning…" autosize minRows={1} {...field('complaint')} />
+          <TextInput label="Name, if known" placeholder="Leave empty: “Unknown male”" {...field('name')} />
+        </Group>
+        <Group grow align="flex-start">
+          <TextInput label="Brought by" placeholder="108 ambulance, relative, police…" {...field('broughtBy')} />
+          <TextInput label="Attendant’s mobile" maxLength={10} {...field('mobile')} error={e.mobile?.message} />
+        </Group>
+        <Textarea label="Brought from (full address)" placeholder="Accident site, home or hospital address" autosize minRows={2} {...field('broughtFrom')} />
+        <Textarea label="What happened" placeholder="Road accident, fall, chest pain, poisoning…" autosize minRows={1} {...field('complaint')} />
+        <Group grow align="flex-start">
           <Controller
             control={control}
             name="doctorId"
             render={({ field: f }) => (
-              <Select label="Duty doctor" withAsterisk data={doctors.map((d) => ({ value: d.id, label: `${d.name}${d.onDuty ? ' (on duty)' : ''}` }))} value={f.value || null} onChange={(v) => f.onChange(v ?? '')} allowDeselect={false} error={e.doctorId?.message} />
+              <Select
+                label="Duty doctor"
+                withAsterisk
+                data={doctors.map((d) => ({ value: d.id, label: `${d.name}${d.onDuty ? ' (on duty)' : ''}` }))}
+                value={f.value || null}
+                onChange={(v) => f.onChange(v ?? '')}
+                allowDeselect={false}
+                error={e.doctorId?.message}
+              />
             )}
           />
-          <Controller control={control} name="isMlc" render={({ field: f }) => <Switch label="Medico-legal case (MLC)" description="Accident, assault, burns, poisoning, unknown cause… MLC visits can never be cancelled." checked={f.value} onChange={(ev) => f.onChange(ev.currentTarget.checked)} color="red" />} />
-          {isMlc && (
-            <Card withBorder bg="var(--mantine-color-red-light)" p="sm">
-              <Stack gap="xs">
-                <TextInput label="Police station" withAsterisk {...field('policeStation')} error={e.policeStation?.message} />
-                <Group grow align="flex-start">
-                  <TextInput label="MLC number" withAsterisk {...field('mlcNo')} error={e.mlcNo?.message} />
-                  <TextInput label="Officer (name, buckle no.)" {...field('officerName')} />
-                </Group>
-              </Stack>
-            </Card>
+          <Controller
+            control={control}
+            name="payerId"
+            render={({ field: f }) => (
+              <Select
+                label="Panel"
+                description="Cash now; can be changed when the patient is identified"
+                data={payerOptions(panels)}
+                value={f.value ?? 'cash'}
+                onChange={(v) => f.onChange(v ?? 'cash')}
+                allowDeselect={false}
+              />
+            )}
+          />
+        </Group>
+        <Controller control={control} name="bedId" render={({ field: f }) => <BedPicker beds={beds} value={f.value} onChange={f.onChange} error={e.bedId?.message} />} />
+        <Controller
+          control={control}
+          name="isMlc"
+          render={({ field: f }) => (
+            <Switch
+              label="Medico-legal case (MLC)"
+              description="Accident, assault, burns, poisoning, unknown cause… MLC visits can never be cancelled."
+              checked={f.value}
+              onChange={(ev) => f.onChange(ev.currentTarget.checked)}
+              color="red"
+            />
           )}
-          <FormErrorSummary errors={formState.errors} />
-          <Button type="submit" color="red" size="md" loading={register.isPending} leftSection={<IconAmbulance size={18} />} title="Ctrl+Enter">
-            Register and send to casualty
-          </Button>
-        </Stack>
-      </form>
-    </Card>
+        />
+        {isMlc && (
+          <Card withBorder bg="var(--mantine-color-red-light)" p="sm">
+            <Stack gap="xs">
+              <TextInput label="Police station" withAsterisk {...field('policeStation')} error={e.policeStation?.message} />
+              <Group grow align="flex-start">
+                <TextInput label="MLC number" withAsterisk {...field('mlcNo')} error={e.mlcNo?.message} />
+                <TextInput label="Officer (name, buckle no.)" {...field('officerName')} />
+              </Group>
+            </Stack>
+          </Card>
+        )}
+        <FormErrorSummary errors={formState.errors} />
+        <Button type="submit" color="red" size="md" loading={register.isPending} leftSection={<IconAmbulance size={18} />} title="Ctrl+Enter">
+          Register and send to casualty
+        </Button>
+      </Stack>
+    </form>
   )
 }
 
 function RegisteredModal({ visit, onClose }: { visit: VisitRow; onClose: () => void }) {
   const navigate = useNavigate()
+  const { data: ctx } = useEmergencyContext()
+  const adm = ctx?.admissions?.[visit.id]
   return (
     <Modal opened onClose={onClose} title="Sent to casualty" centered>
       <Stack align="center" gap="xs">
@@ -289,6 +556,12 @@ function RegisteredModal({ visit, onClose }: { visit: VisitRow; onClose: () => v
         <Text size="sm" c="dimmed" ff="monospace">
           {visit.patient.uhid} · {visit.doctorName}
         </Text>
+        {adm && (
+          <Text size="sm" fw={600} ff="monospace" data-testid="emg-no">
+            {adm.emgNo}
+            {adm.bedLabel ? ` · ${adm.bedLabel}` : ''}
+          </Text>
+        )}
         <Group mt="sm">
           <Can permission="opd.checkin.print">
             <Button leftSection={<IconPrinter size={16} />} component="a" href={`/print/slip/${visit.id}?autoprint=1`} target="_blank" data-autofocus>
@@ -315,9 +588,27 @@ function RegisteredModal({ visit, onClose }: { visit: VisitRow; onClose: () => v
  * it's a full CRUD form; this modal keeps only the existing-vs-new chooser and the
  * merge-into-existing flow, which are workflow UI rather than a CRUD form.
  */
-function IdentifyModal({ temp, initialTarget, onClose }: { temp: PatientBrief; initialTarget: PatientBrief | null; onClose: () => void }) {
+function IdentifyModal({
+  temp,
+  initialTarget,
+  panels,
+  currentPayerId,
+  onClose,
+}: {
+  temp: PatientBrief
+  initialTarget: PatientBrief | null
+  panels: { id: string; name: string }[]
+  currentPayerId: string
+  onClose: () => void
+}) {
   const navigate = useNavigate()
-  const [target, setTarget] = useState<PatientBrief | null>(initialTarget)
+  const [target, setTargetRaw] = useState<PatientBrief | null>(initialTarget)
+  // App modifications (11-Dec): the payer can change on identify; the record's own panel is offered first.
+  const [payerId, setPayerId] = useState<string>(initialTarget?.panelId && panels.some((p) => p.id === initialTarget.panelId) ? initialTarget.panelId : currentPayerId)
+  const setTarget = (p: PatientBrief | null) => {
+    setTargetRaw(p)
+    if (p?.panelId && panels.some((x) => x.id === p.panelId)) setPayerId(p.panelId)
+  }
   const merge = useMergeTemporaryPatient()
 
   return (
@@ -356,6 +647,14 @@ function IdentifyModal({ temp, initialTarget, onClose }: { temp: PatientBrief; i
             </Group>
           </Card>
         )}
+        <Select
+          label="Panel for this casualty visit"
+          data={payerOptions(panels)}
+          value={payerId}
+          onChange={(v) => setPayerId(v ?? 'cash')}
+          allowDeselect={false}
+          description="Cash by default; pick the patient’s panel if they have one"
+        />
         <Alert color="blue" variant="light">
           The casualty visit, vitals, notes and bills move to the chosen record. {temp.uhid} is kept for the audit trail but no longer appears in search.
         </Alert>
@@ -369,7 +668,7 @@ function IdentifyModal({ temp, initialTarget, onClose }: { temp: PatientBrief; i
             leftSection={<IconUserPlus size={16} />}
             onClick={() =>
               merge.mutate(
-                { tempId: temp.id, targetId: target!.id },
+                { tempId: temp.id, targetId: target!.id, payerId },
                 {
                   onSuccess: (p) => {
                     notifySaved(`Merged into ${p.uhid}`)

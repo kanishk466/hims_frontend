@@ -25,6 +25,8 @@ import {
   IconBuildingCommunity,
   IconCalendarTime,
   IconAmbulance,
+  IconBed,
+  IconListDetails,
   IconCashRegister,
   IconChartBar,
   IconPrescription,
@@ -83,6 +85,7 @@ export const MENU: MenuGroup[] = [
     label: 'OPD',
     items: [
       { key: 'emergency', label: 'Emergency', path: '/opd/emergency', icon: IconAmbulance, permission: 'opd.emergency.view', step: 7, description: 'Casualty: register an unknown patient in seconds with an E-token and MLC details; identify them later.' },
+      { key: 'casualty', label: 'Casualty patient list', path: '/opd/casualty', icon: IconListDetails, permission: 'opd.emergency.view', step: 7, description: 'Every casualty admission with EMG number, bed, doctor and time since admission; discharge or shift from here.' },
       { key: 'patients', label: 'Patient History', path: '/opd/patients', icon: IconUserSearch, permission: 'opd.registration.view', step: 5, description: 'Search patients by name, mobile or UHID; register new patients with a duplicate check.' },
       { key: 'registration', label: 'Patient Registration', path: '/opd/registration', icon: IconUserPlus, permission: 'opd.registration.create', step: 5, description: 'Register a new patient: demographics, contact, ID and medical details.' },
       // Client change (09-Dec): Appointments and Check-in are one menu item with two tabs.
@@ -166,6 +169,7 @@ export const MENU: MenuGroup[] = [
       { key: 'panels', label: 'Panels', path: '/masters/panels', icon: IconBuildingCommunity, permission: 'masters.panels.view', step: 4, description: 'TPA, insurance and corporate panels with their tariffs and co-pay rules.' },
       { key: 'drugs', label: 'Items (drugs)', path: '/masters/drugs', icon: IconPill, permission: 'masters.drugs.view', step: 4, description: 'Item master: medicines for e-prescription and pharmacy, consumables and general items, with unit, pack, GST and rack.' },
       { key: 'generics', label: 'Generics', path: '/masters/generics', icon: IconMedicineSyrup, permission: 'masters.drugs.view', step: 8, description: 'Salt names that group substitute items.' },
+      { key: 'beds', label: 'Room master', path: '/masters/beds', icon: IconBed, permission: 'masters.beds.view', step: 4, description: 'Wards, rooms and beds used by the Emergency screen.' },
       { key: 'suppliers', label: 'Suppliers', path: '/masters/suppliers', icon: IconTruck, permission: 'masters.suppliers.view', step: 8, description: 'Distributors the pharmacy buys from, with GSTIN and drug licence.' },
       { key: 'valueLists', label: 'Value lists', path: '/masters/value-lists', icon: IconList, permission: 'masters.valueLists.view', step: 4, description: 'Small lists such as titles, ID proof types, payment modes and discount reasons.' },
     ],

@@ -1,5 +1,6 @@
-import { Alert, Badge, Button, Card, Group, Loader, Stack, Table, Text, Title } from '@mantine/core'
-import { IconId, IconPencil, IconReceipt, IconShieldCheck } from '@tabler/icons-react'
+import { Alert, Badge, Button, Card, Group, Image, Loader, Stack, Table, Text, Title } from '@mantine/core'
+import { IconFingerprint, IconId, IconPencil, IconReceipt, IconShieldCheck, IconUsersPlus } from '@tabler/icons-react'
+
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -11,7 +12,9 @@ import { useIntegrationSettings } from '../setup/queries'
 import { useValueList } from '../masters/queries'
 import { AccountStrip } from './AccountStrip'
 import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
-import { patientAgeSex } from './format'
+import { ageParts, formatAgeParts, patientAgeSex } from './format'
+import { useDocumentBlob, useObjectUrl } from './patientMedia.lib'
+import { PATIENT_DOC_KIND_LABELS } from '@/types/opd'
 import { useAdvanceBalance, usePatient, useVerifyAbha } from './queries'
 import { VisitDetailModal } from './VisitDetailModal'
 import { VisitFlow } from './VisitFlow'
@@ -48,95 +51,131 @@ export function PatientDetailPage() {
   return (
     <Stack gap="lg">
       <Card withBorder radius="md">
-        <Stack gap="sm">
-          <Group justify="space-between" align="flex-start">
-            <Group gap="sm" align="baseline">
-              <Title order={2} fz="h3">
-                {p.name}
-              </Title>
-              <Text ff="monospace" c="teal.8" fw={600}>
-                {p.uhid}
-              </Text>
-              <Text c="dimmed">{patientAgeSex(p)}</Text>
-              <Badge variant="light" color="gray">
-                {categories?.find((c) => c.code === p.category)?.label ?? p.category}
-              </Badge>
-              <AccountStrip patientId={p.id} />
-            </Group>
-            <Group gap="xs">
-              <Can permission="opd.registration.edit">
-                <Button size="xs" variant="default" leftSection={<IconPencil size={14} />} onClick={() => navigate(`/opd/patients/${p.id}/edit`)}>
-                  Edit
-                </Button>
-              </Can>
-              <Can permission="opd.registration.print">
-                <Button size="xs" variant="default" leftSection={<IconId size={14} />} component="a" href={`/print/uhid/${p.id}`} target="_blank">
-                  UHID card
-                </Button>
-              </Can>
-              <Can permission="opd.settlement.view">
-                <Button size="xs" variant="default" leftSection={<IconReceipt size={14} />} component={Link} to={`/opd/patients/${p.id}/account`}>
-                  Account
-                </Button>
-              </Can>
-              <Can permission="opd.advance.create">
-                <Button size="xs" variant="default" onClick={() => setDepositing(true)}>
-                  Deposit advance
-                </Button>
-              </Can>
-              <Can permission="opd.advance.create">
-                <Button size="xs" variant="default" disabled={!advance?.advancePaise} onClick={() => setRefunding(true)}>
-                  Refund advance
-                </Button>
-              </Can>
-            </Group>
-          </Group>
-          <Group gap="xl" data-testid="patient-basic-info">
-            {item('Mobile', p.mobile)}
-            {item('Alternate mobile', p.altMobile)}
-            {item('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
-            {item('Registered', formatDateTime(p.createdAt))}
-            {item('Email', p.email)}
-            {item('Address', [p.addressLine, p.city, p.pinCode].filter(Boolean).join(', '))}
-            {item('Guardian', p.guardianName)}
-            {p.abhaNumber && (
-              <Group gap={6} wrap="nowrap">
-                <Text size="sm" c="dimmed">
-                  ABHA
+        <Group align="flex-start" wrap="nowrap" gap="md">
+          {p.photoDocId && <PatientPhoto patientId={p.id} docId={p.photoDocId} />}
+          <Stack gap="sm" style={{ flex: 1 }}>
+            <Group justify="space-between" align="flex-start">
+              <Group gap="sm" align="baseline">
+                <Title order={2} fz="h3">
+                  {p.name}
+                </Title>
+                <Text ff="monospace" c="teal.8" fw={600}>
+                  {p.uhid}
                 </Text>
-                <Text size="sm" fw={500}>
-                  {p.abhaNumber}
-                </Text>
-                {p.abhaVerifiedAt ? (
-                  <Badge size="sm" color="teal" variant="light" leftSection={<IconShieldCheck size={12} />}>
-                    Verified
-                  </Badge>
-                ) : integrations?.abdmEnabled && canEdit ? (
-                  <Button size="compact-xs" variant="default" loading={verifyAbha.isPending} onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}>
-                    Verify (simulated)
-                  </Button>
-                ) : (
-                  <Badge size="sm" color="gray" variant="light">
-                    Not verified
-                  </Badge>
-                )}
+                <Text c="dimmed">{patientAgeSex(p)}</Text>
+                <Badge variant="light" color="gray">
+                  {categories?.find((c) => c.code === p.category)?.label ?? p.category}
+                </Badge>
+                <AccountStrip patientId={p.id} />
               </Group>
-            )}
-            {p.allergies.length > 0 && (
-              <Group gap={6}>
+              <Group gap="xs">
+                <Can permission="opd.registration.edit">
+                  <Button size="xs" variant="default" leftSection={<IconPencil size={14} />} onClick={() => navigate(`/opd/patients/${p.id}/edit`)}>
+                    Edit
+                  </Button>
+                </Can>
+                <Can permission="opd.registration.create">
+                  <Button size="xs" variant="default" leftSection={<IconUsersPlus size={14} />} onClick={() => navigate(`/opd/registration?familyOf=${p.id}`)}>
+                    Register family member
+                  </Button>
+                </Can>
+                <Can permission="opd.registration.print">
+                  <Button size="xs" variant="default" leftSection={<IconId size={14} />} component="a" href={`/print/uhid/${p.id}`} target="_blank">
+                    UHID card
+                  </Button>
+                </Can>
+                <Can permission="opd.settlement.view">
+                  <Button size="xs" variant="default" leftSection={<IconReceipt size={14} />} component={Link} to={`/opd/patients/${p.id}/account`}>
+                    Account
+                  </Button>
+                </Can>
+                <Can permission="opd.advance.create">
+                  <Button size="xs" variant="default" onClick={() => setDepositing(true)}>
+                    Deposit advance
+                  </Button>
+                </Can>
+                <Can permission="opd.advance.create">
+                  <Button size="xs" variant="default" disabled={!advance?.advancePaise} onClick={() => setRefunding(true)}>
+                    Refund advance
+                  </Button>
+                </Can>
+              </Group>
+            </Group>
+            <Group gap="xl" data-testid="patient-basic-info">
+              {item('Mobile', p.mobile)}
+              {item('Alternate mobile', p.altMobile)}
+              {item('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
+              {item('Age today', formatAgeParts(ageParts(p.dob, todayIST())))}
+              {item('Panel', p.panelId ? `${p.panelName ?? 'Panel'}${p.panelCardNo ? ` (${p.panelCardNo})` : ''}` : 'Cash')}
+              {item('Emergency contact', [p.emergencyName, p.emergencyMobile, p.emergencyAddress].filter(Boolean).join(', '))}
+              {p.isInternational && item('International', [p.country, p.passportNo ? `passport ${p.passportNo}` : '', p.permanentAddress].filter(Boolean).join(', '))}
+              {p.biometricCapturedAt && (
+                <Badge variant="light" color="teal" leftSection={<IconFingerprint size={12} />}>
+                  Biometric captured (simulated)
+                </Badge>
+              )}
+              {item('Registered', formatDateTime(p.createdAt))}
+              {item('Email', p.email)}
+              {item('Address', [p.addressLine, p.city, p.pinCode].filter(Boolean).join(', '))}
+              {item('Guardian', p.guardianName)}
+              {p.abhaNumber && (
+                <Group gap={6} wrap="nowrap">
+                  <Text size="sm" c="dimmed">
+                    ABHA
+                  </Text>
+                  <Text size="sm" fw={500}>
+                    {p.abhaNumber}
+                  </Text>
+                  {p.abhaVerifiedAt ? (
+                    <Badge size="sm" color="teal" variant="light" leftSection={<IconShieldCheck size={12} />}>
+                      Verified
+                    </Badge>
+                  ) : integrations?.abdmEnabled && canEdit ? (
+                    <Button size="compact-xs" variant="default" loading={verifyAbha.isPending} onClick={() => verifyAbha.mutate(p.id, { onError: (e) => showApiError(e) })}>
+                      Verify (simulated)
+                    </Button>
+                  ) : (
+                    <Badge size="sm" color="gray" variant="light">
+                      Not verified
+                    </Badge>
+                  )}
+                </Group>
+              )}
+              {p.allergies.length > 0 && (
+                <Group gap={6}>
+                  <Text size="sm" c="dimmed">
+                    Allergies
+                  </Text>
+                  {p.allergies.map((a) => (
+                    <Badge key={a} color="red" variant="light">
+                      {a}
+                    </Badge>
+                  ))}
+                </Group>
+              )}
+              {item('Conditions', p.chronicConditions.join(', '))}
+              {item(
+                'Documents',
+                (p.documents ?? [])
+                  .filter((d) => d.kind !== 'photo')
+                  .map((d) => `${PATIENT_DOC_KIND_LABELS[d.kind]}: ${d.name}`)
+                  .join('; '),
+              )}
+            </Group>
+            {!!p.family?.length && (
+              <Group gap={6} data-testid="patient-family">
                 <Text size="sm" c="dimmed">
-                  Allergies
+                  Family
                 </Text>
-                {p.allergies.map((a) => (
-                  <Badge key={a} color="red" variant="light">
-                    {a}
+                {p.family.map((m) => (
+                  <Badge key={m.id} variant="light" color="blue" style={{ cursor: 'pointer' }} onClick={() => navigate(`/opd/patients/${m.id}`)}>
+                    {m.name} · {m.uhid}
                   </Badge>
                 ))}
               </Group>
             )}
-            {item('Conditions', p.chronicConditions.join(', '))}
-          </Group>
-        </Stack>
+          </Stack>
+        </Group>
       </Card>
       {depositing && <DepositAdvanceModal patientId={p.id} patientName={p.name} onClose={() => setDepositing(false)} />}
       {refunding && <RefundAdvanceModal patientId={p.id} patientName={p.name} advancePaise={advance?.advancePaise ?? 0} onClose={() => setRefunding(false)} />}
@@ -213,4 +252,9 @@ export function PatientDetailPage() {
       {viewing && <VisitDetailModal visit={viewing} onClose={() => setViewing(null)} />}
     </Stack>
   )
+}
+
+function PatientPhoto({ patientId, docId }: { patientId: string; docId: string }) {
+  const url = useObjectUrl(useDocumentBlob(patientId, docId))
+  return <Image src={url ?? undefined} alt="Patient photo" w={96} h={110} radius="md" fit="cover" bg="gray.1" />
 }

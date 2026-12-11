@@ -15,7 +15,7 @@ export function EditPatientPage() {
   if (!p) return <Loader />
 
   return (
-    <FormPage title={`Edit ${p.name} (${p.uhid})`} onBack={back} width={900}>
+    <FormPage title={`Edit ${p.name} (${p.uhid})`} onBack={back} width="100%">
       <PatientForm patient={p} onCancel={back} onSaved={back} onOpenExisting={(x) => navigate(`/opd/patients/${x.id}`)} />
     </FormPage>
   )

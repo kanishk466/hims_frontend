@@ -24,7 +24,7 @@ export function IdentifyEmergencyPatientPage() {
   if (!temp) return <Loader />
 
   return (
-    <FormPage title={`Identify emergency patient ${temp.uhid}`} onBack={back} width={900}>
+    <FormPage title={`Identify emergency patient ${temp.uhid}`} onBack={back} width="100%">
       <PatientForm
         patient={temp}
         onCancel={back}

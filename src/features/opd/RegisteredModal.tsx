@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Stack, Text, ThemeIcon } from '@mantine/core'
-import { IconCalendarPlus, IconCheck, IconId, IconUserCheck } from '@tabler/icons-react'
+import { IconCalendarPlus, IconCheck, IconId, IconUserCheck, IconUsersPlus } from '@tabler/icons-react'
 import { useNavigate } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import type { Patient } from '@/types/opd'
@@ -40,6 +40,11 @@ export function RegisteredModal({ patient, onClose }: { patient: Patient | null;
             <Can permission="opd.registration.print">
               <Button variant="default" leftSection={<IconId size={16} />} component="a" href={`/print/uhid/${patient.id}?autoprint=1`} target="_blank">
                 Print UHID card
+              </Button>
+            </Can>
+            <Can permission="opd.registration.create">
+              <Button variant="default" leftSection={<IconUsersPlus size={16} />} onClick={() => go(`/opd/registration?familyOf=${patient.id}`)}>
+                Register a family member (same mobile)
               </Button>
             </Can>
             <Button variant="subtle" color="gray" onClick={onClose}>

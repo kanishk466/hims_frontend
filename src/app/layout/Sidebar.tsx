@@ -1,7 +1,7 @@
 import { Badge, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
 import { IconExternalLink } from '@tabler/icons-react'
 import { NavLink as RouterNavLink } from 'react-router-dom'
-import { usePermissions } from '@/auth/useCan'
+import { useMenuPermissions } from '@/auth/activeRole'
 import { useApprovalsInbox } from '@/features/opd/queries'
 import { filterMenu, type MenuItem } from '../menu'
 import { READY_SCREENS } from '../screens'
@@ -34,7 +34,7 @@ function itemRightSection(item: MenuItem) {
 }
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const perms = usePermissions()
+  const perms = useMenuPermissions()
   const groups = filterMenu((p) => perms.has(p))
 
   return (

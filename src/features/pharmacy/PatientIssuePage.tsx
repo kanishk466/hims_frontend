@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { previewSale } from '@/api/pharmacy'
 import { PageHeader } from '@/components/PageHeader'
-import { useValueList } from '@/features/masters/queries'
+import { usePanels, useValueList } from '@/features/masters/queries'
 import { PaymentModal } from '@/features/opd/BillingPage'
 import { PatientBadge } from '@/features/opd/PatientBadge'
 import { PatientPicker } from '@/features/opd/PatientPicker'
@@ -35,7 +35,17 @@ interface Line {
 export function PatientIssuePage() {
   const [storeId, setStoreId] = useStoreChoice()
   const [mode, setMode] = useState<'patient' | 'walkIn'>('patient')
-  const [patient, setPatient] = useState<PatientBrief | null>(null)
+  const [patient, setPatientRaw] = useState<PatientBrief | null>(null)
+  // App modifications (11-Dec): a registered patient's own panel is the default payer.
+  const [payerId, setPayerId] = useState('cash')
+  const [approvalNo, setApprovalNo] = useState('')
+  const { data: panels } = usePanels()
+  const setPatient = (p: PatientBrief | null) => {
+    setPatientRaw(p)
+    setPayerId(p?.panelId && panels?.some((x) => x.id === p.panelId && x.active) ? p.panelId : 'cash')
+    setApprovalNo('')
+  }
+  const payerPanel = panels?.find((x) => x.id === payerId)
   const [walkIn, setWalkIn] = useState<WalkInInput>({ name: '' })
   const [prescribedBy, setPrescribedBy] = useState('')
   const [rxNoteId, setRxNoteId] = useState<string | null>(null)
@@ -53,7 +63,8 @@ export function PatientIssuePage() {
       ? {
           storeId,
           ...(mode === 'patient' ? { patientId: patient!.id } : { walkIn: { ...walkIn, name: walkIn.name.trim(), mobile: walkIn.mobile?.trim() || undefined } }),
-          payerId: 'cash',
+          payerId: mode === 'patient' ? payerId : 'cash',
+          ...(mode === 'patient' && payerId !== 'cash' && approvalNo.trim() ? { panelApprovalNo: approvalNo.trim() } : {}),
           prescribedBy: prescribedBy.trim() || undefined,
           prescriptionNoteId: rxNoteId ?? undefined,
           lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, ...(l.batchId ? { batchId: l.batchId } : {}) })),
@@ -148,6 +159,18 @@ export function PatientIssuePage() {
                         Change
                       </Button>
                     </Group>
+                    <Select
+                      label="Payer"
+                      data={[{ value: 'cash', label: 'Cash (self-pay)' }, ...(panels ?? []).filter((x) => x.active).map((x) => ({ value: x.id, label: x.name }))]}
+                      value={payerId}
+                      onChange={(v) => {
+                        setPayerId(v ?? 'cash')
+                        setApprovalNo('')
+                      }}
+                      allowDeselect={false}
+                      description={patient.panelId && payerId === patient.panelId ? 'The patient’s registered panel' : undefined}
+                    />
+                    {payerPanel?.requirements.priorApproval && <TextInput label="Approval no." required value={approvalNo} onChange={(e) => setApprovalNo(e.currentTarget.value)} />}
                     {patient.allergies.length > 0 && (
                       <Alert color="red" p="xs" icon={<IconAlertTriangle size={16} />}>
                         Allergies: {patient.allergies.join(', ')}

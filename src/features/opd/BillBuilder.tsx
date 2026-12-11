@@ -75,8 +75,13 @@ export function BillBuilder({ target, onCreated }: { target: BillTarget; onCreat
   const [dispatchMode, setDispatchMode] = useState<DispatchMode>('handOver')
   const [remarks, setRemarks] = useState('')
   // Direct bill only: who pays, department, doctor.
-  const [panelGroup, setPanelGroup] = useState<string>('cash')
-  const [panelId, setPanelId] = useState<string | null>(null)
+  // App modifications (11-Dec): the patient's registered panel is picked until the user changes it.
+  const ownPanel = target.kind === 'direct' && target.patient.panelId ? panels?.find((p) => p.id === target.patient.panelId && p.active) : undefined
+  const [panelChoice, setPanelChoice] = useState<{ group: string; id: string | null } | null>(null)
+  const panelGroup = panelChoice?.group ?? ownPanel?.type ?? 'cash'
+  const panelId = panelChoice ? panelChoice.id : (ownPanel?.id ?? null)
+  const setPanelGroup = (group: string) => setPanelChoice({ group, id: null })
+  const setPanelId = (id: string | null) => setPanelChoice({ group: panelGroup, id })
   const [approvalNo, setApprovalNo] = useState('')
   const [departmentId, setDepartmentId] = useState<string | null>(null)
   const [doctorId, setDoctorId] = useState<string>(SELF)
@@ -195,7 +200,6 @@ export function BillBuilder({ target, onCreated }: { target: BillTarget; onCreat
             value={panelGroup}
             onChange={(g) => {
               setPanelGroup(g ?? 'cash')
-              setPanelId(null)
               setApprovalNo('')
             }}
             allowDeselect={false}

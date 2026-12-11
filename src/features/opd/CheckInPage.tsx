@@ -139,7 +139,8 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
   const { data: categories } = useValueList('patientCategory')
   const checkIn = useCheckIn()
   const [doctorId, setDoctorId] = useState<string | null>(doctorFromLink)
-  const [payerId, setPayerId] = useState('cash')
+  // App modifications (11-Dec): the patient's own panel is the default payer.
+  const [payerId, setPayerId] = useState(patient.panelId || 'cash')
   const [category, setCategory] = useState(patient.category)
   const [visitType, setVisitType] = useState<string | undefined>(undefined)
   const [docs, setDocs] = useState<string[]>([])
@@ -198,7 +199,8 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
           <Grid.Col span={{ base: 12, sm: 7 }}>
             <Select
               label="Payer"
-              data={[{ value: 'cash', label: 'Cash (self-pay)' }, ...(panels ?? []).map((p) => ({ value: p.id, label: p.name }))]}
+              data={[{ value: 'cash', label: 'Cash (self-pay)' }, ...(panels ?? []).filter((p) => p.active || p.id === payerId).map((p) => ({ value: p.id, label: p.name }))]}
+              description={patient.panelId && payerId === patient.panelId ? 'The patient’s registered panel' : undefined}
               value={payerId}
               onChange={(v) => {
                 setPayerId(v ?? 'cash')

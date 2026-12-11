@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { ACTION_LABELS, ACTIONS, PERMISSION_CATALOGUE, type Permission } from '@/auth/permissions'
 import { useSession } from '@/auth/queries'
+import { useMenuPermissions } from '@/auth/activeRole'
 import { usePermissions } from '@/auth/useCan'
 import { filterMenu } from '@/app/menu'
 import { PageHeader } from '@/components/PageHeader'
@@ -16,11 +17,12 @@ import { useAutoStartTour } from '@/features/tour/useAutoStartTour'
 export function DashboardPage() {
   const { data: session } = useSession()
   const perms = usePermissions()
+  const menuPerms = useMenuPermissions()
   const now = useNow()
   useAutoStartTour()
   if (!session) return null
 
-  const shortcuts = filterMenu((p) => perms.has(p))
+  const shortcuts = filterMenu((p) => menuPerms.has(p))
     .flatMap((g) => g.items)
     .filter((i) => i.key !== 'dashboard')
 

@@ -40,7 +40,8 @@ export const PERMISSION_CATALOGUE = [
     label: 'OPD',
     platformOnly: false,
     screens: [
-      { key: 'registration', label: 'Patient registration', actions: ['view', 'create', 'edit', 'print'] },
+      // approve (11-Dec): may allow a registration that matches an existing patient.
+      { key: 'registration', label: 'Patient registration', actions: ['view', 'create', 'edit', 'print', 'approve'] },
       { key: 'appointments', label: 'Appointments', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'checkin', label: 'Check-in & tokens', actions: ['view', 'create', 'cancel', 'print'] },
       { key: 'queue', label: 'Doctor queue', actions: ['view', 'edit'] },
@@ -113,6 +114,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'panels', label: 'Panels (TPA / corporate)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'drugs', label: 'Items (drugs & consumables)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'suppliers', label: 'Suppliers', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'beds', label: 'Room master (wards, rooms, beds)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],

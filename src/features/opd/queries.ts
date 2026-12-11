@@ -22,9 +22,9 @@ import {
   type DirectBillDraft,
 } from '@/api/billing'
 import { addAddendum, cancelOrder, completeConsultation, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
-import { confirmTemporaryPatient, getEmergencyContext, mergeTemporaryPatient, recordMlc, registerEmergency } from '@/api/emergency'
+import { admitKnownPatient, changeCasualtyBed, changeCasualtyPayer, closeCasualty, confirmTemporaryPatient, getEmergencyContext, listCasualty, mergeTemporaryPatient, recordMlc, registerEmergency, type CasualtyFilters } from '@/api/emergency'
 import { depositAdvance, getAdvanceBalance, getPatientAccount, getStatementView, refundAdvance, settle } from '@/api/ledger'
-import { createPatient, getPatient, searchPatients, updatePatient, verifyAbha } from '@/api/patients'
+import { captureBiometric, createPatient, getPatient, removePatientDocument, searchPatients, searchRegistered, updatePatient, uploadPatientDocument, verifyAbha, type RegisteredFilters } from '@/api/patients'
 import { getReceiptPrintView, searchReceipts, type ReceiptSearchFilters } from '@/api/receipts'
 import { getVitals, saveVitals } from '@/api/vitals'
 import { sendMessage, type SendMessageInput } from '@/api/messages'
@@ -46,10 +46,10 @@ import {
   type VisitQuery,
   type VisitSearch,
 } from '@/api/visits'
-import type { AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CancelBillInput, CheckInInput, CreditNoteInput, DebitNoteInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, SettleInput, VitalsInput } from '@/types/opd'
+import type { AdmitKnownInput, CasualtyOutcome, PatientDocument, AdvanceDepositInput, AdvanceRefundInput, AppointmentInput, CancelBillInput, CheckInInput, CreditNoteInput, DebitNoteInput, EmergencyInput, NoteContent, PatientInput, PayLaterInput, PaymentInput, ReferralInput, SettleInput, VitalsInput } from '@/types/opd'
 
 /** Every OPD change can affect lists on other screens: refresh the OPD queries together. */
-const OPD_KEYS = ['pharmacy', 'visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account', 'approvals', 'receipts']
+const OPD_KEYS = ['casualty', 'beds', 'registered', 'pharmacy', 'visits', 'visit', 'billing', 'bills', 'consultation', 'vitals', 'appointments', 'slots', 'patients', 'patient', 'tv', 'checkInPreview', 'emergency', 'dayEnd', 'reports', 'account', 'approvals', 'receipts']
 function useOpdRefresh() {
   const qc = useQueryClient()
   return () => {
@@ -69,6 +69,12 @@ export const useAllPatients = (enabled = true) => useQuery({ queryKey: ['patient
 export const usePatient = (id: string | null | undefined) => useQuery({ queryKey: ['patient', id], queryFn: () => getPatient(id!), enabled: !!id })
 export const useSavePatient = () => useOpdMutation(({ id, input }: { id?: string; input: PatientInput }) => (id ? updatePatient(id, input) : createPatient(input)))
 export const useVerifyAbha = () => useOpdMutation((id: string) => verifyAbha(id))
+/* App modifications (11-Dec) */
+export const useRegisteredPatients = (f: RegisteredFilters, enabled = true) => useQuery({ queryKey: ['registered', f], queryFn: () => searchRegistered(f), placeholderData: keepPreviousData, enabled })
+export const useUploadPatientDocument = () =>
+  useOpdMutation(({ id, kind, file, name }: { id: string; kind: PatientDocument['kind']; file: Blob; name?: string }) => uploadPatientDocument(id, kind, file, name))
+export const useRemovePatientDocument = () => useOpdMutation(({ id, docId }: { id: string; docId: string }) => removePatientDocument(id, docId))
+export const useCaptureBiometric = () => useOpdMutation((id: string) => captureBiometric(id))
 /** Simulated SMS/WhatsApp send: no list refresh needed (nothing else changes). */
 export const useSendMessage = () => useMutation({ mutationFn: (input: SendMessageInput) => sendMessage(input) })
 
@@ -188,5 +194,10 @@ export const usePrescriptionView = (visitId: string | undefined) => useQuery({ q
 export const useEmergencyContext = () => useQuery({ queryKey: ['emergency'], queryFn: getEmergencyContext, refetchInterval: 15_000 })
 export const useRegisterEmergency = () => useOpdMutation((input: EmergencyInput) => registerEmergency(input))
 export const useRecordMlc = () => useOpdMutation(({ visitId, mlc }: { visitId: string; mlc: { policeStation: string; mlcNo: string; officerName?: string } }) => recordMlc(visitId, mlc))
-export const useMergeTemporaryPatient = () => useOpdMutation(({ tempId, targetId }: { tempId: string; targetId: string }) => mergeTemporaryPatient(tempId, targetId))
+export const useMergeTemporaryPatient = () => useOpdMutation(({ tempId, targetId, payerId }: { tempId: string; targetId: string; payerId?: string }) => mergeTemporaryPatient(tempId, targetId, payerId))
+export const useAdmitKnown = () => useOpdMutation((input: AdmitKnownInput) => admitKnownPatient(input))
+export const useCasualtyList = (f: CasualtyFilters) => useQuery({ queryKey: ['casualty', f], queryFn: () => listCasualty(f), placeholderData: keepPreviousData, refetchInterval: 60_000 })
+export const useCloseCasualty = () => useOpdMutation(({ id, outcome, note }: { id: string; outcome: CasualtyOutcome; note?: string }) => closeCasualty(id, outcome, note))
+export const useChangeCasualtyBed = () => useOpdMutation(({ id, bedId }: { id: string; bedId: string | null }) => changeCasualtyBed(id, bedId))
+export const useChangeCasualtyPayer = () => useOpdMutation(({ id, payerId }: { id: string; payerId: string }) => changeCasualtyPayer(id, payerId))
 export const useConfirmTemporaryPatient = () => useOpdMutation(({ id, input }: { id: string; input: PatientInput }) => confirmTemporaryPatient(id, input))

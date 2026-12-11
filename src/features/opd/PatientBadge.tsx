@@ -26,6 +26,11 @@ export function PatientBadge({ patient, size = 'sm' }: { patient: PatientBrief; 
             · {patient.mobile}
           </Text>
         )}
+        {patient.panelId && patient.panelName && (
+          <Badge size="xs" color="indigo" variant="light">
+            Panel: {patient.panelName}
+          </Badge>
+        )}
         {patient.allergies.length > 0 && (
           <Badge size="xs" color="red" variant="light" leftSection={<IconAlertTriangle size={10} />}>
             Allergy: {patient.allergies.join(', ')}

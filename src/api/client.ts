@@ -79,8 +79,7 @@ export { DB_STORAGE_KEY as DB_STORAGE_KEY_PUBLIC } from '@/mock/db'
  * relative /api/v1. Local development talks to the API on its own port. VITE_API_BASE_URL
  * overrides either default.
  */
-export const API_BASE_URL: string =
-  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:3000/api/v1' : '/api/v1')
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:3000/api/v1' : '/api/v1')
 
 /**
  * Renews the bearer token from the refresh cookie. Registered by the session store, so this file
@@ -125,7 +124,9 @@ async function isSessionEnded(res: Response): Promise<boolean> {
 
 export async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
   const headers: Record<string, string> = {}
-  if (options.body !== undefined) headers['content-type'] = 'application/json'
+  // A FormData body (file upload) sets its own multipart content type.
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body !== undefined && !isForm) headers['content-type'] = 'application/json'
   const token = getAuthToken()
   if (token) headers['authorization'] = `Bearer ${token}`
   const viewAs = getViewAs()
@@ -138,7 +139,7 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
       headers,
       // Sends the HttpOnly refresh cookie (same-origin in production; cross-origin in local dev).
       credentials: 'include',
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     })
   } catch {
     throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.')
@@ -166,4 +167,28 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     throw new ApiError(res.status, body.code ?? 'unknown', body.message ?? 'Something went wrong. Please try again.', body.fieldErrors, body.details)
   }
   return data as T
+}
+
+/** A file the API serves (a patient's photo or document), as a Blob, with the same auth as request(). */
+export async function requestBlob(path: string, retried = false): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getAuthToken()
+  if (token) headers['authorization'] = `Bearer ${token}`
+  const viewAs = getViewAs()
+  if (viewAs) headers['x-view-as'] = viewAs
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, { headers, credentials: 'include' })
+  } catch {
+    throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.')
+  }
+  if (res.status === 401 && !retried && (await isSessionEnded(res))) {
+    const renewed = await renewSession()
+    if (renewed) return requestBlob(path, true)
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string }
+    throw new ApiError(res.status, body.code ?? 'unknown', body.message ?? 'Could not open the file.')
+  }
+  return res.blob()
 }

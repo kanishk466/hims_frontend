@@ -29,6 +29,12 @@ export function brief(db: DbShape, p: Patient): PatientBrief {
     allergies: p.allergies,
     lastVisitDate: last?.date,
     temporary: p.temporary,
+    salutation: p.salutation ?? null,
+    panelId: p.panelId ?? null,
+    panelCardNo: p.panelCardNo ?? null,
+    panelName: p.panelId ? (db.panels.find((x) => x.id === p.panelId)?.name ?? null) : null,
+    photoDocId: p.photoDocId ?? null,
+    registeredAt: p.createdAt,
   }
 }
 

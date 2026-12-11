@@ -72,6 +72,30 @@
     "action": "view"
   },
   {
+    "code": "masters.beds.cancel",
+    "module": "masters",
+    "screen": "beds",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.beds.create",
+    "module": "masters",
+    "screen": "beds",
+    "action": "create"
+  },
+  {
+    "code": "masters.beds.edit",
+    "module": "masters",
+    "screen": "beds",
+    "action": "edit"
+  },
+  {
+    "code": "masters.beds.view",
+    "module": "masters",
+    "screen": "beds",
+    "action": "view"
+  },
+  {
     "code": "masters.departments.cancel",
     "module": "masters",
     "screen": "departments",
@@ -556,6 +580,12 @@
     "module": "opd",
     "screen": "queue",
     "action": "view"
+  },
+  {
+    "code": "opd.registration.approve",
+    "module": "opd",
+    "screen": "registration",
+    "action": "approve"
   },
   {
     "code": "opd.registration.create",

@@ -76,13 +76,60 @@ export const patientInputSchema = z
     category: z.string().min(1),
     allergies: z.array(z.string()),
     chronicConditions: z.array(z.string()),
-    /** Confirm creating although possible duplicates were shown. */
+    /** Confirm creating although possible duplicates were shown (needs opd.registration.approve). */
     confirmNotDuplicate: z.boolean().optional(),
+    /** A supervisor's PIN allowing a registration that matches an existing patient. */
+    supervisorOverride: supervisorPinSchema.optional(),
+    // ---- App modifications (11-Dec) ----
+    isInternational: z.boolean().optional(),
+    passportNo: optionalText,
+    country: optionalText,
+    permanentAddress: optionalText,
+    emergencyName: optionalText,
+    emergencyMobile: optionalMobile,
+    emergencyAddress: optionalText,
+    /** The patient's own panel (default payer); null = cash. */
+    panelId: z.string().optional().nullable(),
+    panelCardNo: optionalText,
+    /** Registering a family member of this patient. */
+    familyOf: z.string().optional(),
   })
   .refine((p) => p.dob <= new Date().toISOString().slice(0, 10), { path: ['dob'], message: 'Date of birth cannot be in the future' })
+  .refine((p) => !p.isInternational || !!p.passportNo, { path: ['passportNo'], message: 'Enter the passport number' })
+  .refine((p) => !p.isInternational || !!p.country, { path: ['country'], message: 'Choose the country' })
+  .refine((p) => !p.panelCardNo || !!p.panelId, { path: ['panelId'], message: 'Choose the panel for this card number' })
 export type PatientInput = z.infer<typeof patientInputSchema>
 
-export interface Patient extends Omit<PatientInput, 'confirmNotDuplicate'> {
+export interface PatientDocument {
+  id: string
+  patientId: string
+  kind: 'photo' | 'idProof' | 'report' | 'insurance' | 'consent' | 'other'
+  name: string
+  mimeType: string
+  sizeBytes: number
+  active: boolean
+  uploadedById: string
+  uploadedByName: string
+  uploadedAt: IsoDateTime
+}
+
+export const PATIENT_DOC_KIND_LABELS: Record<PatientDocument['kind'], string> = {
+  photo: 'Photo',
+  idProof: 'ID proof',
+  report: 'Report',
+  insurance: 'Insurance / panel card',
+  consent: 'Consent',
+  other: 'Other',
+}
+
+export interface Patient extends Omit<PatientInput, 'confirmNotDuplicate' | 'supervisorOverride' | 'familyOf'> {
+  /** Photo (a patient_documents row); null = none. */
+  photoDocId?: string | null
+  /** SIMULATED biometric capture. */
+  biometricCapturedAt?: IsoDateTime | null
+  biometricRef?: string | null
+  /** Members of one family share the first member's id. */
+  familyId?: string | null
   id: string
   clinicId: string
   uhid: string
@@ -112,6 +159,13 @@ export interface PatientBrief {
   allergies: string[]
   lastVisitDate?: string
   temporary?: boolean
+  salutation?: string | null
+  panelId?: string | null
+  panelCardNo?: string | null
+  /** The patient's own panel, by name (search results). */
+  panelName?: string | null
+  photoDocId?: string | null
+  registeredAt?: IsoDateTime
 }
 
 /* ---------- Appointment ---------- */
@@ -124,7 +178,10 @@ export const appointmentGuestSchema = z.object({
   name: z.string().trim().min(2, 'Enter the name').max(100),
   gender: z.enum(['M', 'F', 'O'], { error: 'Choose gender' }),
   ageYears: z.number().int().min(0).max(120).nullable().optional(),
-  mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'),
+  mobile: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'),
 })
 export type AppointmentGuest = z.infer<typeof appointmentGuestSchema>
 
@@ -285,7 +342,12 @@ export interface VisitSuggestion {
 
 /* ---------- Vitals ---------- */
 
-const num = (min: number, max: number, label: string) => z.number({ error: `Enter ${label}` }).min(min, `${label} looks wrong`).max(max, `${label} looks wrong`).optional()
+const num = (min: number, max: number, label: string) =>
+  z
+    .number({ error: `Enter ${label}` })
+    .min(min, `${label} looks wrong`)
+    .max(max, `${label} looks wrong`)
+    .optional()
 
 /** Doctor Module doc, Physical Examination: the readings that are not plain numbers. Labels: src/lib/opd/vitalsExtra.ts. */
 export const MUAC_BANDS = ['red', 'yellow', 'green'] as const
@@ -304,7 +366,10 @@ export const vitalsExtraSchema = z.object({
   highRiskSigns: z.array(z.enum(HIGH_RISK_SIGNS)).optional(),
   alcohol: z.boolean().optional(),
   smoking: z.boolean().optional(),
-  lmp: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date').optional(),
+  lmp: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date')
+    .optional(),
   lmpUnknown: z.boolean().optional(),
   pregnant: z.enum(['yes', 'no']).optional(),
   pregnancyBasis: z.enum(['reported', 'tested']).optional(),
@@ -766,9 +831,7 @@ export type AdvanceRefundInput = z.infer<typeof advanceRefundInputSchema>
  *  out of the per-bill allocation amounts. */
 export const settleInputSchema = z
   .object({
-    allocations: z
-      .array(z.object({ billId: z.string(), amountPaise: z.number().int().positive('Enter an amount') }))
-      .min(1, 'Pick at least one bill'),
+    allocations: z.array(z.object({ billId: z.string(), amountPaise: z.number().int().positive('Enter an amount') })).min(1, 'Pick at least one bill'),
     lines: z
       .array(
         z.object({
@@ -862,8 +925,13 @@ export const emergencyInputSchema = z
     /** Attendant's mobile, if any. */
     mobile: optionalMobile,
     broughtBy: optionalText,
+    /** App modifications (11-Dec): full address the patient was brought from. */
+    broughtFrom: optionalText,
     complaint: optionalText,
     doctorId: z.string().min(1, 'Choose the duty doctor'),
+    /** "cash" (default when absent) or a panel id. */
+    payerId: z.string().optional(),
+    bedId: z.string().optional().nullable(),
     isMlc: z.boolean(),
     policeStation: optionalText,
     mlcNo: optionalText,
@@ -872,3 +940,74 @@ export const emergencyInputSchema = z
   .refine((v) => !v.isMlc || !!v.policeStation, { path: ['policeStation'], message: 'Enter the police station' })
   .refine((v) => !v.isMlc || !!v.mlcNo, { path: ['mlcNo'], message: 'Enter the MLC number' })
 export type EmergencyInput = z.infer<typeof emergencyInputSchema>
+
+/** App modifications (11-Dec): admit a registered patient to casualty. */
+export const admitKnownSchema = z
+  .object({
+    patientId: z.string().min(1, 'Choose the patient'),
+    doctorId: z.string().min(1, 'Choose the duty doctor'),
+    payerId: z.string().min(1),
+    bedId: z.string().optional().nullable(),
+    broughtBy: optionalText,
+    broughtFrom: optionalText,
+    complaint: optionalText,
+    isMlc: z.boolean(),
+    policeStation: optionalText,
+    mlcNo: optionalText,
+    officerName: optionalText,
+  })
+  .refine((v) => !v.isMlc || !!v.policeStation, { path: ['policeStation'], message: 'Enter the police station' })
+  .refine((v) => !v.isMlc || !!v.mlcNo, { path: ['mlcNo'], message: 'Enter the MLC number' })
+export type AdmitKnownInput = z.infer<typeof admitKnownSchema>
+
+export const CASUALTY_OUTCOMES = ['discharged', 'shifted', 'referred', 'lama', 'expired'] as const
+export type CasualtyOutcome = (typeof CASUALTY_OUTCOMES)[number]
+export const CASUALTY_OUTCOME_LABELS: Record<CasualtyOutcome, string> = {
+  discharged: 'Discharged home',
+  shifted: 'Shifted (ward / ICU / OT)',
+  referred: 'Referred to another hospital',
+  lama: 'Left against medical advice',
+  expired: 'Expired',
+}
+
+export interface BedOption {
+  id: string
+  label: string
+  wardId: string
+  wardName: string
+  roomName: string
+  roomNo: string
+  bedNo: string
+  casualtyWard: boolean
+  /** EMG number of the admission on it; null = free. */
+  occupiedByEmgNo: string | null
+}
+
+export interface CasualtyRow {
+  id: string
+  emgNo: string
+  visitId: string
+  patientId: string
+  uhid: string
+  patientName: string
+  mobile: string
+  temporary: boolean
+  admittedAt: IsoDateTime
+  doctorId: string
+  doctorName: string
+  admittedByName: string
+  payerId: string
+  payerName: string
+  bedId: string | null
+  bedLabel: string | null
+  broughtBy: string | null
+  broughtFrom: string | null
+  complaint: string | null
+  mlc: boolean
+  outcome: CasualtyOutcome | null
+  outcomeLabel: string | null
+  outcomeNote: string | null
+  closedAt: IsoDateTime | null
+  closedByName: string | null
+  tatMinutes: number
+}

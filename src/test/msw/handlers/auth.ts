@@ -295,7 +295,7 @@ export const authHandlers: HttpHandler[] = [
           plan: clinic.plan,
           setupComplete: !!clinic.setupCompletedAt || computeSetupProgress(ctx.db, clinic.id).complete,
         },
-        roles: roles.map((r) => ({ id: r.id, name: r.name })),
+        roles: roles.filter((r) => r.active).map((r) => ({ id: r.id, name: r.name, permissions: r.permissions.filter((p) => ctx.permissions.has(p)).sort() })),
         permissions: [...ctx.permissions].sort(),
         preview: ctx.previewOf ? { realUser: { id: ctx.user.id, name: ctx.user.name } } : null,
       }

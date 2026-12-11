@@ -16,7 +16,7 @@ export function GuestArrivalModal({ booking, onClose }: { booking: Booking; onCl
   const navigate = useNavigate()
   const g = booking.guest
   return (
-    <Modal opened onClose={onClose} title={`Register ${booking.patient.name} to confirm the booking`} size="xl">
+    <Modal opened onClose={onClose} title={`Register ${booking.patient.name} to confirm the booking`} size="95%">
       <Alert variant="light" mb="md">
         This booking was made without registration. Check the details, add anything missing and save: the patient then goes to check-in for this appointment.
       </Alert>
