@@ -28,7 +28,9 @@ export function SalesPage() {
   const canPay = useCan('opd.billing.create')
   const canCancel = useCan('opd.billing.cancel')
   const needle = q.trim().toLowerCase()
-  const rows = (data ?? []).filter((r) => !needle || r.billNo.toLowerCase().includes(needle) || r.patientName.toLowerCase().includes(needle) || (r.uhid ?? '').toLowerCase().includes(needle) || (r.mobile ?? '').includes(needle))
+  const rows = (data ?? []).filter(
+    (r) => !needle || r.billNo.toLowerCase().includes(needle) || r.patientName.toLowerCase().includes(needle) || (r.uhid ?? '').toLowerCase().includes(needle) || (r.mobile ?? '').includes(needle),
+  )
   const live = rows.filter((r) => r.status !== 'cancelled')
   const sum = (k: 'netPaise' | 'paidPaise' | 'balancePaise' | 'returnedPaise') => live.reduce((s, r) => s + r[k], 0)
 
@@ -42,7 +44,7 @@ export function SalesPage() {
             <TextInput label="Search" placeholder="Bill, name, UHID or mobile" leftSection={<IconSearch size={16} />} value={q} onChange={(e) => setQ(e.currentTarget.value)} w={260} />
           </Group>
           <Text size="sm" c="dimmed">
-            {live.length} bills · net {formatINR(sum('netPaise') - sum('returnedPaise'))} · due {formatINR(sum('balancePaise'))}
+            {live.length} bills · net {formatINR(sum('netPaise'))} · due {formatINR(sum('balancePaise'))}
           </Text>
         </Group>
         <Table.ScrollContainer minWidth={1000}>
@@ -53,7 +55,7 @@ export function SalesPage() {
                 <Table.Th>Date</Table.Th>
                 <Table.Th>Customer</Table.Th>
                 <Table.Th>Items</Table.Th>
-                <Table.Th ta="right">Net</Table.Th>
+                <Table.Th ta="right">Net (after returns)</Table.Th>
                 <Table.Th ta="right">Returned</Table.Th>
                 <Table.Th ta="right">Paid</Table.Th>
                 <Table.Th ta="right">Balance</Table.Th>

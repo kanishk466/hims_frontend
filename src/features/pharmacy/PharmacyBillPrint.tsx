@@ -30,7 +30,22 @@ export function PharmacyBillPrint() {
       {b && lh && (
         <div style={{ position: 'relative' }}>
           {b.status === 'cancelled' && (
-            <div style={{ position: 'absolute', top: '40%', left: 0, right: 0, textAlign: 'center', transform: 'rotate(-18deg)', fontSize: 40, fontWeight: 800, color: 'rgba(200,0,0,0.25)', pointerEvents: 'none' }}>CANCELLED</div>
+            <div
+              style={{
+                position: 'absolute',
+                top: '40%',
+                left: 0,
+                right: 0,
+                textAlign: 'center',
+                transform: 'rotate(-18deg)',
+                fontSize: 40,
+                fontWeight: 800,
+                color: 'rgba(200,0,0,0.25)',
+                pointerEvents: 'none',
+              }}
+            >
+              CANCELLED
+            </div>
           )}
           <Letterhead c={lh} compact={thermal} />
           {thermal && <hr />}

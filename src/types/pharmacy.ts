@@ -106,7 +106,7 @@ export interface PrescriptionForSale {
   signedAt: IsoDateTime
   doctorName: string
   dispensedAt: IsoDateTime | null
-  items: { itemId: string; name: string; generic: string; dose: string; frequency: string; duration: string; prescribedQty: number | null; inStock: number; mrpPaise: number | null }[]
+  items: { key?: string; itemId: string; name: string; generic: string; dose: string; frequency: string; duration: string; prescribedQty: number | null; inStock: number; mrpPaise: number | null }[]
 }
 
 export interface StockEntryLineInput {

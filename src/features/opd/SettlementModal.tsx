@@ -99,14 +99,7 @@ export function SettlementModal({ patientId, patientName, bills, onClose }: { pa
                 <Table.Td ff="monospace">{b.billNo}</Table.Td>
                 <Table.Td className="num">{formatINR(b.balance)}</Table.Td>
                 <Table.Td className="num">
-                  {b.billId in selected && (
-                    <MoneyInput
-                      value={selected[b.billId]}
-                      onChange={(v) => setSelected((s) => ({ ...s, [b.billId]: Math.min(v ?? 0, b.balance) }))}
-                      w={120}
-                      size="xs"
-                    />
-                  )}
+                  {b.billId in selected && <MoneyInput value={selected[b.billId]} onChange={(v) => setSelected((s) => ({ ...s, [b.billId]: Math.min(v ?? 0, b.balance) }))} w={120} size="xs" />}
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -135,7 +128,10 @@ export function SettlementModal({ patientId, patientName, bills, onClose }: { pa
               <TextInput
                 label={i === 0 || needsRef(r.mode) ? 'Reference (UTR / approval code)' : undefined}
                 value={r.reference}
-                onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, reference: e.currentTarget.value } : x)))}
+                onChange={(e) => {
+                  const reference = e.currentTarget.value
+                  setRows((rs) => rs.map((x, j) => (j === i ? { ...x, reference } : x)))
+                }}
                 style={{ flex: 1 }}
                 withAsterisk
               />
@@ -167,12 +163,7 @@ export function SettlementModal({ patientId, patientName, bills, onClose }: { pa
           <Button
             onClick={submit}
             loading={settleMut.isPending}
-            disabled={
-              Object.keys(selected).length === 0 ||
-              entered !== required ||
-              entered === 0 ||
-              rows.some((r) => r.amountPaise > 0 && needsRef(r.mode) && !r.reference)
-            }
+            disabled={Object.keys(selected).length === 0 || entered !== required || entered === 0 || rows.some((r) => r.amountPaise > 0 && needsRef(r.mode) && !r.reference)}
           >
             Settle {formatINR(allocationsTotal)}
           </Button>

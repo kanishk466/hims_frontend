@@ -87,7 +87,7 @@ export function PatientIssuePage() {
     setLines((ls) => {
       const next = [...ls]
       for (const it of rx.items) {
-        if (it.inStock <= 0 || next.some((l) => l.itemId === it.itemId)) continue
+        if (!it.itemId || it.inStock <= 0 || next.some((l) => l.itemId === it.itemId)) continue
         next.push({ itemId: it.itemId, name: it.name, unit: '', qty: Math.min(it.prescribedQty ?? 1, it.inStock), batchId: null, available: it.inStock })
       }
       return next
@@ -111,7 +111,11 @@ export function PatientIssuePage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Patient issue" subtitle="Sell to a registered patient or a walk-in customer. Earliest-expiring batches are used unless you pick one." actions={<StoreSelect value={storeId} onChange={setStoreId} />} />
+      <PageHeader
+        title="Patient issue"
+        subtitle="Sell to a registered patient or a walk-in customer. Earliest-expiring batches are used unless you pick one."
+        actions={<StoreSelect value={storeId} onChange={setStoreId} />}
+      />
       <Grid gap="md">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Card withBorder radius="md">
@@ -166,7 +170,14 @@ export function PatientIssuePage() {
                   </Group>
                   <TextInput label="Customer name" withAsterisk value={walkIn.name} onChange={(e) => setWalkIn({ ...walkIn, name: e.currentTarget.value })} />
                   <Group grow>
-                    <NumberInput label="Age" min={0} max={130} allowDecimal={false} value={walkIn.ageYears ?? ''} onChange={(v) => setWalkIn({ ...walkIn, ageYears: typeof v === 'number' ? v : undefined })} />
+                    <NumberInput
+                      label="Age"
+                      min={0}
+                      max={130}
+                      allowDecimal={false}
+                      value={walkIn.ageYears ?? ''}
+                      onChange={(v) => setWalkIn({ ...walkIn, ageYears: typeof v === 'number' ? v : undefined })}
+                    />
                     <Select
                       label="Gender"
                       data={[
@@ -400,8 +411,8 @@ function PrescriptionsModal({ patientId, storeId, onUse, onClose }: { patientId:
             </Group>
             <Table fz="sm" verticalSpacing={4}>
               <Table.Tbody>
-                {rx.items.map((it) => (
-                  <Table.Tr key={it.itemId}>
+                {rx.items.map((it, i) => (
+                  <Table.Tr key={it.key ?? i}>
                     <Table.Td>
                       <Text size="sm">{it.name}</Text>
                       <Text size="xs" c="dimmed">

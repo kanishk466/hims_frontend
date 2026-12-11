@@ -233,7 +233,10 @@ function VitalsFormInner({ visit, existing, onSaved }: { visit: VisitRow; existi
             label="Notes"
             placeholder="e.g. Patient anxious, BP repeated after 5 minutes"
             value={v.notes ?? ''}
-            onChange={(e) => setV((s) => ({ ...s, notes: e.currentTarget.value }))}
+            onChange={(e) => {
+              const notes = e.currentTarget.value
+              setV((s) => ({ ...s, notes }))
+            }}
             readOnly={!canEdit}
           />
           <TriageInput value={v.extra?.triage} extra={v.extra ?? undefined} readOnly={!canEdit} onChange={(triage) => setV((s) => ({ ...s, extra: { ...(s.extra ?? {}), triage } }))} />

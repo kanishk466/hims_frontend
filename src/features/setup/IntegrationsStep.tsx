@@ -37,7 +37,12 @@ export function IntegrationsStep({ onNext }: { onNext: () => void }) {
   if (!settings) return <Loader />
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(true) }}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit(true)
+      }}
+    >
       <Stack gap="md">
         <Group gap="xs">
           <Title order={3} fz="h4">
@@ -134,7 +139,10 @@ function MessageTemplatesEditor({ canEdit }: { canEdit: boolean }) {
             label={MESSAGE_EVENT_LABELS[k]}
             description={`Placeholders: ${MESSAGE_PLACEHOLDERS[k].map((p) => `{${p}}`).join(', ')}`}
             value={value(k)}
-            onChange={(e) => setEdited((x) => ({ ...x, [k]: e.currentTarget.value }))}
+            onChange={(e) => {
+              const v = e.currentTarget.value
+              setEdited((x) => ({ ...x, [k]: v }))
+            }}
             autosize
             minRows={2}
             maxLength={400}
@@ -151,7 +159,13 @@ function MessageTemplatesEditor({ canEdit }: { canEdit: boolean }) {
               onClick={() =>
                 save.mutate(
                   { billReceipt: value('billReceipt'), appointmentReminder: value('appointmentReminder') },
-                  { onSuccess: () => { notifySaved('Message templates saved.'); setEdited({}) }, onError: (e) => showApiError(e) },
+                  {
+                    onSuccess: () => {
+                      notifySaved('Message templates saved.')
+                      setEdited({})
+                    },
+                    onError: (e) => showApiError(e),
+                  },
                 )
               }
             >

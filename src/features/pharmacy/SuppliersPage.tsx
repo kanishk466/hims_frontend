@@ -18,7 +18,8 @@ export function SuppliersPage() {
   const canEdit = useCan('masters.suppliers.edit')
   const canCancel = useCan('masters.suppliers.cancel')
   const toggle = (s: Supplier) => {
-    const run = () => save.mutate({ id: s.id, input: { name: s.name, active: !s.active } }, { onSuccess: () => notifySaved(`${s.name} ${s.active ? 'deactivated' : 'reactivated'}.`), onError: (e) => showApiError(e) })
+    const run = () =>
+      save.mutate({ id: s.id, input: { name: s.name, active: !s.active } }, { onSuccess: () => notifySaved(`${s.name} ${s.active ? 'deactivated' : 'reactivated'}.`), onError: (e) => showApiError(e) })
     if (s.active) confirmDeactivate(s.name, 'It will no longer be offered on stock entries.', run)
     else run()
   }
@@ -102,7 +103,13 @@ export function SuppliersPage() {
 
 function SupplierModal({ supplier, onClose }: { supplier: Supplier | null; onClose: () => void }) {
   const save = useSaveSupplier()
-  const [v, setV] = useState<SupplierInput>({ name: supplier?.name ?? '', gstin: supplier?.gstin ?? '', drugLicenseNo: supplier?.drugLicenseNo ?? '', phone: supplier?.phone ?? '', address: supplier?.address ?? '' })
+  const [v, setV] = useState<SupplierInput>({
+    name: supplier?.name ?? '',
+    gstin: supplier?.gstin ?? '',
+    drugLicenseNo: supplier?.drugLicenseNo ?? '',
+    phone: supplier?.phone ?? '',
+    address: supplier?.address ?? '',
+  })
   const gstinOk = !v.gstin || /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v.gstin)
   return (
     <Modal opened onClose={onClose} title={supplier ? `Edit ${supplier.name}` : 'Add supplier'}>
@@ -123,7 +130,16 @@ function SupplierModal({ supplier, onClose }: { supplier: Supplier | null; onClo
             loading={save.isPending}
             onClick={() => {
               const clean = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x])) as SupplierInput
-              save.mutate({ id: supplier?.id, input: clean }, { onSuccess: (s) => { notifySaved(`${s.name} saved.`); onClose() }, onError: (e) => showApiError(e) })
+              save.mutate(
+                { id: supplier?.id, input: clean },
+                {
+                  onSuccess: (s) => {
+                    notifySaved(`${s.name} saved.`)
+                    onClose()
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
             }}
           >
             Save
@@ -152,7 +168,13 @@ export function GenericsPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              create.mutate(name.trim(), { onSuccess: (g) => { notifySaved(`${g.name} added.`); setName('') }, onError: (err) => showApiError(err) })
+              create.mutate(name.trim(), {
+                onSuccess: (g) => {
+                  notifySaved(`${g.name} added.`)
+                  setName('')
+                },
+                onError: (err) => showApiError(err),
+              })
             }}
           >
             <Group align="flex-end">
@@ -179,10 +201,22 @@ export function GenericsPage() {
                 <Table.Td w={220} ta="right">
                   {canEdit && (
                     <Group gap={4} justify="flex-end">
-                      <Button size="compact-xs" variant="subtle" onClick={() => { setEditing(g); setEditName(g.name) }}>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        onClick={() => {
+                          setEditing(g)
+                          setEditName(g.name)
+                        }}
+                      >
                         Rename
                       </Button>
-                      <Button size="compact-xs" variant="subtle" color={g.active ? 'red' : undefined} onClick={() => update.mutate({ id: g.id, body: { active: !g.active } }, { onError: (e) => showApiError(e) })}>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        color={g.active ? 'red' : undefined}
+                        onClick={() => update.mutate({ id: g.id, body: { active: !g.active } }, { onError: (e) => showApiError(e) })}
+                      >
                         {g.active ? 'Deactivate' : 'Reactivate'}
                       </Button>
                     </Group>
@@ -201,7 +235,18 @@ export function GenericsPage() {
               <Button
                 disabled={editName.trim().length < 2}
                 loading={update.isPending}
-                onClick={() => update.mutate({ id: editing.id, body: { name: editName.trim() } }, { onSuccess: () => { notifySaved('Renamed.'); setEditing(null) }, onError: (e) => showApiError(e) })}
+                onClick={() =>
+                  update.mutate(
+                    { id: editing.id, body: { name: editName.trim() } },
+                    {
+                      onSuccess: () => {
+                        notifySaved('Renamed.')
+                        setEditing(null)
+                      },
+                      onError: (e) => showApiError(e),
+                    },
+                  )
+                }
               >
                 Save
               </Button>

@@ -101,7 +101,14 @@ export function StockPage() {
               {rows.map((r) => (
                 <Table.Tr key={r.itemId}>
                   <Table.Td>
-                    <Checkbox aria-label={`Select ${r.name}`} checked={picked.includes(r.itemId)} onChange={(e) => setPicked((p) => (e.currentTarget.checked ? [...p, r.itemId] : p.filter((x) => x !== r.itemId)))} />
+                    <Checkbox
+                      aria-label={`Select ${r.name}`}
+                      checked={picked.includes(r.itemId)}
+                      onChange={(e) => {
+                        const on = e.currentTarget.checked
+                        setPicked((p) => (on ? [...p, r.itemId] : p.filter((x) => x !== r.itemId)))
+                      }}
+                    />
                   </Table.Td>
                   <Table.Td onClick={() => setItem(r)} style={{ cursor: 'pointer' }}>
                     <Text size="sm" fw={600} c="blue">
@@ -115,11 +122,27 @@ export function StockPage() {
                   <Table.Td ta="right">
                     {r.qty} {r.unit}
                   </Table.Td>
-                  <Table.Td ta="right">{r.expiredQty ? <Text c="red" size="sm">{r.expiredQty}</Text> : ''}</Table.Td>
+                  <Table.Td ta="right">
+                    {r.expiredQty ? (
+                      <Text c="red" size="sm">
+                        {r.expiredQty}
+                      </Text>
+                    ) : (
+                      ''
+                    )}
+                  </Table.Td>
                   <Table.Td>{r.nearestExpiry && <ExpiryText expiry={r.nearestExpiry} today={today} />}</Table.Td>
                   <Table.Td ta="right">{r.mrpPaise ? formatINR(r.mrpPaise) : ''}</Table.Td>
                   <Table.Td ta="right">{formatINR(r.costValuePaise)}</Table.Td>
-                  <Table.Td>{r.minLevel || r.reorderLevel || r.maxLevel ? `${r.minLevel} / ${r.reorderLevel} / ${r.maxLevel}` : <Text size="xs" c="dimmed">not set</Text>}</Table.Td>
+                  <Table.Td>
+                    {r.minLevel || r.reorderLevel || r.maxLevel ? (
+                      `${r.minLevel} / ${r.reorderLevel} / ${r.maxLevel}`
+                    ) : (
+                      <Text size="xs" c="dimmed">
+                        not set
+                      </Text>
+                    )}
+                  </Table.Td>
                   <Table.Td>
                     <StockStatusBadge status={r.status} />
                   </Table.Td>
@@ -129,7 +152,15 @@ export function StockPage() {
           </Table>
         </Table.ScrollContainer>
       </Card>
-      {levelsOpen && <LevelsModal itemIds={picked} onClose={(done) => { setLevelsOpen(false); if (done) setPicked([]) }} />}
+      {levelsOpen && (
+        <LevelsModal
+          itemIds={picked}
+          onClose={(done) => {
+            setLevelsOpen(false)
+            if (done) setPicked([])
+          }}
+        />
+      )}
       {reorderOpen && <ReorderModal storeId={storeId} onClose={() => setReorderOpen(false)} />}
       <Drawer opened={!!item} onClose={() => setItem(null)} position="right" size="xl" title={item ? `${item.name} — batches` : ''}>
         {item && storeId && <BatchesPanel storeId={storeId} item={item} />}
@@ -171,7 +202,16 @@ function LevelsModal({ itemIds, onClose }: { itemIds: string[]; onClose: (done: 
             loading={save.isPending}
             disabled={Object.values(v).every((x) => x === undefined)}
             onClick={() =>
-              save.mutate({ itemIds, ...v }, { onSuccess: (r) => { notifySaved(`Levels set for ${r.updated} item${r.updated === 1 ? '' : 's'}.`); onClose(true) }, onError: (e) => showApiError(e) })
+              save.mutate(
+                { itemIds, ...v },
+                {
+                  onSuccess: (r) => {
+                    notifySaved(`Levels set for ${r.updated} item${r.updated === 1 ? '' : 's'}.`)
+                    onClose(true)
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
             }
           >
             Save
@@ -267,7 +307,13 @@ function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
                     <ActionIcon variant="subtle" aria-label={`Correct count of ${b.batchNo}`} title="Correct count" onClick={() => setAdjust({ batch: b, kind: 'adjust' })}>
                       <IconAdjustments size={16} />
                     </ActionIcon>
-                    <ActionIcon variant="subtle" color="red" aria-label={`Return ${b.batchNo} to supplier`} title="Return to supplier / write off" onClick={() => setAdjust({ batch: b, kind: 'supplierReturn' })}>
+                    <ActionIcon
+                      variant="subtle"
+                      color="red"
+                      aria-label={`Return ${b.batchNo} to supplier`}
+                      title="Return to supplier / write off"
+                      onClick={() => setAdjust({ batch: b, kind: 'supplierReturn' })}
+                    >
                       <IconTruckReturn size={16} />
                     </ActionIcon>
                   </Group>
@@ -302,7 +348,18 @@ function RenewExpiryModal({ batch, onClose }: { batch: BatchRow; onClose: () => 
           <Button
             disabled={!expiry || reason.trim().length < 3}
             loading={save.isPending}
-            onClick={() => save.mutate({ batchId: batch.id, expiry: expiry!, reason: reason.trim() }, { onSuccess: () => { notifySaved(`Batch ${batch.batchNo} now expires ${formatDay(expiry!)}.`); onClose() }, onError: (e) => showApiError(e) })}
+            onClick={() =>
+              save.mutate(
+                { batchId: batch.id, expiry: expiry!, reason: reason.trim() },
+                {
+                  onSuccess: () => {
+                    notifySaved(`Batch ${batch.batchNo} now expires ${formatDay(expiry!)}.`)
+                    onClose()
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
+            }
           >
             Save
           </Button>
@@ -335,7 +392,13 @@ function AdjustModal({ storeId, batch, kind, unit, onClose }: { storeId: string;
             {delta} {unit}
           </Badge>
         )}
-        <TextInput label="Reason" withAsterisk value={reason} onChange={(e) => setReason(e.currentTarget.value)} placeholder={kind === 'adjust' ? 'e.g. Physical count, breakage' : 'e.g. Expired, damaged in transit'} />
+        <TextInput
+          label="Reason"
+          withAsterisk
+          value={reason}
+          onChange={(e) => setReason(e.currentTarget.value)}
+          placeholder={kind === 'adjust' ? 'e.g. Physical count, breakage' : 'e.g. Expired, damaged in transit'}
+        />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
@@ -347,7 +410,13 @@ function AdjustModal({ storeId, batch, kind, unit, onClose }: { storeId: string;
             onClick={() =>
               save.mutate(
                 { kind, storeId, reason: reason.trim(), lines: [{ batchId: batch.id, qty: delta }] },
-                { onSuccess: (r) => { notifySaved(`${r.docNo} saved.`); onClose() }, onError: (e) => showApiError(e) },
+                {
+                  onSuccess: (r) => {
+                    notifySaved(`${r.docNo} saved.`)
+                    onClose()
+                  },
+                  onError: (e) => showApiError(e),
+                },
               )
             }
           >

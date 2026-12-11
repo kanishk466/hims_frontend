@@ -11,7 +11,19 @@ describe('Pharmacy screens', () => {
   it('shows the Pharmacy menu group to an admin', async () => {
     await loginAs('admin')
     renderRoute('/pharmacy/stock')
-    for (const label of ['Patient issue', 'View sales', 'Returns', 'Stock entry', 'Stock & tools', 'Requisitions', 'Issue to department', 'Consume items', 'Pharmacy reports', 'Suppliers', 'Generics']) {
+    for (const label of [
+      'Patient issue',
+      'View sales',
+      'Returns',
+      'Stock entry',
+      'Stock & tools',
+      'Requisitions',
+      'Issue to department',
+      'Consume items',
+      'Pharmacy reports',
+      'Suppliers',
+      'Generics',
+    ]) {
       expect(await screen.findByRole('link', { name: new RegExp(label) })).toBeInTheDocument()
     }
   })

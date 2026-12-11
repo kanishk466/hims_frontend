@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, todayIST } from '@/lib/dates'
 import type { Requisition } from '@/types/pharmacy'
+import { NewDeptReturn } from './DeptIssuePage'
 import { useCancelRequisition, useCreateRequisition, useDecideRequisition, useRequisitions } from './queries'
 import { itemLabel, useStoreChoice } from './lib'
 import { DateRange, ItemSearch, LocationSelect, RequisitionStatusBadge, StoreSelect } from './shared'
@@ -21,6 +22,7 @@ export function RequisitionsPage() {
           <Tabs.Tab value="list">Requisitions</Tabs.Tab>
           <Can permission="pharmacy.requisitions.create">
             <Tabs.Tab value="new">New requisition</Tabs.Tab>
+            <Tabs.Tab value="return">Return to pharmacy</Tabs.Tab>
           </Can>
         </Tabs.List>
         <Tabs.Panel value="list" pt="md">
@@ -28,6 +30,9 @@ export function RequisitionsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="new" pt="md">
           <NewRequisition />
+        </Tabs.Panel>
+        <Tabs.Panel value="return" pt="md">
+          <NewDeptReturn />
         </Tabs.Panel>
       </Tabs>
     </Stack>
@@ -88,13 +93,31 @@ function NewRequisition() {
               {lines.map((l, i) => (
                 <Table.Tr key={l.itemId}>
                   <Table.Td>
-                    {l.name} <Text span size="xs" c="dimmed">({l.unit})</Text>
+                    {l.name}{' '}
+                    <Text span size="xs" c="dimmed">
+                      ({l.unit})
+                    </Text>
                   </Table.Td>
                   <Table.Td>
-                    <NumberInput size="xs" min={1} allowDecimal={false} value={l.qty} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: typeof v === 'number' ? v : 0 } : x)))} aria-label={`Quantity of ${l.name}`} />
+                    <NumberInput
+                      size="xs"
+                      min={1}
+                      allowDecimal={false}
+                      value={l.qty}
+                      onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: typeof v === 'number' ? v : 0 } : x)))}
+                      aria-label={`Quantity of ${l.name}`}
+                    />
                   </Table.Td>
                   <Table.Td>
-                    <TextInput size="xs" value={l.remarks} onChange={(e) => { const v = e.currentTarget.value; setLines((ls) => ls.map((x, j) => (j === i ? { ...x, remarks: v } : x))) }} aria-label={`Remarks for ${l.name}`} />
+                    <TextInput
+                      size="xs"
+                      value={l.remarks}
+                      onChange={(e) => {
+                        const v = e.currentTarget.value
+                        setLines((ls) => ls.map((x, j) => (j === i ? { ...x, remarks: v } : x)))
+                      }}
+                      aria-label={`Remarks for ${l.name}`}
+                    />
                   </Table.Td>
                   <Table.Td>
                     <ActionIcon variant="subtle" color="red" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove ${l.name}`}>
@@ -112,8 +135,22 @@ function NewRequisition() {
               loading={create.isPending}
               onClick={() =>
                 create.mutate(
-                  { departmentId: departmentId!, storeId: storeId!, priority, ...(narration.trim() ? { narration: narration.trim() } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, ...(l.remarks.trim() ? { remarks: l.remarks.trim() } : {}) })) },
-                  { onSuccess: (r) => { setSaved(r); setLines([]); setNarration(''); notifySaved(`${r.reqNo} raised.`) }, onError: (e) => showApiError(e) },
+                  {
+                    departmentId: departmentId!,
+                    storeId: storeId!,
+                    priority,
+                    ...(narration.trim() ? { narration: narration.trim() } : {}),
+                    lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, ...(l.remarks.trim() ? { remarks: l.remarks.trim() } : {}) })),
+                  },
+                  {
+                    onSuccess: (r) => {
+                      setSaved(r)
+                      setLines([])
+                      setNarration('')
+                      notifySaved(`${r.reqNo} raised.`)
+                    },
+                    onError: (e) => showApiError(e),
+                  },
                 )
               }
             >
@@ -262,7 +299,13 @@ function DecideModal({ req, onClose }: { req: Requisition; onClose: () => void }
   const run = (approve: boolean) =>
     decide.mutate(
       { id: req.id, approve, ...(note.trim() ? { note: note.trim() } : {}), lines: approve ? req.lines.map((l) => ({ itemId: l.itemId, approvedQty: qty[l.itemId] ?? 0 })) : [] },
-      { onSuccess: () => { notifySaved(`${req.reqNo} ${approve ? 'approved' : 'rejected'}.`); onClose() }, onError: (e) => showApiError(e) },
+      {
+        onSuccess: () => {
+          notifySaved(`${req.reqNo} ${approve ? 'approved' : 'rejected'}.`)
+          onClose()
+        },
+        onError: (e) => showApiError(e),
+      },
     )
   return (
     <Modal opened onClose={onClose} title={`${req.reqNo} · ${req.departmentName}`} size="lg">
@@ -290,7 +333,15 @@ function DecideModal({ req, onClose }: { req: Requisition; onClose: () => void }
                   {l.requestedQty} {l.unit}
                 </Table.Td>
                 <Table.Td>
-                  <NumberInput size="xs" min={0} max={l.requestedQty} allowDecimal={false} value={qty[l.itemId] ?? ''} onChange={(v) => setQty((q) => ({ ...q, [l.itemId]: typeof v === 'number' ? Math.min(l.requestedQty, v) : undefined }))} aria-label={`Approved quantity of ${l.name}`} />
+                  <NumberInput
+                    size="xs"
+                    min={0}
+                    max={l.requestedQty}
+                    allowDecimal={false}
+                    value={qty[l.itemId] ?? ''}
+                    onChange={(v) => setQty((q) => ({ ...q, [l.itemId]: typeof v === 'number' ? Math.min(l.requestedQty, v) : undefined }))}
+                    aria-label={`Approved quantity of ${l.name}`}
+                  />
                 </Table.Td>
               </Table.Tr>
             ))}

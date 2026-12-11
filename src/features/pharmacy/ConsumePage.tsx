@@ -26,7 +26,15 @@ export function ConsumePage() {
       <Card withBorder radius="md">
         <Stack>
           <Group align="flex-end">
-            <LocationSelect label="Department" withAsterisk value={storeId} onChange={(v) => { setStoreId(v); setLines([]) }} />
+            <LocationSelect
+              label="Department"
+              withAsterisk
+              value={storeId}
+              onChange={(v) => {
+                setStoreId(v)
+                setLines([])
+              }}
+            />
             {storeId && (
               <Select
                 label="Add item"
@@ -68,7 +76,15 @@ export function ConsumePage() {
                     {l.max} {l.unit}
                   </Table.Td>
                   <Table.Td>
-                    <NumberInput size="xs" min={1} max={l.max} allowDecimal={false} value={l.qty} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: Math.min(l.max, typeof v === 'number' ? v : 0) } : x)))} aria-label={`Used quantity of ${l.name}`} />
+                    <NumberInput
+                      size="xs"
+                      min={1}
+                      max={l.max}
+                      allowDecimal={false}
+                      value={l.qty}
+                      onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: Math.min(l.max, typeof v === 'number' ? v : 0) } : x)))}
+                      aria-label={`Used quantity of ${l.name}`}
+                    />
                   </Table.Td>
                   <Table.Td>
                     <ActionIcon variant="subtle" color="red" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label={`Remove ${l.name}`}>
@@ -87,7 +103,15 @@ export function ConsumePage() {
               onClick={() =>
                 save.mutate(
                   { storeId: storeId!, ...(note.trim() ? { note: note.trim() } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty })) },
-                  { onSuccess: (r) => { setDone(r.docNo); setLines([]); setNote(''); notifySaved(`${r.docNo} saved.`) }, onError: (e) => showApiError(e) },
+                  {
+                    onSuccess: (r) => {
+                      setDone(r.docNo)
+                      setLines([])
+                      setNote('')
+                      notifySaved(`${r.docNo} saved.`)
+                    },
+                    onError: (e) => showApiError(e),
+                  },
                 )
               }
             >

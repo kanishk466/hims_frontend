@@ -92,7 +92,15 @@ function IssueModal({ req, onClose }: { req: Requisition; onClose: () => void })
                   </Table.Td>
                   <Table.Td c={inStock(l.itemId) < left(l) ? 'orange' : undefined}>{inStock(l.itemId)}</Table.Td>
                   <Table.Td>
-                    <NumberInput size="xs" min={0} max={left(l)} allowDecimal={false} value={l.itemId in qty ? (qty[l.itemId] ?? '') : valueOf(l)} onChange={(v) => setQty((q) => ({ ...q, [l.itemId]: typeof v === 'number' ? Math.min(left(l), v) : undefined }))} aria-label={`Issue quantity of ${l.name}`} />
+                    <NumberInput
+                      size="xs"
+                      min={0}
+                      max={left(l)}
+                      allowDecimal={false}
+                      value={l.itemId in qty ? (qty[l.itemId] ?? '') : valueOf(l)}
+                      onChange={(v) => setQty((q) => ({ ...q, [l.itemId]: typeof v === 'number' ? Math.min(left(l), v) : undefined }))}
+                      aria-label={`Issue quantity of ${l.name}`}
+                    />
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -108,7 +116,18 @@ function IssueModal({ req, onClose }: { req: Requisition; onClose: () => void })
           <Button
             disabled={lines.every((l) => l.qty === 0)}
             loading={issue.isPending}
-            onClick={() => issue.mutate({ id: req.id, lines: lines.filter((l) => l.qty > 0) }, { onSuccess: (r) => { notifySaved(`${r.reqNo}: ${r.status === 'issued' ? 'issued in full' : 'issued in part'}.`); onClose() }, onError: (e) => showApiError(e) })}
+            onClick={() =>
+              issue.mutate(
+                { id: req.id, lines: lines.filter((l) => l.qty > 0) },
+                {
+                  onSuccess: (r) => {
+                    notifySaved(`${r.reqNo}: ${r.status === 'issued' ? 'issued in full' : 'issued in part'}.`)
+                    onClose()
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
+            }
           >
             Issue
           </Button>
@@ -118,7 +137,8 @@ function IssueModal({ req, onClose }: { req: Requisition; onClose: () => void })
   )
 }
 
-function NewDeptReturn() {
+/** A department sends unused items back (used from both the pharmacy and the department side). */
+export function NewDeptReturn() {
   const [storeId, setStoreId] = useStoreChoice()
   const [departmentId, setDepartmentId] = useState<string | null>(null)
   const { data: stock } = useStock({ storeId: departmentId })
@@ -138,7 +158,16 @@ function NewDeptReturn() {
       <Card withBorder radius="md">
         <Stack>
           <Group align="flex-end">
-            <LocationSelect label="Returning department" value={departmentId} onChange={(v) => { setDepartmentId(v); setLines([]); setItemId(null) }} onlyDepartments />
+            <LocationSelect
+              label="Returning department"
+              value={departmentId}
+              onChange={(v) => {
+                setDepartmentId(v)
+                setLines([])
+                setItemId(null)
+              }}
+              onlyDepartments
+            />
             <StoreSelect label="Back to store" value={storeId} onChange={setStoreId} />
           </Group>
           {departmentId && (
@@ -182,7 +211,15 @@ function NewDeptReturn() {
                   <Table.Tr key={l.batchId}>
                     <Table.Td>{l.label}</Table.Td>
                     <Table.Td>
-                      <NumberInput size="xs" min={0} max={l.max} allowDecimal={false} value={l.qty} onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: Math.min(l.max, typeof v === 'number' ? v : 0) } : x)))} aria-label={`Return quantity of ${l.label}`} />
+                      <NumberInput
+                        size="xs"
+                        min={0}
+                        max={l.max}
+                        allowDecimal={false}
+                        value={l.qty}
+                        onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: Math.min(l.max, typeof v === 'number' ? v : 0) } : x)))}
+                        aria-label={`Return quantity of ${l.label}`}
+                      />
                     </Table.Td>
                   </Table.Tr>
                 ))}
@@ -198,7 +235,15 @@ function NewDeptReturn() {
               onClick={() =>
                 save.mutate(
                   { departmentId: departmentId!, storeId: storeId!, reason: reason.trim(), lines: lines.filter((l) => l.qty > 0).map((l) => ({ batchId: l.batchId, qty: l.qty })) },
-                  { onSuccess: (r) => { setDone(r.docNo); setLines([]); setReason(''); notifySaved(`${r.docNo} saved.`) }, onError: (e) => showApiError(e) },
+                  {
+                    onSuccess: (r) => {
+                      setDone(r.docNo)
+                      setLines([])
+                      setReason('')
+                      notifySaved(`${r.docNo} saved.`)
+                    },
+                    onError: (e) => showApiError(e),
+                  },
                 )
               }
             >

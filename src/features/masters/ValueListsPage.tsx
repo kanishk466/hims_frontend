@@ -125,7 +125,14 @@ function ListEditor({ type }: { type: ValueListType }) {
                       <ActionIcon size="sm" variant="subtle" color="gray" disabled={i === 0} onClick={() => move.mutate({ id: item.id, direction: 'up' })} aria-label={`Move ${item.label} up`}>
                         <IconArrowUp size={14} />
                       </ActionIcon>
-                      <ActionIcon size="sm" variant="subtle" color="gray" disabled={i === activeRows.length - 1} onClick={() => move.mutate({ id: item.id, direction: 'down' })} aria-label={`Move ${item.label} down`}>
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
+                        color="gray"
+                        disabled={i === activeRows.length - 1}
+                        onClick={() => move.mutate({ id: item.id, direction: 'down' })}
+                        aria-label={`Move ${item.label} down`}
+                      >
                         <IconArrowDown size={14} />
                       </ActionIcon>
                     </Group>
@@ -176,7 +183,12 @@ function ListEditor({ type }: { type: ValueListType }) {
                       </ActionIcon>
                     )}
                     {!item.active && canEdit && (
-                      <ActionIcon variant="subtle" color="teal" aria-label={`Reactivate ${item.label}`} onClick={() => setActive.mutate({ id: item.id, active: true }, { onError: (e) => showApiError(e) })}>
+                      <ActionIcon
+                        variant="subtle"
+                        color="teal"
+                        aria-label={`Reactivate ${item.label}`}
+                        onClick={() => setActive.mutate({ id: item.id, active: true }, { onError: (e) => showApiError(e) })}
+                      >
                         <IconRestore size={16} />
                       </ActionIcon>
                     )}
@@ -204,7 +216,12 @@ function ItemModal({ type, item, onClose }: { type: ValueListType; item: ValueLi
   const [meta, setMeta] = useState<ValueListItem['meta']>(item?.meta ?? {})
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  const autoCode = (l: string) => l.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20)
+  const autoCode = (l: string) =>
+    l
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 20)
   const submit = () => {
     const next: Record<string, string> = {}
     if (!label.trim()) next.label = 'Enter the label'
@@ -261,11 +278,34 @@ function ItemModal({ type, item, onClose }: { type: ValueListType; item: ValueLi
           />
           {type.fields.map((f) =>
             f.type === 'number' ? (
-              <NumberInput key={f.key} label={f.label} suffix={f.suffix ? ` ${f.suffix}` : undefined} min={0} allowDecimal={false} value={Number(meta[f.key] ?? 0)} onChange={(v) => setMeta((m) => ({ ...m, [f.key]: Number(v) || 0 }))} />
+              <NumberInput
+                key={f.key}
+                label={f.label}
+                suffix={f.suffix ? ` ${f.suffix}` : undefined}
+                min={0}
+                allowDecimal={false}
+                value={Number(meta[f.key] ?? 0)}
+                onChange={(v) => setMeta((m) => ({ ...m, [f.key]: Number(v) || 0 }))}
+              />
             ) : f.type === 'boolean' ? (
-              <Switch key={f.key} label={f.label} checked={!!meta[f.key]} onChange={(e) => setMeta((m) => ({ ...m, [f.key]: e.currentTarget.checked }))} />
+              <Switch
+                key={f.key}
+                label={f.label}
+                checked={!!meta[f.key]}
+                onChange={(e) => {
+                  const on = e.currentTarget.checked
+                  setMeta((m) => ({ ...m, [f.key]: on }))
+                }}
+              />
             ) : (
-              <Select key={f.key} label={f.label} data={f.options} allowDeselect={false} value={String(meta[f.key] ?? f.options[0]?.value)} onChange={(v) => setMeta((m) => ({ ...m, [f.key]: v ?? '' }))} />
+              <Select
+                key={f.key}
+                label={f.label}
+                data={f.options}
+                allowDeselect={false}
+                value={String(meta[f.key] ?? f.options[0]?.value)}
+                onChange={(v) => setMeta((m) => ({ ...m, [f.key]: v ?? '' }))}
+              />
             ),
           )}
           <Group justify="flex-end">

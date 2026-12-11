@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { exportReport } from '@/features/reports/excel'
 import { ReportBody } from '@/features/reports/ReportViewPage'
 import { showApiError } from '@/lib/apiErrors'
-import { usePharmacyReport, usePharmacyReports } from './queries'
+import { usePharmacyReport, usePharmacyReports, useStores } from './queries'
 import { asReport, itemLabel, queryFromParams } from './lib'
 import { DateRange, ItemSearch, LocationSelect, StoreSelect } from './shared'
 
@@ -18,7 +18,10 @@ export function PharmacyReportsPage() {
   const [params, setParams] = useSearchParams()
   const key = params.get('report')
   const info = reports?.find((r) => r.key === key)
-  const q = queryFromParams(params)
+  const { data: stores } = useStores()
+  const parsed = queryFromParams(params)
+  // A per-store report (stock, bin card, expiry…) starts on the first store, never "all stores" mixed.
+  const q = info?.needs?.includes('store') && !parsed.storeId && stores?.[0] ? { ...parsed, storeId: stores[0].id } : parsed
   const [itemName, setItemName] = useState<string | null>(null)
   const needsItem = info?.needs?.includes('item')
   const { data: r, error, isFetching } = usePharmacyReport(key, q, !!info && (!needsItem || !!q.itemId))
@@ -52,7 +55,9 @@ export function PharmacyReportsPage() {
       </Stack>
     )
 
-  const printUrl = `/print/pharmacy-report/${info.key}?${params.toString()}`
+  const printParams = new URLSearchParams(params)
+  if (q.storeId) printParams.set('store', q.storeId)
+  const printUrl = `/print/pharmacy-report/${info.key}?${printParams.toString()}`
   return (
     <Stack gap="md">
       <PageHeader
@@ -89,9 +94,11 @@ export function PharmacyReportsPage() {
       <Card withBorder radius="md" p="sm">
         <Group gap="sm" align="flex-end" wrap="wrap">
           <DateRange from={q.from} to={q.to} onChange={({ from, to }) => set({ from, to })} />
-          <StoreSelect label="Store" value={q.storeId ?? null} onChange={(v) => set({ store: v })} clearable={!info.needs?.includes('store')} placeholder="All stores" allowDeselect />
+          <StoreSelect label="Store" value={q.storeId ?? null} onChange={(v) => set({ store: v })} clearable={!info.needs?.includes('store')} placeholder="All stores" allowDeselect={!info.needs?.includes('store')} />
           {info.needs?.includes('department') && <LocationSelect label="Department" clearable placeholder="All departments" value={q.departmentId ?? null} onChange={(v) => set({ dept: v })} />}
-          {info.needs?.includes('days') && <NumberInput label="Expiring within (days)" w={170} min={1} max={730} value={q.days ?? 90} onChange={(v) => set({ days: typeof v === 'number' ? String(v) : null })} />}
+          {info.needs?.includes('days') && (
+            <NumberInput label="Expiring within (days)" w={170} min={1} max={730} value={q.days ?? 90} onChange={(v) => set({ days: typeof v === 'number' ? String(v) : null })} />
+          )}
           {needsItem && (
             <ItemSearch
               label={itemName ? `Item: ${itemName}` : 'Item'}

@@ -15,14 +15,25 @@ export function StoreSelect({ value, onChange, ...rest }: { value: string | null
 }
 
 /** Departments (and stores) that can hold stock. `exclude` hides e.g. the issuing store. */
-export function LocationSelect({ value, onChange, exclude, onlyDepartments, ...rest }: { value: string | null; onChange: (id: string | null) => void; exclude?: string | null; onlyDepartments?: boolean } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
+export function LocationSelect({
+  value,
+  onChange,
+  exclude,
+  onlyDepartments,
+  ...rest
+}: { value: string | null; onChange: (id: string | null) => void; exclude?: string | null; onlyDepartments?: boolean } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
   const { data } = useLocations()
   const rows = (data ?? []).filter((l) => l.id !== exclude && (!onlyDepartments || l.type !== 'pharmacy'))
   return <Select label="Department" searchable data={rows.map((l) => ({ value: l.id, label: l.name }))} value={value} onChange={onChange} w={240} {...rest} />
 }
 
 /** Search the item master (any type). Reports the picked item with its unit. */
-export function ItemSearch({ onPick, label = 'Add item', placeholder = 'Type 2+ letters of the name, generic or code', ...rest }: { onPick: (d: Drug) => void; label?: string; placeholder?: string } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
+export function ItemSearch({
+  onPick,
+  label = 'Add item',
+  placeholder = 'Type 2+ letters of the name, generic or code',
+  ...rest
+}: { onPick: (d: Drug) => void; label?: string; placeholder?: string } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
   const [q, setQ] = useState('')
   const [debounced] = useDebouncedValue(q, 200)
   const { data } = useDrugs({ q: debounced, pageSize: 20 })
@@ -88,8 +99,26 @@ export function DateRange({ from, to, onChange }: { from: string; to: string; on
   const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : null)
   return (
     <Group gap="xs" align="flex-end" wrap="nowrap">
-      <DatePickerInput label="From" value={from} onChange={(v) => { const d = day(v); if (d) onChange({ from: d, to: d > to ? d : to }) }} valueFormat="DD MMM YYYY" w={150} />
-      <DatePickerInput label="To" value={to} onChange={(v) => { const d = day(v); if (d) onChange({ from: d < from ? d : from, to: d }) }} valueFormat="DD MMM YYYY" w={150} />
+      <DatePickerInput
+        label="From"
+        value={from}
+        onChange={(v) => {
+          const d = day(v)
+          if (d) onChange({ from: d, to: d > to ? d : to })
+        }}
+        valueFormat="DD MMM YYYY"
+        w={150}
+      />
+      <DatePickerInput
+        label="To"
+        value={to}
+        onChange={(v) => {
+          const d = day(v)
+          if (d) onChange({ from: d < from ? d : from, to: d })
+        }}
+        valueFormat="DD MMM YYYY"
+        w={150}
+      />
     </Group>
   )
 }

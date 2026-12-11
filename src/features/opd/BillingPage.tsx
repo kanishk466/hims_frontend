@@ -23,7 +23,21 @@ import { useIntegrationSettings } from '../setup/queries'
 import { BillBuilder } from './BillBuilder'
 import { patientAgeSex } from './format'
 import { PatientBadge } from './PatientBadge'
-import { useAdvanceBalance, useAllPatients, useBillingContext, useBillingSettings, useBills, useCancelBill, useDecideDiscount, usePatient, usePatientSearch, usePayLater, useSendMessage, useTakePayment, useVisits } from './queries'
+import {
+  useAdvanceBalance,
+  useAllPatients,
+  useBillingContext,
+  useBillingSettings,
+  useBills,
+  useCancelBill,
+  useDecideDiscount,
+  usePatient,
+  usePatientSearch,
+  usePayLater,
+  useSendMessage,
+  useTakePayment,
+  useVisits,
+} from './queries'
 import { NeedsAnotherApprover, SelfApprovalInput } from './SelfApprovalInput'
 import { AccountStrip } from './AccountStrip'
 import { CreditNoteModal, DebitNoteModal } from './CreditDebitNoteModal'
@@ -84,7 +98,11 @@ export function BillingPage() {
           {visitId ? (
             <BillingPanel key={visitId} visitId={visitId} payBillId={payBillId} />
           ) : patientId ? (
-            <DirectBillPanel key={patientId} patientId={patientId} onCreated={(b) => setParams({ visit: b.visitId, ...(b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? { pay: b.id } : {}) })} />
+            <DirectBillPanel
+              key={patientId}
+              patientId={patientId}
+              onCreated={(b) => setParams({ visit: b.visitId, ...(b.status === 'unpaid' && b.discount?.status !== 'pending' && b.patientNetPaise > 0 ? { pay: b.id } : {}) })}
+            />
           ) : (
             <Card withBorder radius="md" py="xl">
               <Text c="dimmed" ta="center">
@@ -278,7 +296,13 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
           ? bills?.rows
               .filter((b) => matchesText(q, b.patientName, b.uhid, b.billNo))
               .map((b) => (
-                <UnstyledButton key={b.id} onClick={() => onSelect(b.visitId)} px="sm" py={8} style={{ borderTop: '1px solid var(--app-divider)', background: selected === b.visitId ? 'var(--mantine-primary-color-light)' : undefined }}>
+                <UnstyledButton
+                  key={b.id}
+                  onClick={() => onSelect(b.visitId)}
+                  px="sm"
+                  py={8}
+                  style={{ borderTop: '1px solid var(--app-divider)', background: selected === b.visitId ? 'var(--mantine-primary-color-light)' : undefined }}
+                >
                   <Group justify="space-between" wrap="nowrap">
                     <div>
                       <Text size="sm" fw={500}>
@@ -298,7 +322,13 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
                 </UnstyledButton>
               ))
           : rows.map((v) => (
-              <UnstyledButton key={v.id} onClick={() => onSelect(v.id)} px="sm" py={8} style={{ borderTop: '1px solid var(--app-divider)', background: selected === v.id ? 'var(--mantine-primary-color-light)' : undefined }}>
+              <UnstyledButton
+                key={v.id}
+                onClick={() => onSelect(v.id)}
+                px="sm"
+                py={8}
+                style={{ borderTop: '1px solid var(--app-divider)', background: selected === v.id ? 'var(--mantine-primary-color-light)' : undefined }}
+              >
                 <Group justify="space-between" wrap="nowrap">
                   <Group gap="sm" wrap="nowrap">
                     <Text fw={700} w={26} ta="right">
@@ -423,7 +453,8 @@ function BillingPanel({ visitId, payBillId }: { visitId: string; payBillId: stri
           )}
           {b.creditApproval && (
             <Text size="xs" c="orange.8">
-              {formatINR(b.creditApproval.amountPaise)} {b.creditApproval.kind === 'payLater' ? 'deferred' : 'kept outstanding'} · {b.creditApproval.reason} · approved by {b.creditApproval.approvedByName}
+              {formatINR(b.creditApproval.amountPaise)} {b.creditApproval.kind === 'payLater' ? 'deferred' : 'kept outstanding'} · {b.creditApproval.reason} · approved by{' '}
+              {b.creditApproval.approvedByName}
             </Text>
           )}
         </Card>
@@ -500,10 +531,9 @@ function BillMenu({ bill, onCancel, onSendReceipt, onCredit, onDebit }: { bill: 
 
 function SendReceiptModal({ bill, onClose }: { bill: BillView; onClose: () => void }) {
   const { data: integrations } = useIntegrationSettings()
-  const options = [
-    integrations?.smsEnabled ? { value: 'sms', label: 'SMS' } : null,
-    integrations?.whatsappEnabled ? { value: 'whatsapp', label: 'WhatsApp' } : null,
-  ].filter((x): x is { value: string; label: string } => !!x)
+  const options = [integrations?.smsEnabled ? { value: 'sms', label: 'SMS' } : null, integrations?.whatsappEnabled ? { value: 'whatsapp', label: 'WhatsApp' } : null].filter(
+    (x): x is { value: string; label: string } => !!x,
+  )
   const [channel, setChannel] = useState<string | null>(options[0]?.value ?? null)
   const [sent, setSent] = useState<SendMessageResult | null>(null)
   const send = useSendMessage()
@@ -594,7 +624,10 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         },
       },
       {
-        onSuccess: (r) => { setResult(r); notifySaved('receiptNo' in r ? `Receipt ${r.receiptNo}` : `Bill ${r.billNo}: paid from advance.`) },
+        onSuccess: (r) => {
+          setResult(r)
+          notifySaved('receiptNo' in r ? `Receipt ${r.receiptNo}` : `Bill ${r.billNo}: paid from advance.`)
+        },
         onError: (e) => {
           if (isApiError(e) && e.code === 'limit') {
             setOverrideOpen(true)
@@ -615,7 +648,13 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
           {'receiptNo' in result ? <Text ff="monospace">{result.receiptNo}</Text> : <Text c="dimmed">Paid entirely from advance</Text>}
           <Group>
             <Can permission="opd.billing.print">
-              <Button leftSection={<IconPrinter size={16} />} component="a" href={printPath ? `${printPath(bill.id)}?size=thermal&autoprint=1` : `/print/receipt/${bill.id}?size=thermal&autoprint=1`} target="_blank" data-autofocus>
+              <Button
+                leftSection={<IconPrinter size={16} />}
+                component="a"
+                href={printPath ? `${printPath(bill.id)}?size=thermal&autoprint=1` : `/print/receipt/${bill.id}?size=thermal&autoprint=1`}
+                target="_blank"
+                data-autofocus
+              >
                 Print receipt (80 mm)
               </Button>
               <Button variant="default" component="a" href={printPath ? `${printPath(bill.id)}?size=a5&autoprint=1` : `/print/receipt/${bill.id}?size=a5&autoprint=1`} target="_blank">
@@ -641,12 +680,7 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         </Group>
         {!!advance?.advancePaise && (
           <Group align="flex-end">
-            <MoneyInput
-              label={`From advance (₹${(advance.advancePaise / 100).toFixed(2)} available)`}
-              value={fromAdvance}
-              onChange={(v) => setFromAdvance(v ?? 0)}
-              w={220}
-            />
+            <MoneyInput label={`From advance (₹${(advance.advancePaise / 100).toFixed(2)} available)`} value={fromAdvance} onChange={(v) => setFromAdvance(v ?? 0)} w={220} />
             {!!fromAdvance && fromAdvance > advance.advancePaise && (
               <Text size="sm" c="red">
                 Only {formatINR(advance.advancePaise)} is available.
@@ -676,7 +710,16 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
             />
             <MoneyInput label={i === 0 ? 'Amount' : undefined} value={r.amountPaise} onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, amountPaise: v ?? 0 } : x)))} w={140} />
             {needsRef(r.mode) && (
-              <TextInput label={i === 0 || needsRef(r.mode) ? 'Reference (UTR / approval code)' : undefined} value={r.reference} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, reference: e.currentTarget.value } : x)))} style={{ flex: 1 }} withAsterisk />
+              <TextInput
+                label={i === 0 || needsRef(r.mode) ? 'Reference (UTR / approval code)' : undefined}
+                value={r.reference}
+                onChange={(e) => {
+                  const reference = e.currentTarget.value
+                  setRows((rs) => rs.map((x, j) => (j === i ? { ...x, reference } : x)))
+                }}
+                style={{ flex: 1 }}
+                withAsterisk
+              />
             )}
             {rows.length > 1 && (
               <ActionIcon variant="subtle" color="red" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label="Remove payment line" mb={4}>
@@ -748,7 +791,11 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         {upiRow && upiRow.amountPaise > 0 && upiId.trim() && (
           <Card withBorder radius="md" p="sm">
             <Group>
-              <QrCode value={`upi://pay?pa=${upiId.trim()}&pn=${encodeURIComponent('Hospital')}&am=${(upiRow.amountPaise / 100).toFixed(2)}&tn=${encodeURIComponent(bill.billNo)}&cu=INR`} label="UPI payment QR code" size={140} />
+              <QrCode
+                value={`upi://pay?pa=${upiId.trim()}&pn=${encodeURIComponent('Hospital')}&am=${(upiRow.amountPaise / 100).toFixed(2)}&tn=${encodeURIComponent(bill.billNo)}&cu=INR`}
+                label="UPI payment QR code"
+                size={140}
+              />
               <Stack gap={4}>
                 <Group gap={6}>
                   <IconQrcode size={16} />
@@ -768,7 +815,7 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
           <Button variant="default" onClick={onClose}>
             Close
           </Button>
-                    <Button
+          <Button
             size="md"
             onClick={submit}
             loading={pay.isPending}
@@ -826,7 +873,9 @@ function PayLaterModal({ bill, onClose }: { bill: BillView; onClose: () => void 
           </Text>
         )}
         <Group justify="space-between">
-          <Text size="xs" c="dimmed">{limitError ? 'A supervisor can approve it.' : 'Above your own limit? A supervisor can approve it on the spot.'}</Text>
+          <Text size="xs" c="dimmed">
+            {limitError ? 'A supervisor can approve it.' : 'Above your own limit? A supervisor can approve it on the spot.'}
+          </Text>
           {!overrideOpen && (
             <Button size="compact-xs" variant="default" onClick={() => setOverrideOpen(true)}>
               Use a supervisor's PIN
@@ -901,7 +950,13 @@ export function CancelBillModal({ bill, onClose }: { bill: BillView; onClose: ()
           ...(selfReason.trim() ? { selfApprovalReason: selfReason.trim() } : {}),
         },
       },
-      { onSuccess: () => { notifySaved(`Bill ${bill.billNo} cancelled.`); onClose() }, onError: (e) => showApiError(e) },
+      {
+        onSuccess: () => {
+          notifySaved(`Bill ${bill.billNo} cancelled.`)
+          onClose()
+        },
+        onError: (e) => showApiError(e),
+      },
     )
   return (
     <Modal opened onClose={onClose} title={`Cancel bill ${bill.billNo}?`}>
@@ -995,19 +1050,19 @@ function ApproveDiscount({ bill }: { bill: BillListRow }) {
           color="teal"
           disabled={mine && !reason.trim()}
           onClick={() =>
-            decide.mutate(
-              { billId: bill.id, approve: true, selfReason: mine ? reason.trim() : undefined },
-              { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) },
-            )
+            decide.mutate({ billId: bill.id, approve: true, selfReason: mine ? reason.trim() : undefined }, { onSuccess: () => notifySaved('Discount approved.'), onError: (e) => showApiError(e) })
           }
         >
           Approve
         </Button>
       )}
-      <Button size="xs" variant="default" onClick={() => decide.mutate({ billId: bill.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}>
+      <Button
+        size="xs"
+        variant="default"
+        onClick={() => decide.mutate({ billId: bill.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}
+      >
         Reject
       </Button>
     </Group>
   )
 }
-

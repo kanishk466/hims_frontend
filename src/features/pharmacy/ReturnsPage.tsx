@@ -87,7 +87,11 @@ function NewReturn() {
       {done && (
         <Alert color="teal" icon={<IconCheck />}>
           Return {done.noteNo} saved.{' '}
-          {done.refundPaise > 0 ? (done.refundReceiptNo ? `Refund ${formatINR(done.refundPaise)} in cash (receipt ${done.refundReceiptNo}).` : `${formatINR(done.refundPaise)} kept in the patient's advance.`) : 'It reduced what was still owed on the bill.'}
+          {done.refundPaise > 0
+            ? done.refundReceiptNo
+              ? `Refund ${formatINR(done.refundPaise)} in cash (receipt ${done.refundReceiptNo}).`
+              : `${formatINR(done.refundPaise)} kept in the patient's advance.`
+            : 'It reduced what was still owed on the bill.'}
         </Alert>
       )}
       {data && (
