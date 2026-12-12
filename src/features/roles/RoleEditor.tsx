@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Menu, NumberInput, Paper, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Menu, NumberInput, Paper, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconCopy, IconDots, IconLock, IconRestore, IconTrash } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -31,6 +31,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const [description, setDescription] = useState(role.description)
   const [perms, setPerms] = useState<Set<Permission>>(() => new Set(role.permissions))
   const [limit, setLimit] = useState(role.discountLimitPercent)
+  const [store, setStore] = useState(!!role.pharmacyStore)
   const [nameError, setNameError] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
 
@@ -40,7 +41,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
     for (const p of CLINIC_PERMISSIONS) if (before.has(p) !== perms.has(p)) n++
     return n
   }, [perms, role.permissions])
-  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || limit !== role.discountLimitPercent
+  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || limit !== role.discountLimitPercent || store !== !!role.pharmacyStore
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
@@ -48,7 +49,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const save = () => {
     if (!dirty || (readOnly && !limitOnly)) return
     update.mutate(
-      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], discountLimitPercent: limit } },
+      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], discountLimitPercent: limit, pharmacyStore: store } },
       {
         onSuccess: (r) => notifySaved(`${r.name} saved. Users get the change on their next action.`),
         onError: (e) => {
@@ -63,6 +64,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
     setDescription(role.description)
     setPerms(new Set(role.permissions))
     setLimit(role.discountLimitPercent)
+    setStore(!!role.pharmacyStore)
     setNameError(null)
   }
   useHotkeys([['mod+S', save]], [])
@@ -107,6 +109,13 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
                 readOnly={!canEdit || !role.active}
               />
             </Group>
+            <Switch
+              label="Runs a pharmacy store"
+              description="Stock sits with this role, the counter sells from it, and other roles send their requisitions to it."
+              checked={store}
+              onChange={(e) => setStore(e.currentTarget.checked)}
+              disabled={!canEdit || !role.active}
+            />
             <Group gap={6}>
               {role.isSystem && (
                 <Badge variant="light" color="gray">

@@ -6,7 +6,7 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { useConsume, useStock } from './queries'
 import { LocationSelect } from './shared'
 
-/** Consume items (10-Dec): a department records what it used up; the cost lands on that department. */
+/** Consume items (10-Dec; role-wise 12-Dec): a role records what it used up. */
 export function ConsumePage() {
   const [storeId, setStoreId] = useState<string | null>(null)
   const { data: stock } = useStock({ storeId })
@@ -17,7 +17,7 @@ export function ConsumePage() {
   const available = (stock ?? []).filter((s) => s.qty > 0 && !lines.some((l) => l.itemId === s.itemId))
   return (
     <Stack gap="lg">
-      <PageHeader title="Consume items" subtitle="Record what a department used up (dressings, gloves, ward stock). Earliest-expiring batches are used first." />
+      <PageHeader title="Consume items" subtitle="Record what a role used up (dressings, gloves, ward stock). Earliest-expiring batches are used first." />
       {done && (
         <Alert color="teal" icon={<IconCheck />} withCloseButton onClose={() => setDone(null)}>
           {done} saved.
@@ -27,7 +27,7 @@ export function ConsumePage() {
         <Stack>
           <Group align="flex-end">
             <LocationSelect
-              label="Department"
+              label="Role"
               withAsterisk
               value={storeId}
               onChange={(v) => {
@@ -64,7 +64,7 @@ export function ConsumePage() {
                 <Table.Tr>
                   <Table.Td colSpan={4}>
                     <Text c="dimmed" ta="center" py="md">
-                      Choose the department, then the items it used.
+                      Choose the role, then the items it used.
                     </Text>
                   </Table.Td>
                 </Table.Tr>

@@ -46,8 +46,8 @@ test.describe('pharmacy by role', () => {
 
     await page.goto('/pharmacy/requisitions')
     await page.getByRole('tab', { name: 'New requisition' }).click()
-    await page.getByRole('combobox', { name: 'Requesting department' }).click()
-    await page.getByRole('option').first().click()
+    // Role-wise (12-Dec): the nurse's only role is filled in as the requesting role.
+    await expect(page.getByRole('combobox', { name: 'Requesting role' })).toHaveValue('Nurse')
     await page.locator('label', { hasText: /^Urgent$/ }).click()
     await page.getByRole('combobox', { name: 'Add item' }).fill('glov')
     await page.getByRole('option', { name: /Surgical gloves/ }).click()
@@ -57,7 +57,7 @@ test.describe('pharmacy by role', () => {
     await page.getByLabel('Quantity of Crocin 500 mg').fill('20')
     await page.screenshot({ path: `${SHOTS}/r1-nurse-requisition.png`, fullPage: true })
     await page.getByRole('button', { name: 'Raise requisition' }).click()
-    await expect(page.getByText(/now waits for the department head/)).toBeVisible()
+    await expect(page.getByText(/now waits for approval/)).toBeVisible()
     await page.getByRole('tab', { name: 'Requisitions' }).click()
     await expect(page.getByText('Waiting for approval').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve / reject' })).toHaveCount(0)
@@ -103,8 +103,8 @@ test.describe('pharmacy by role', () => {
     const problems = watch(page)
     await login(page, 'sneha.gaikwad')
     await page.goto('/pharmacy/consume')
-    await page.getByRole('combobox', { name: 'Department' }).click()
-    await page.getByRole('option', { name: /General Medicine|OPD|Ward/ }).first().click()
+    await page.getByRole('combobox', { name: 'Role' }).click()
+    await page.getByRole('option', { name: 'Nurse', exact: true }).click()
     await page.getByRole('combobox', { name: 'Add item' }).click()
     await page.getByRole('option', { name: /Surgical gloves · 30/ }).click()
     await page.getByLabel('Used quantity of Surgical gloves').fill('12')
@@ -114,9 +114,9 @@ test.describe('pharmacy by role', () => {
 
     await page.goto('/pharmacy/requisitions')
     await page.getByRole('tab', { name: 'Return to pharmacy' }).click()
-    await page.getByRole('combobox', { name: 'Returning department' }).click()
-    await page.getByRole('option', { name: /General Medicine|OPD|Ward/ }).first().click()
-    await page.getByRole('combobox', { name: 'Item held by the department' }).click()
+    await page.getByRole('combobox', { name: 'Returning role' }).click()
+    await page.getByRole('option', { name: 'Nurse', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Item held by the role' }).click()
     await page.getByRole('option', { name: /Crocin 500 mg · 20/ }).click()
     await page.getByRole('button', { name: 'Add' }).first().click()
     await page.getByLabel('Reason').fill('Not needed')
@@ -227,7 +227,7 @@ test.describe('pharmacy by role', () => {
     for (const key of keys) {
       await page.goto(`/pharmacy/reports?report=${key}`)
       if (key === 'binCard') {
-        await expect(page.getByRole('textbox', { name: 'Store' }).or(page.getByRole('combobox', { name: 'Store' }))).toHaveValue('Pharmacy')
+        await expect(page.getByRole('textbox', { name: 'Store' }).or(page.getByRole('combobox', { name: 'Store' }))).toHaveValue('Pharmacist')
         await page.getByRole('combobox', { name: /Item/ }).fill('croc')
         await page.getByRole('option', { name: /Crocin/ }).first().click()
       }

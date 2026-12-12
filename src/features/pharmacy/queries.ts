@@ -15,6 +15,8 @@ function usePharmacyMutation<TVars, TResult>(fn: (v: TVars) => Promise<TResult>)
 
 export const useStores = () => useQuery({ queryKey: ['pharmacy', 'stores'], queryFn: api.listStores, staleTime: 60_000 })
 export const useLocations = () => useQuery({ queryKey: ['pharmacy', 'locations'], queryFn: api.listLocations, staleTime: 60_000 })
+export const useLegacyLocations = (enabled: boolean) => useQuery({ queryKey: ['pharmacy', 'legacy'], queryFn: api.listLegacyLocations, enabled })
+export const useMoveLegacyLocation = () => usePharmacyMutation(({ departmentId, roleId }: { departmentId: string; roleId: string }) => api.moveLegacyLocation(departmentId, roleId))
 
 export const useGenericsMaster = (includeInactive = false) => useQuery({ queryKey: ['pharmacy', 'generics', includeInactive], queryFn: () => api.listGenericsMaster(includeInactive) })
 export const useCreateGeneric = () => usePharmacyMutation(api.createGeneric)

@@ -12,6 +12,7 @@ import type { BatchRow, StockRow } from '@/types/pharmacy'
 import { useAdjustStock, useItemBatches, useRenewExpiry, useReorder, useSetLevels, useStock } from './queries'
 import { useStoreChoice } from './lib'
 import { ExpiryText, StockStatusBadge, StoreSelect } from './shared'
+import { StoreSetupNotes } from './StoreSetupNotes'
 
 /** Stock & tools (10-Dec): what is on the shelf, and the tools that correct it. */
 export function StockPage() {
@@ -43,6 +44,7 @@ export function StockPage() {
           </Group>
         }
       />
+      <StoreSetupNotes />
       <Card withBorder radius="md" p={0}>
         <Group p="sm" justify="space-between">
           <Group>

@@ -2,6 +2,7 @@ import { Badge, Group, Select, Text, type SelectProps } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useState } from 'react'
+import { useSession } from '@/auth/queries'
 import { useDrugs } from '@/features/masters/queries'
 import { formatDay } from '@/lib/dates'
 import type { Drug } from '@/types/masters'
@@ -14,7 +15,7 @@ export function StoreSelect({ value, onChange, ...rest }: { value: string | null
   return <Select label="Store" data={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))} value={value} onChange={onChange} allowDeselect={false} w={200} {...rest} />
 }
 
-/** Departments (and stores) that can hold stock. `exclude` hides e.g. the issuing store. */
+/** Roles (and store roles) that can hold stock (role-wise stores, 12-Dec). `exclude` hides e.g. the issuing store. */
 export function LocationSelect({
   value,
   onChange,
@@ -24,8 +25,19 @@ export function LocationSelect({
 }: { value: string | null; onChange: (id: string | null) => void; exclude?: string | null; onlyDepartments?: boolean } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
   const { data } = useLocations()
   const rows = (data ?? []).filter((l) => l.id !== exclude && (!onlyDepartments || l.type !== 'pharmacy'))
-  return <Select label="Department" searchable data={rows.map((l) => ({ value: l.id, label: l.name }))} value={value} onChange={onChange} w={240} {...rest} />
+  return <Select label="Role" searchable data={rows.map((l) => ({ value: l.id, label: l.name }))} value={value} onChange={onChange} w={240} {...rest} />
 }
+
+/**
+ * The role a requisition is raised as (role-wise, 12-Dec): one of the user's own roles. Starts
+ * with the role chosen in "Working as" (or the only one), and can be changed among the user's roles.
+ */
+export function MyRoleSelect({ value, onChange, ...rest }: { value: string | null; onChange: (id: string | null) => void } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
+  const { data: session } = useSession()
+  const roles = session?.roles ?? []
+  return <Select label="Requesting role" data={roles.map((r) => ({ value: r.id, label: r.name }))} value={value} onChange={onChange} allowDeselect={false} w={240} {...rest} />
+}
+
 
 /** Search the item master (any type). Reports the picked item with its unit. */
 export function ItemSearch({

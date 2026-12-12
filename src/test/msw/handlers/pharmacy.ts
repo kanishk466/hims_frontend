@@ -12,11 +12,12 @@ interface State {
   sales: unknown[]
   decisions: { id: string; body: unknown }[]
   requisitions: Record<string, unknown>[]
+  legacyMoved?: boolean
 }
 export const pharmacyMock: State = { sales: [], decisions: [], requisitions: [] }
 
 const STORE = { id: 'store-1', name: 'Main Pharmacy', code: 'PHAR', type: 'pharmacy', active: true }
-const WARD = { id: 'ward-1', name: 'General Ward', type: 'nonClinical' }
+const WARD = { id: 'ward-1', name: 'Ward Nurse', type: 'role' }
 const ITEMS = [
   { itemId: 'item-para', name: 'Crocin 500 mg', code: 'CRO500', generic: 'Paracetamol', form: 'TABLET', unit: 'Tablet', itemType: 'medicine', schedule: 'none', highAlert: false, qty: 460, mrpPaise: 200, nearestExpiry: '2027-02-28', rackName: 'A' },
   { itemId: 'item-gloves', name: 'Surgical gloves', code: 'GLV', generic: '', form: '', unit: 'Pair', itemType: 'consumable', schedule: 'none', highAlert: false, qty: 0, mrpPaise: 1500, nearestExpiry: null, rackName: 'C' },
@@ -25,6 +26,7 @@ const ITEMS = [
 export function resetPharmacyMock() {
   pharmacyMock.sales = []
   pharmacyMock.decisions = []
+  pharmacyMock.legacyMoved = false
   pharmacyMock.requisitions = [
     {
       id: 'req-1',
@@ -83,6 +85,17 @@ function previewOf(body: { lines: { itemId: string; qty: number }[]; discountPer
 
 export const pharmacyHandlers: HttpHandler[] = [
   http.get(url('/pharmacy/stores'), ({ request }) => respond(() => (auth(request, ['pharmacy.issue.view', 'pharmacy.stock.view', 'pharmacy.requisitions.create', 'pharmacy.requisitions.view', 'pharmacy.reports.view']), [STORE]))),
+  // Role-wise stores (12-Dec): one department left over with stock from before.
+  http.get(url('/pharmacy/legacy-locations'), ({ request }) =>
+    respond(() => (auth(request, ['admin.roles.edit']), pharmacyMock.legacyMoved ? [] : [{ id: 'dept-old', name: 'Old Ward', batches: 2, stockQty: 35, openRequisitions: 0 }])),
+  ),
+  http.post(url('/pharmacy/legacy-locations/:id/move'), ({ request }) =>
+    respond(() => {
+      auth(request, ['admin.roles.edit'])
+      pharmacyMock.legacyMoved = true
+      return { ok: true }
+    }, 201),
+  ),
   http.get(url('/pharmacy/locations'), ({ request }) => respond(() => (auth(request, ['pharmacy.issue.view', 'pharmacy.stock.view', 'pharmacy.requisitions.create', 'pharmacy.requisitions.view', 'pharmacy.consume.create']), [{ id: STORE.id, name: STORE.name, type: 'pharmacy' }, WARD]))),
   http.get(url('/pharmacy/search'), ({ request }) =>
     respond(() => {

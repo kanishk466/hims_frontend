@@ -43,6 +43,16 @@ const qs = (params: Record<string, string | number | boolean | undefined | null>
 
 export const listStores = (): Promise<Store[]> => request('/pharmacy/stores')
 export const listLocations = (): Promise<Location[]> => request('/pharmacy/locations')
+/** Role-wise stores (12-Dec): departments still holding pharmacy stock/history from before, and moving them to a role. */
+export interface LegacyLocation {
+  id: string
+  name: string
+  batches: number
+  stockQty: number
+  openRequisitions: number
+}
+export const listLegacyLocations = (): Promise<LegacyLocation[]> => request('/pharmacy/legacy-locations')
+export const moveLegacyLocation = (departmentId: string, roleId: string): Promise<{ ok: true }> => request(`/pharmacy/legacy-locations/${departmentId}/move`, { method: 'POST', body: { roleId } })
 
 export const listGenericsMaster = (includeInactive = false): Promise<Generic[]> => request(`/pharmacy/generics${qs({ includeInactive })}`)
 export const createGeneric = (name: string): Promise<Generic> => request('/pharmacy/generics', { method: 'POST', body: { name } })

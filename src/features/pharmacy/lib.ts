@@ -1,3 +1,5 @@
+import { useActiveRole } from '@/auth/activeRole'
+import { useSession } from '@/auth/queries'
 import { useState } from 'react'
 import type { ReportResult } from '@/types/reports'
 import type { Drug } from '@/types/masters'
@@ -65,4 +67,12 @@ export function queryFromParams(p: URLSearchParams): PharmacyReportQuery {
     ...(p.get('dept') ? { departmentId: p.get('dept')! } : {}),
     ...(p.get('days') ? { days: Number(p.get('days')) } : {}),
   }
+}
+
+/** The default requesting role: the "Working as" role, else the user's only role. */
+export function useDefaultRequestingRole(): string | null {
+  const { data: session } = useSession()
+  const { active } = useActiveRole()
+  const roles = session?.roles ?? []
+  return active?.id ?? (roles.length === 1 ? roles[0]!.id : null)
 }

@@ -18,7 +18,7 @@ describe('Pharmacy screens', () => {
       'Stock entry',
       'Stock & tools',
       'Requisitions',
-      'Issue to department',
+      'Issue to role',
       'Consume items',
       'Pharmacy reports',
       'Suppliers',
@@ -101,5 +101,34 @@ describe('Pharmacy screens', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).toBeNull())
     await userEvent.click(screen.getByRole('radio', { name: 'Consumable' }))
     expect(await screen.findByText('Cotton roll')).toBeInTheDocument()
+  })
+})
+
+/** Role-wise stores (12-Dec). */
+describe('role-wise pharmacy stores', () => {
+  beforeEach(() => {
+    resetPharmacyMock()
+    localStorage.clear()
+  })
+
+  it('raises a requisition as one of your own roles, not a department', async () => {
+    await loginAs('admin')
+    renderRoute('/pharmacy/requisitions')
+    await userEvent.click(await screen.findByRole('tab', { name: 'New requisition' }))
+    const role = await screen.findByRole('combobox', { name: 'Requesting role' })
+    // A user with one role gets it filled in.
+    await waitFor(() => expect(role).toHaveValue('Clinic Admin'))
+    expect(screen.queryByText('Requesting department')).toBeNull()
+  })
+
+  it('lets the Clinic Admin move a department’s old stock to a role', async () => {
+    await loginAs('admin')
+    renderRoute('/pharmacy/stock')
+    expect(await screen.findByText('Move old department stock to roles')).toBeInTheDocument()
+    expect(screen.getByText('35 in 2 batches')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Role for Old Ward' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Ward Nurse' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(screen.queryByText('Move old department stock to roles')).toBeNull())
   })
 })

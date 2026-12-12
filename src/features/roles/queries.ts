@@ -8,7 +8,7 @@ function useRefresh() {
   const qc = useQueryClient()
   return () => {
     // Session too: if admins edit their own role, menus update at once.
-    for (const k of ['roleDetails', 'roles', 'users', 'session']) qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['roleDetails', 'roles', 'users', 'session', 'pharmacy']) qc.invalidateQueries({ queryKey: [k] })
   }
 }
 

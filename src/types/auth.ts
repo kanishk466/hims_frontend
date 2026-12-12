@@ -24,6 +24,8 @@ export interface Role {
    *  anything outstanding or pay-later until that's built. */
   outstandingLimitPaise: number
   active: boolean
+  /** Runs a pharmacy store (role-wise stores, 12-Dec). */
+  pharmacyStore?: boolean
 }
 
 export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist'
@@ -281,6 +283,8 @@ export const roleInputSchema = z.object({
   description: z.string().trim().max(200).optional().default(''),
   permissions: z.array(z.string()),
   discountLimitPercent: z.number().min(0).max(100).optional(),
+  /** Runs a pharmacy store (role-wise stores, 12-Dec). */
+  pharmacyStore: z.boolean().optional(),
 })
 export type RoleInput = z.input<typeof roleInputSchema>
 
@@ -295,5 +299,7 @@ export interface RoleDetail {
   locked: boolean
   permissions: Permission[]
   discountLimitPercent: number
+  /** Runs a pharmacy store: stock sits with it and requisitions are sent to it (12-Dec). */
+  pharmacyStore?: boolean
   users: { id: string; name: string; status: UserStatus }[]
 }

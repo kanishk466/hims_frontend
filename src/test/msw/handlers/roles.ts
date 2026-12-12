@@ -21,6 +21,7 @@ function detail(db: DbShape, r: Role) {
     locked: isLocked(r),
     permissions: [...r.permissions].sort(),
     discountLimitPercent: r.discountLimitPercent ?? 0,
+    pharmacyStore: !!r.pharmacyStore,
     users: db.users
       .filter((u) => u.roleIds.includes(r.id) && u.clinicId === r.clinicId)
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -119,7 +120,7 @@ export const rolesHandlers: HttpHandler[] = [
       const renamed = role.name !== data.name
       const limit = data.discountLimitPercent ?? role.discountLimitPercent ?? 0
       const before = { name: role.name, description: role.description, discountLimitPercent: role.discountLimitPercent }
-      Object.assign(role, { name: data.name, description: data.description ?? '', permissions: next, discountLimitPercent: limit })
+      Object.assign(role, { name: data.name, description: data.description ?? '', permissions: next, discountLimitPercent: limit, pharmacyStore: data.pharmacyStore ?? role.pharmacyStore })
       const parts = [
         renamed && `renamed from ${before.name}`,
         limit !== before.discountLimitPercent && `discount limit ${before.discountLimitPercent ?? 0}% → ${limit}%`,

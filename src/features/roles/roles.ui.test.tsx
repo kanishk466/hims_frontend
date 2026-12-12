@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { loginAs, renderRoute } from '@/test/utils'
@@ -41,5 +41,15 @@ describe('See as this user (UI)', () => {
     await userEvent.click(within(banner).getByRole('button', { name: 'Back to Sanjay Kulkarni' }))
     expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('marks a role as running a pharmacy store (role-wise stores, 12-Dec)', async () => {
+    await loginAs('admin')
+    renderRoute('/admin/roles?role=role-sunrise-nurse')
+    const store = await screen.findByRole('switch', { name: /Runs a pharmacy store/ })
+    expect(store).not.toBeChecked()
+    await userEvent.click(store)
+    await userEvent.click(await screen.findByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Runs a pharmacy store/ })).toBeChecked())
   })
 })

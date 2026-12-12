@@ -10,13 +10,14 @@ import type { Requisition } from '@/types/pharmacy'
 import { NewDeptReturn } from './DeptIssuePage'
 import { useCancelRequisition, useCreateRequisition, useDecideRequisition, useRequisitions } from './queries'
 import { itemLabel, useStoreChoice } from './lib'
-import { DateRange, ItemSearch, LocationSelect, RequisitionStatusBadge, StoreSelect } from './shared'
+import { useDefaultRequestingRole } from './lib'
+import { DateRange, ItemSearch, MyRoleSelect, RequisitionStatusBadge, StoreSelect } from './shared'
 
-/** Requisitions (10-Dec): a department asks the pharmacy for items; its HOD approves. */
+/** Requisitions (10-Dec; role-wise 12-Dec): a role asks a pharmacy store for items; an approver passes it. */
 export function RequisitionsPage() {
   return (
     <Stack gap="lg">
-      <PageHeader title="Requisitions" subtitle="A department asks the pharmacy for items. The department head approves (and may cut quantities) before the pharmacy issues." />
+      <PageHeader title="Requisitions" subtitle="Ask a pharmacy store for items as one of your roles (the one in “Working as”). An approver passes it (and may cut quantities) before the store issues." />
       <Tabs defaultValue="list" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="list">Requisitions</Tabs.Tab>
@@ -41,7 +42,9 @@ export function RequisitionsPage() {
 
 function NewRequisition() {
   const [storeId, setStoreId] = useStoreChoice()
-  const [departmentId, setDepartmentId] = useState<string | null>(null)
+  const defaultRole = useDefaultRequestingRole()
+  const [picked, setDepartmentId] = useState<string | null>(null)
+  const departmentId = picked ?? defaultRole
   const [priority, setPriority] = useState<'normal' | 'urgent'>('normal')
   const [narration, setNarration] = useState('')
   const [lines, setLines] = useState<{ itemId: string; name: string; unit: string; qty: number; remarks: string }[]>([])
@@ -52,13 +55,13 @@ function NewRequisition() {
     <Stack>
       {saved && (
         <Alert color="teal" icon={<IconCheck />} withCloseButton onClose={() => setSaved(null)}>
-          {saved.reqNo} sent to {saved.storeName}. It now waits for the department head's approval.
+          {saved.reqNo} sent to {saved.storeName}. It now waits for approval.
         </Alert>
       )}
       <Card withBorder radius="md">
         <Stack>
           <Group align="flex-end">
-            <LocationSelect label="Requesting department" withAsterisk value={departmentId} onChange={setDepartmentId} onlyDepartments />
+            <MyRoleSelect withAsterisk value={departmentId} onChange={setDepartmentId} />
             <StoreSelect label="From store" value={storeId} onChange={setStoreId} />
             <SegmentedControl
               value={priority}
@@ -171,7 +174,7 @@ export function RequisitionTable({ rows, actions }: { rows: Requisition[]; actio
           <Table.Tr>
             <Table.Th>Requisition</Table.Th>
             <Table.Th>Raised</Table.Th>
-            <Table.Th>Department</Table.Th>
+            <Table.Th>Role</Table.Th>
             <Table.Th>Items (asked / approved / issued)</Table.Th>
             <Table.Th>Status</Table.Th>
             <Table.Th />
@@ -279,7 +282,7 @@ function RequisitionList() {
                 aria-label={`Cancel ${r.reqNo}`}
                 title="Cancel"
                 loading={cancel.isPending}
-                onClick={() => cancel.mutate({ id: r.id, reason: 'Cancelled by the department' }, { onSuccess: () => notifySaved(`${r.reqNo} cancelled.`), onError: (e) => showApiError(e) })}
+                onClick={() => cancel.mutate({ id: r.id, reason: 'Cancelled by the requesting role' }, { onSuccess: () => notifySaved(`${r.reqNo} cancelled.`), onError: (e) => showApiError(e) })}
               >
                 <IconX size={16} />
               </ActionIcon>

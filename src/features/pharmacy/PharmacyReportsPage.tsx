@@ -95,7 +95,7 @@ export function PharmacyReportsPage() {
         <Group gap="sm" align="flex-end" wrap="wrap">
           <DateRange from={q.from} to={q.to} onChange={({ from, to }) => set({ from, to })} />
           <StoreSelect label="Store" value={q.storeId ?? null} onChange={(v) => set({ store: v })} clearable={!info.needs?.includes('store')} placeholder="All stores" allowDeselect={!info.needs?.includes('store')} />
-          {info.needs?.includes('department') && <LocationSelect label="Department" clearable placeholder="All departments" value={q.departmentId ?? null} onChange={(v) => set({ dept: v })} />}
+          {info.needs?.includes('department') && <LocationSelect label="Role" clearable placeholder="All roles" value={q.departmentId ?? null} onChange={(v) => set({ dept: v })} />}
           {info.needs?.includes('days') && (
             <NumberInput label="Expiring within (days)" w={170} min={1} max={730} value={q.days ?? 90} onChange={(v) => set({ days: typeof v === 'number' ? String(v) : null })} />
           )}

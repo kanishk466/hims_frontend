@@ -12,16 +12,16 @@ import { RequisitionTable } from './RequisitionsPage'
 import { useStoreChoice } from './lib'
 import { DateRange, LocationSelect, StoreSelect } from './shared'
 
-/** Issue items to department (10-Dec): the pharmacy sends approved requisitions; departments return what they don't use. */
+/** Issue items to roles (10-Dec; role-wise 12-Dec): a store sends approved requisitions; roles return what they don't use. */
 export function DeptIssuePage() {
   return (
     <Stack gap="lg">
-      <PageHeader title="Issue to department" subtitle="Send approved requisitions from the pharmacy, earliest expiry first. Unused items come back as a department return." />
+      <PageHeader title="Issue to role" subtitle="Send approved requisitions from a pharmacy store, earliest expiry first. Unused items come back as a return from the role." />
       <Tabs defaultValue="issue" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="issue">To issue</Tabs.Tab>
           <Can permission={['pharmacy.deptIssue.create', 'pharmacy.requisitions.create']}>
-            <Tabs.Tab value="return">Department return</Tabs.Tab>
+            <Tabs.Tab value="return">Return from role</Tabs.Tab>
           </Can>
           <Tabs.Tab value="returns">Returns received</Tabs.Tab>
         </Tabs.List>
@@ -137,7 +137,7 @@ function IssueModal({ req, onClose }: { req: Requisition; onClose: () => void })
   )
 }
 
-/** A department sends unused items back (used from both the pharmacy and the department side). */
+/** A role sends unused items back to a store (used from both sides). */
 export function NewDeptReturn() {
   const [storeId, setStoreId] = useStoreChoice()
   const [departmentId, setDepartmentId] = useState<string | null>(null)
@@ -159,7 +159,7 @@ export function NewDeptReturn() {
         <Stack>
           <Group align="flex-end">
             <LocationSelect
-              label="Returning department"
+              label="Returning role"
               value={departmentId}
               onChange={(v) => {
                 setDepartmentId(v)
@@ -257,7 +257,7 @@ export function NewDeptReturn() {
 }
 
 function SelectItemInDept({ rows, value, onChange }: { rows: { value: string; label: string }[]; value: string | null; onChange: (v: string | null) => void }) {
-  return <Select label="Item held by the department" searchable data={rows} value={value} onChange={onChange} w={380} nothingFoundMessage="The department holds no stock" />
+  return <Select label="Item held by the role" searchable data={rows} value={value} onChange={onChange} w={380} nothingFoundMessage="This role holds no stock" />
 }
 
 function ReturnsReceived() {
@@ -285,7 +285,7 @@ function ReturnsReceived() {
             <Table.Tr>
               <Table.Td colSpan={6}>
                 <Text c="dimmed" ta="center" py="lg">
-                  No department returns in this period.
+                  No returns from roles in this period.
                 </Text>
               </Table.Td>
             </Table.Tr>
