@@ -214,16 +214,16 @@ test.describe('pharmacy by role', () => {
   test('every pharmacy page and every report renders clean data', async ({ page }) => {
     const problems = watch(page)
     await login(page, 'rahul.pawar')
-    for (const path of ['/pharmacy/issue', '/pharmacy/sales', '/pharmacy/returns', '/pharmacy/stock-entry', '/pharmacy/stock', '/pharmacy/requisitions', '/pharmacy/dept-issue', '/masters/suppliers', '/masters/generics', '/masters/drugs']) {
+    for (const path of ['/pharmacy/issue', '/pharmacy/sales', '/pharmacy/returns', '/pharmacy/stock-entry', '/pharmacy/stock', '/pharmacy/requisitions', '/pharmacy/dept-issue', '/masters/suppliers', '/masters/generics', '/masters/drugs', '/pharmacy/purchase-requests', '/pharmacy/purchase-orders', '/pharmacy/stock-take', '/masters/manufacturers']) {
       await page.goto(path)
       await expect(page.locator('main h1, main h2').first()).toBeVisible()
       await noLeaks(page, path, problems)
     }
     await page.goto('/pharmacy/reports')
     await expect(page.getByText('Fast, slow and non-moving items')).toBeVisible()
-    await expect(page.locator('main .mantine-Card-root')).toHaveCount(14)
+    await expect(page.locator('main .mantine-Card-root')).toHaveCount(18)
     await page.screenshot({ path: `${SHOTS}/rep-list.png`, fullPage: true })
-    const keys = ['currentStock', 'stockStatus', 'expiry', 'salesRegister', 'issueDetails', 'due', 'receiptCollection', 'purchaseRegister', 'binCard', 'itemMovement', 'rxWaitingTime', 'adjustments', 'consumption', 'requisitionStatus']
+    const keys = ['currentStock', 'stockStatus', 'expiry', 'salesRegister', 'issueDetails', 'due', 'receiptCollection', 'purchaseRegister', 'binCard', 'itemMovement', 'rxWaitingTime', 'adjustments', 'consumption', 'requisitionStatus', 'grnDetails', 'stockLedger', 'stockTake', 'prPoGrn']
     for (const key of keys) {
       await page.goto(`/pharmacy/reports?report=${key}`)
       if (key === 'binCard') {

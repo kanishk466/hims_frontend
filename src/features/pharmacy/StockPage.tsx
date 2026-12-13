@@ -1,15 +1,16 @@
 import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Drawer, Group, Modal, NumberInput, SegmentedControl, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { useDebouncedValue } from '@mantine/hooks'
-import { IconAdjustments, IconCalendarRepeat, IconListCheck, IconSearch, IconTruckReturn } from '@tabler/icons-react'
+import { IconAdjustments, IconCalendarRepeat, IconCurrencyRupee, IconListCheck, IconSearch, IconTruckReturn } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Can } from '@/auth/Can'
+import { MoneyInput } from '@/components/MoneyInput'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDay, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import type { BatchRow, StockRow } from '@/types/pharmacy'
-import { useAdjustStock, useItemBatches, useRenewExpiry, useReorder, useSetLevels, useStock } from './queries'
+import { useAdjustStock, useChangeBatchPrice, useItemBatches, useRenewExpiry, useReorder, useSetLevels, useStock } from './queries'
 import { useStoreChoice } from './lib'
 import { ExpiryText, StockStatusBadge, StoreSelect } from './shared'
 import { StoreSetupNotes } from './StoreSetupNotes'
@@ -266,6 +267,7 @@ function ReorderModal({ storeId, onClose }: { storeId: string | null; onClose: (
 function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
   const { data } = useItemBatches(storeId, item.itemId)
   const [renew, setRenew] = useState<BatchRow | null>(null)
+  const [price, setPrice] = useState<BatchRow | null>(null)
   const [adjust, setAdjust] = useState<{ batch: BatchRow; kind: 'adjust' | 'supplierReturn' } | null>(null)
   const today = todayIST()
   return (
@@ -306,6 +308,9 @@ function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
                     <ActionIcon variant="subtle" aria-label={`Change expiry of ${b.batchNo}`} title="Change expiry" onClick={() => setRenew(b)}>
                       <IconCalendarRepeat size={16} />
                     </ActionIcon>
+                    <ActionIcon variant="subtle" aria-label={`Change price of ${b.batchNo}`} title="Change unit price / selling price" onClick={() => setPrice(b)}>
+                      <IconCurrencyRupee size={16} />
+                    </ActionIcon>
                     <ActionIcon variant="subtle" aria-label={`Correct count of ${b.batchNo}`} title="Correct count" onClick={() => setAdjust({ batch: b, kind: 'adjust' })}>
                       <IconAdjustments size={16} />
                     </ActionIcon>
@@ -326,8 +331,55 @@ function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
         </Table.Tbody>
       </Table>
       {renew && <RenewExpiryModal batch={renew} onClose={() => setRenew(null)} />}
+      {price && <PriceModal batch={price} onClose={() => setPrice(null)} />}
       {adjust && <AdjustModal storeId={storeId} batch={adjust.batch} kind={adjust.kind} unit={item.unit} onClose={() => setAdjust(null)} />}
     </Stack>
+  )
+}
+
+/** Main Drug Store (13-Dec): Change Unit Price (cost) and Change Selling Price (MRP) of a batch. */
+function PriceModal({ batch, onClose }: { batch: BatchRow; onClose: () => void }) {
+  const save = useChangeBatchPrice()
+  const [cost, setCost] = useState<number>(batch.costPaise)
+  const [mrp, setMrp] = useState<number>(batch.mrpPaise)
+  const [reason, setReason] = useState('')
+  const changed = cost !== batch.costPaise || mrp !== batch.mrpPaise
+  return (
+    <Modal opened onClose={onClose} title={`Change price of batch ${batch.batchNo}`}>
+      <Stack>
+        <Text size="sm" c="dimmed">
+          The unit price is what the store paid (stock value). The selling price is the MRP a patient pays. Both are per unit.
+        </Text>
+        <Group grow>
+          <MoneyInput label="Unit price (cost)" value={cost} onChange={(v) => setCost(v ?? 0)} error={cost > mrp ? 'Above the selling price' : undefined} />
+          <MoneyInput label="Selling price (MRP)" value={mrp} onChange={(v) => setMrp(v ?? 0)} />
+        </Group>
+        <TextInput label="Reason" withAsterisk value={reason} onChange={(e) => setReason(e.currentTarget.value)} placeholder="e.g. Entered as 0 on the GRN, price revision" />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!changed || mrp <= 0 || cost > mrp || reason.trim().length < 3}
+            loading={save.isPending}
+            onClick={() =>
+              save.mutate(
+                { batchId: batch.id, ...(cost !== batch.costPaise ? { costPaise: cost } : {}), ...(mrp !== batch.mrpPaise ? { mrpPaise: mrp } : {}), reason: reason.trim() },
+                {
+                  onSuccess: () => {
+                    notifySaved(`Batch ${batch.batchNo}: price saved.`)
+                    onClose()
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
+            }
+          >
+            Save
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   )
 }
 

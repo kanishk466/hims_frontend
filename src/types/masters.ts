@@ -339,6 +339,18 @@ export const drugInputSchema = z
     barcode: optionalText,
     rackName: optionalText,
     shelfName: optionalText,
+    // Store Item Master (13-Dec). The sale unit is `unit`; packSize is the issue factor.
+    purchaseUnit: optionalText,
+    manufacturerId: z.string().nullable().optional(),
+    isExpirable: z.boolean().optional(),
+    stockType: z.enum(['drug', 'consumable', 'nonConsumable']).optional(),
+    purchaseGstPercent: z.number().int().min(0).max(28).nullable().optional(),
+    saleTaxInclusive: z.boolean().optional(),
+    soldAsOne: z.boolean().optional(),
+    isCssd: z.boolean().optional(),
+    isLaundry: z.boolean().optional(),
+    isConsumable: z.boolean().optional(),
+    atcCode: optionalText.refine((v) => !v || /^[A-Z][0-9]{2}([A-Z]([A-Z]([0-9]{2})?)?)?$/i.test(v), 'An ATC code looks like N02BE01'),
   })
   .superRefine((d, c) => {
     if ((d.itemType ?? 'medicine') !== 'medicine') return

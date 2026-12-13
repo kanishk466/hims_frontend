@@ -180,6 +180,30 @@
     "action": "view"
   },
   {
+    "code": "masters.manufacturers.cancel",
+    "module": "masters",
+    "screen": "manufacturers",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.manufacturers.create",
+    "module": "masters",
+    "screen": "manufacturers",
+    "action": "create"
+  },
+  {
+    "code": "masters.manufacturers.edit",
+    "module": "masters",
+    "screen": "manufacturers",
+    "action": "edit"
+  },
+  {
+    "code": "masters.manufacturers.view",
+    "module": "masters",
+    "screen": "manufacturers",
+    "action": "view"
+  },
+  {
     "code": "masters.panels.cancel",
     "module": "masters",
     "screen": "panels",
@@ -708,6 +732,72 @@
     "action": "view"
   },
   {
+    "code": "pharmacy.purchaseApproval.approve",
+    "module": "pharmacy",
+    "screen": "purchaseApproval",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.purchaseApproval.view",
+    "module": "pharmacy",
+    "screen": "purchaseApproval",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.purchaseOrders.approve",
+    "module": "pharmacy",
+    "screen": "purchaseOrders",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.purchaseOrders.cancel",
+    "module": "pharmacy",
+    "screen": "purchaseOrders",
+    "action": "cancel"
+  },
+  {
+    "code": "pharmacy.purchaseOrders.create",
+    "module": "pharmacy",
+    "screen": "purchaseOrders",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.purchaseOrders.print",
+    "module": "pharmacy",
+    "screen": "purchaseOrders",
+    "action": "print"
+  },
+  {
+    "code": "pharmacy.purchaseOrders.view",
+    "module": "pharmacy",
+    "screen": "purchaseOrders",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.purchaseRequests.approve",
+    "module": "pharmacy",
+    "screen": "purchaseRequests",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.purchaseRequests.cancel",
+    "module": "pharmacy",
+    "screen": "purchaseRequests",
+    "action": "cancel"
+  },
+  {
+    "code": "pharmacy.purchaseRequests.create",
+    "module": "pharmacy",
+    "screen": "purchaseRequests",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.purchaseRequests.view",
+    "module": "pharmacy",
+    "screen": "purchaseRequests",
+    "action": "view"
+  },
+  {
     "code": "pharmacy.reports.print",
     "module": "pharmacy",
     "screen": "reports",
@@ -738,6 +828,24 @@
     "action": "view"
   },
   {
+    "code": "pharmacy.returnRequests.approve",
+    "module": "pharmacy",
+    "screen": "returnRequests",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.returnRequests.create",
+    "module": "pharmacy",
+    "screen": "returnRequests",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.returnRequests.view",
+    "module": "pharmacy",
+    "screen": "returnRequests",
+    "action": "view"
+  },
+  {
     "code": "pharmacy.returns.create",
     "module": "pharmacy",
     "screen": "returns",
@@ -765,6 +873,24 @@
     "code": "pharmacy.stock.view",
     "module": "pharmacy",
     "screen": "stock",
+    "action": "view"
+  },
+  {
+    "code": "pharmacy.stockTake.approve",
+    "module": "pharmacy",
+    "screen": "stockTake",
+    "action": "approve"
+  },
+  {
+    "code": "pharmacy.stockTake.create",
+    "module": "pharmacy",
+    "screen": "stockTake",
+    "action": "create"
+  },
+  {
+    "code": "pharmacy.stockTake.view",
+    "module": "pharmacy",
+    "screen": "stockTake",
     "action": "view"
   },
   {

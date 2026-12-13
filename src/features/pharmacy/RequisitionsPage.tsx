@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, todayIST } from '@/lib/dates'
 import type { Requisition } from '@/types/pharmacy'
-import { NewDeptReturn } from './DeptIssuePage'
+import { NewDeptReturn, ReturnRequestList } from './DeptIssuePage'
 import { useCancelRequisition, useCreateRequisition, useDecideRequisition, useRequisitions } from './queries'
 import { itemLabel, useStoreChoice } from './lib'
 import { useDefaultRequestingRole } from './lib'
@@ -25,7 +25,16 @@ export function RequisitionsPage() {
             <Tabs.Tab value="new">New requisition</Tabs.Tab>
             <Tabs.Tab value="return">Return to pharmacy</Tabs.Tab>
           </Can>
+          <Can permission="pharmacy.returnRequests.create">
+            <Tabs.Tab value="returnRequest">Return requisition</Tabs.Tab>
+          </Can>
         </Tabs.List>
+        <Tabs.Panel value="returnRequest" pt="md">
+          <Stack>
+            <NewDeptReturn asRequest />
+            <ReturnRequestList mine />
+          </Stack>
+        </Tabs.Panel>
         <Tabs.Panel value="list" pt="md">
           <RequisitionList />
         </Tabs.Panel>

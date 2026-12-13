@@ -16,6 +16,7 @@ import { matchImportOption, parseImportBool, type ImportColumn } from '@/lib/exc
 import { DRUG_SCHEDULE_LABELS, DRUG_SCHEDULES, drugInputSchema, ITEM_GST_RATES, ITEM_TYPE_LABELS, ITEM_TYPES, ITEM_UNITS, type Drug, type DrugInput, type ItemType } from '@/types/masters'
 import type { ValueListItem } from '@/types/valueLists'
 import { useDrugs, useGenerics, useSaveDrug, useSetDrugActive, useValueList } from './queries'
+import { useManufacturers } from '../pharmacy/queries'
 
 const SCHEDULE_COLORS: Record<string, string> = { none: 'gray', H: 'blue', H1: 'orange', X: 'red' }
 
@@ -310,14 +311,34 @@ const blank: DrugInput = {
   barcode: '',
   rackName: '',
   shelfName: '',
+  purchaseUnit: 'Strip',
+  manufacturerId: null,
+  isExpirable: true,
+  stockType: 'drug',
+  purchaseGstPercent: null,
+  saleTaxInclusive: true,
+  soldAsOne: false,
+  isCssd: false,
+  isLaundry: false,
+  isConsumable: false,
+  atcCode: '',
 }
-const TEXT_FIELDS = ['manufacturer', 'drugClass', 'code', 'hsnCode', 'barcode', 'rackName', 'shelfName'] as const
+const TEXT_FIELDS = ['manufacturer', 'drugClass', 'code', 'hsnCode', 'barcode', 'rackName', 'shelfName', 'purchaseUnit', 'atcCode'] as const
+/** Store Item Master (13-Dec): yes/no flags. */
+const FLAGS = [
+  { name: 'isExpirable', label: 'Is expirable', description: 'Has an expiry date; off = a GRN needs no expiry' },
+  { name: 'soldAsOne', label: 'Sold as quantity 1', description: 'A package or kit: one on a bill' },
+  { name: 'isConsumable', label: 'Is consume', description: 'Used up by a department, not returned' },
+  { name: 'isCssd', label: 'Is CSSD', description: 'Central Sterile Supply Department item' },
+  { name: 'isLaundry', label: 'Is laundry', description: 'Laundry stock' },
+] as const
 
 function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: () => void; drug: Drug | null }) {
   const save = useSaveDrug()
   const { data: generics } = useGenerics()
+  const { data: makers } = useManufacturers()
   const { data: forms } = useValueList('dosageForm')
-  const { register, control, handleSubmit, reset, setError, formState } = useForm<DrugInput>({ resolver: zodResolverFor(drugInputSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<DrugInput>({ resolver: zodResolverFor(drugInputSchema) })
   useEffect(() => {
     if (opened) reset(drug ? toFormValues<DrugInput>({ ...blank, ...drug }, [...TEXT_FIELDS]) : blank)
   }, [opened, drug, reset])
@@ -387,7 +408,24 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <TextInput label="Manufacturer" {...register('manufacturer')} />
+              <Controller
+                control={control}
+                name="manufacturerId"
+                render={({ field }) => (
+                  <Select
+                    label="Manufacturer"
+                    description="From the Manufacturer master"
+                    searchable
+                    clearable
+                    data={(makers ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                    value={field.value ?? null}
+                    onChange={(v) => {
+                      field.onChange(v)
+                      setValue('manufacturer', makers?.find((m) => m.id === v)?.name ?? '')
+                    }}
+                  />
+                )}
+              />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
               <TextInput label="Class" placeholder="e.g. Antibiotic" {...register('drugClass')} />
@@ -401,9 +439,35 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
             <Grid.Col span={{ base: 6, sm: 3 }}>
               <Controller
                 control={control}
+                name="stockType"
+                render={({ field }) => (
+                  <Select
+                    label="Stock type"
+                    data={[
+                      { value: 'drug', label: 'Drug' },
+                      { value: 'consumable', label: 'Consumable' },
+                      { value: 'nonConsumable', label: 'Non-consumable' },
+                    ]}
+                    allowDeselect={false}
+                    value={field.value ?? 'drug'}
+                    onChange={(v) => field.onChange(v ?? 'drug')}
+                  />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="purchaseUnit"
+                render={({ field }) => <Autocomplete label="Purchase unit" description="Bought in" data={['Box', 'Strip', 'Carton', 'Pack', 'Bottle', 'Vial']} value={field.value ?? ''} onChange={field.onChange} />}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
                 name="unit"
                 render={({ field }) => (
-                  <Autocomplete label="Unit (sold by)" data={[...ITEM_UNITS]} value={field.value ?? ''} onChange={field.onChange} />
+                  <Autocomplete label="Sale unit" description="Sold and counted in" data={[...ITEM_UNITS]} value={field.value ?? ''} onChange={field.onChange} />
                 )}
               />
             </Grid.Col>
@@ -412,9 +476,46 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
                 control={control}
                 name="packSize"
                 render={({ field, fieldState }) => (
-                  <NumberInput label="Pack size" description="Units in one pack" min={1} allowDecimal={false} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : undefined)} error={fieldState.error?.message} />
+                  <NumberInput label="Issue factor" description="Sale units in one purchase unit" min={1} allowDecimal={false} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : undefined)} error={fieldState.error?.message} />
                 )}
               />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="purchaseGstPercent"
+                render={({ field }) => (
+                  <Select
+                    label="Default purchase GST"
+                    placeholder="Same as sale"
+                    clearable
+                    data={ITEM_GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))}
+                    value={field.value == null ? null : String(field.value)}
+                    onChange={(v) => field.onChange(v === null ? null : Number(v))}
+                  />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Controller
+                control={control}
+                name="saleTaxInclusive"
+                render={({ field }) => (
+                  <Select
+                    label="Sale GST type"
+                    data={[
+                      { value: 'inclusive', label: 'Inclusive (in MRP)' },
+                      { value: 'exclusive', label: 'Exclusive (added)' },
+                    ]}
+                    allowDeselect={false}
+                    value={field.value === false ? 'exclusive' : 'inclusive'}
+                    onChange={(v) => field.onChange(v !== 'exclusive')}
+                  />
+                )}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput label="ATC code" placeholder="e.g. N02BE01" {...register('atcCode')} error={e.atcCode?.message} />
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 3 }}>
               <Controller
@@ -443,6 +544,15 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
             <Grid.Col span={{ base: 6, sm: 3 }}>
               <TextInput label="Shelf" {...register('shelfName')} />
             </Grid.Col>
+            {FLAGS.map((f) => (
+              <Grid.Col key={f.name} span={{ base: 12, sm: 6 }}>
+                <Controller
+                  control={control}
+                  name={f.name}
+                  render={({ field }) => <Switch label={f.label} description={f.description} checked={field.value ?? f.name === 'isExpirable'} onChange={(ev) => field.onChange(ev.currentTarget.checked)} />}
+                />
+              </Grid.Col>
+            ))}
             <Grid.Col span={12}>
               <Controller
                 control={control}

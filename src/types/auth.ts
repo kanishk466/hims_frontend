@@ -26,6 +26,8 @@ export interface Role {
   active: boolean
   /** Runs a pharmacy store (role-wise stores, 12-Dec). */
   pharmacyStore?: boolean
+  /** Main Drug Store (13-Dec): Medical or General store. */
+  storeType?: 'medical' | 'general'
 }
 
 export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist'
@@ -336,6 +338,7 @@ export const roleInputSchema = z.object({
   permissions: z.array(z.string()),
   /** Runs a pharmacy store (role-wise stores, 12-Dec). */
   pharmacyStore: z.boolean().optional(),
+  storeType: z.enum(['medical', 'general']).optional(),
 })
 export type RoleInput = z.input<typeof roleInputSchema>
 
@@ -352,5 +355,6 @@ export interface RoleDetail {
   permissions: Permission[]
   /** Runs a pharmacy store: stock sits with it and requisitions are sent to it (12-Dec). */
   pharmacyStore?: boolean
+  storeType?: 'medical' | 'general'
   users: { id: string; name: string; status: UserStatus }[]
 }

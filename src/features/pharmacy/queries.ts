@@ -20,7 +20,7 @@ export const useMoveLegacyLocation = () => usePharmacyMutation(({ departmentId, 
 
 export const useGenericsMaster = (includeInactive = false) => useQuery({ queryKey: ['pharmacy', 'generics', includeInactive], queryFn: () => api.listGenericsMaster(includeInactive) })
 export const useCreateGeneric = () => usePharmacyMutation(api.createGeneric)
-export const useUpdateGeneric = () => usePharmacyMutation(({ id, body }: { id: string; body: { name?: string; active?: boolean } }) => api.updateGeneric(id, body))
+export const useUpdateGeneric = () => usePharmacyMutation(({ id, body }: { id: string; body: { name?: string; strength?: string; strengthUnit?: string; active?: boolean } }) => api.updateGeneric(id, body))
 
 export const useSuppliers = (includeInactive = false) => useQuery({ queryKey: ['pharmacy', 'suppliers', includeInactive], queryFn: () => api.listSuppliers(includeInactive) })
 export const useSaveSupplier = () =>
@@ -30,8 +30,11 @@ export const useStock = (q: { storeId: string | null; q?: string; itemType?: str
   useQuery({ queryKey: ['pharmacy', 'stock', q], queryFn: () => api.getStock({ ...q, storeId: q.storeId! }), enabled: !!q.storeId, placeholderData: keepPreviousData })
 export const useItemBatches = (storeId: string | null, itemId: string | null) =>
   useQuery({ queryKey: ['pharmacy', 'batches', storeId, itemId], queryFn: () => api.getItemBatches(storeId!, itemId!), enabled: !!storeId && !!itemId })
-export const useStockEntries = (q: { from?: string; to?: string; storeId?: string }) => useQuery({ queryKey: ['pharmacy', 'entries', q], queryFn: () => api.listStockEntries(q) })
+export const useStockEntries = (q: { from?: string; to?: string; storeId?: string; status?: string; q?: string }) => useQuery({ queryKey: ['pharmacy', 'entries', q], queryFn: () => api.listStockEntries(q) })
 export const useCreateStockEntry = () => usePharmacyMutation(api.createStockEntry)
+export const useUpdateStockEntry = () => usePharmacyMutation(({ id, input }: { id: string; input: Parameters<typeof api.updateStockEntry>[1] }) => api.updateStockEntry(id, input))
+export const usePostStockEntry = () => usePharmacyMutation(api.postStockEntry)
+export const useDeleteStockEntry = () => usePharmacyMutation(api.deleteStockEntry)
 export const useSetLevels = () => usePharmacyMutation(api.setLevels)
 export const useRenewExpiry = () => usePharmacyMutation(({ batchId, expiry, reason }: { batchId: string; expiry: string; reason: string }) => api.renewExpiry(batchId, { expiry, reason }))
 export const useAdjustStock = () => usePharmacyMutation(api.adjustStock)
@@ -61,3 +64,33 @@ export const useConsume = () => usePharmacyMutation(api.consume)
 export const usePharmacyReports = () => useQuery({ queryKey: ['pharmacy', 'reports'], queryFn: api.listPharmacyReports, staleTime: 300_000 })
 export const usePharmacyReport = (key: string | null, q: PharmacyReportQuery, enabled = true) =>
   useQuery({ queryKey: ['pharmacy', 'report', key, q], queryFn: () => api.runPharmacyReport(key!, q), enabled: !!key && enabled, retry: false })
+
+// Main Drug Store (13-Dec)
+export const usePurchaseRequests = (q: Parameters<typeof api.listPurchaseRequests>[0], enabled = true) =>
+  useQuery({ queryKey: ['pharmacy', 'purchaseRequests', q], queryFn: () => api.listPurchaseRequests(q), enabled })
+export const useCreatePurchaseRequest = () => usePharmacyMutation(api.createPurchaseRequest)
+export const useDecidePurchaseRequests = () => usePharmacyMutation(api.decidePurchaseRequests)
+export const useCancelPurchaseRequest = () => usePharmacyMutation(({ id, reason }: { id: string; reason: string }) => api.cancelPurchaseRequest(id, reason))
+
+export const usePurchaseOrders = (q: Parameters<typeof api.listPurchaseOrders>[0], enabled = true) =>
+  useQuery({ queryKey: ['pharmacy', 'purchaseOrders', q], queryFn: () => api.listPurchaseOrders(q), enabled })
+export const usePurchaseOrder = (id: string | null) => useQuery({ queryKey: ['pharmacy', 'purchaseOrder', id], queryFn: () => api.getPurchaseOrder(id!), enabled: !!id })
+export const useCreatePurchaseOrder = () => usePharmacyMutation(api.createPurchaseOrder)
+export const useApprovePurchaseOrder = () => usePharmacyMutation(api.approvePurchaseOrder)
+export const useCancelPurchaseOrder = () => usePharmacyMutation(({ id, reason }: { id: string; reason: string }) => api.cancelPurchaseOrder(id, reason))
+
+export const useStockTakes = (q: Parameters<typeof api.listStockTakes>[0]) => useQuery({ queryKey: ['pharmacy', 'stockTakes', q], queryFn: () => api.listStockTakes(q) })
+export const useCreateStockTake = () => usePharmacyMutation(api.createStockTake)
+export const useDecideStockTake = () => usePharmacyMutation(({ id, ...body }: { id: string; approve: boolean; reason?: string }) => api.decideStockTake(id, body))
+
+export const useReturnRequests = (q: Parameters<typeof api.listReturnRequests>[0]) => useQuery({ queryKey: ['pharmacy', 'returnRequests', q], queryFn: () => api.listReturnRequests(q) })
+export const useCreateReturnRequest = () => usePharmacyMutation(api.createReturnRequest)
+export const useDecideReturnRequest = () => usePharmacyMutation(({ id, ...body }: { id: string; approve: boolean; reason?: string }) => api.decideReturnRequest(id, body))
+export const useCancelReturnRequest = () => usePharmacyMutation(api.cancelReturnRequest)
+
+export const useDirectIssue = () => usePharmacyMutation(api.directIssue)
+export const useChangeBatchPrice = () => usePharmacyMutation(({ batchId, ...body }: { batchId: string; costPaise?: number; mrpPaise?: number; reason: string }) => api.changeBatchPrice(batchId, body))
+
+export const useManufacturers = (all = false) => useQuery({ queryKey: ['pharmacy', 'manufacturers', all], queryFn: () => api.listManufacturers(all) })
+export const useSaveManufacturer = () => usePharmacyMutation(({ id, input }: { id: string | null; input: Parameters<typeof api.saveManufacturer>[1] }) => api.saveManufacturer(id, input))
+export const useStockEntry = (id: string | null) => useQuery({ queryKey: ['pharmacy', 'entry', id], queryFn: () => api.getStockEntry(id!), enabled: !!id })

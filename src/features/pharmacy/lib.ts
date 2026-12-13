@@ -11,6 +11,8 @@ import { useStores } from './queries'
 /** Helpers shared by the pharmacy screens (kept apart from components for fast refresh). */
 
 export const pharmacyPrintPath = (billId: string) => `/print/pharmacy/${billId}`
+/** Main Drug Store (13-Dec). */
+export const poPrintPath = (id: string) => `/print/purchase-order/${id}`
 
 export const itemLabel = (d: Pick<Drug, 'brand' | 'strength'>) => `${d.brand}${d.strength ? ` ${d.strength}` : ''}`
 

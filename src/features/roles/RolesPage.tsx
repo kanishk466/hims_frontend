@@ -90,7 +90,7 @@ export function RolesPage() {
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 9 }}>
-          <RoleEditor key={`${selected.id}:${selected.permissions.join()}:${selected.name}:${selected.active}:${selected.pharmacyStore}`} role={selected} onCopy={(r) => navigate(`/admin/roles/new/${r.id}`)} onDirtyChange={onDirtyChange} />
+          <RoleEditor key={`${selected.id}:${selected.permissions.join()}:${selected.name}:${selected.active}:${selected.pharmacyStore}:${selected.storeType}`} role={selected} onCopy={(r) => navigate(`/admin/roles/new/${r.id}`)} onDirtyChange={onDirtyChange} />
         </Grid.Col>
       </Grid>
     </Stack>

@@ -75,6 +75,12 @@ export const PERMISSION_CATALOGUE = [
       { key: 'deptIssue', label: 'Issue to department', actions: ['view', 'create'] },
       { key: 'consume', label: 'Consume items', actions: ['view', 'create'] },
       { key: 'reports', label: 'Pharmacy reports', actions: ['view', 'print'] },
+      // Main Drug Store (13-Dec).
+      { key: 'purchaseRequests', label: 'Purchase request (Approve = HOD)', actions: ['view', 'create', 'approve', 'cancel'] },
+      { key: 'purchaseApproval', label: 'Purchase request final approval', actions: ['view', 'approve'] },
+      { key: 'purchaseOrders', label: 'Purchase order', actions: ['view', 'create', 'approve', 'cancel', 'print'] },
+      { key: 'stockTake', label: 'Stock take (physical verification)', actions: ['view', 'create', 'approve'] },
+      { key: 'returnRequests', label: 'Department return requisition', actions: ['view', 'create', 'approve'] },
     ],
   },
   {
@@ -114,6 +120,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'panels', label: 'Panels (TPA / corporate)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'drugs', label: 'Items (drugs & consumables)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'suppliers', label: 'Suppliers', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'manufacturers', label: 'Manufacturers', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'beds', label: 'Room master (wards, rooms, beds)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },

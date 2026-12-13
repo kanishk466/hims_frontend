@@ -6,12 +6,17 @@ type IsoDate = string
 
 /** Pharmacy (10-Dec). Shapes mirror the backend's src/pharmacy services. */
 
+export type StoreType = 'medical' | 'general'
+export const STORE_TYPE_LABELS: Record<StoreType, string> = { medical: 'Medical store', general: 'General store' }
+
 export interface Store {
   id: string
   name: string
   code: string
   type: 'pharmacy'
   active: boolean
+  /** Main Drug Store (13-Dec). */
+  storeType: StoreType
 }
 
 export interface Location {
@@ -24,6 +29,8 @@ export interface Generic {
   id: string
   name: string
   active: boolean
+  strength: string | null
+  strengthUnit: string | null
 }
 
 export interface Supplier {
@@ -33,6 +40,11 @@ export interface Supplier {
   drugLicenseNo: string | null
   phone: string | null
   address: string | null
+  contactPerson: string | null
+  email: string | null
+  city: string | null
+  state: string | null
+  country: string | null
   active: boolean
 }
 export interface SupplierInput {
@@ -41,6 +53,11 @@ export interface SupplierInput {
   drugLicenseNo?: string
   phone?: string
   address?: string
+  contactPerson?: string
+  email?: string
+  city?: string
+  state?: string
+  country?: string
 }
 
 export type StockStatus = 'ok' | 'low' | 'out' | 'over'
@@ -112,15 +129,24 @@ export interface PrescriptionForSale {
 export interface StockEntryLineInput {
   itemId: string
   batchNo: string
-  expiry: IsoDate
+  /** Empty for an item that does not expire. */
+  expiry?: IsoDate
   qty: number
   freeQty: number
   costPaise: number
   mrpPaise: number
   gstPercent: number
+  poLine?: number
+  prId?: string
+  prLine?: number
 }
+/** purchase = GRN; adjustIn = stock-in without GRN (13-Dec). */
+export type StockEntryKind = 'purchase' | 'opening' | 'adjustIn'
 export interface StockEntryInput {
-  kind: 'purchase' | 'opening'
+  kind: StockEntryKind
+  status?: 'draft' | 'posted'
+  source?: 'direct' | 'pr' | 'po'
+  poId?: string
   storeId: string
   supplierId?: string
   invoiceNo?: string
@@ -131,13 +157,19 @@ export interface StockEntryInput {
 export interface StockEntry {
   id: string
   entryNo: string
-  kind: 'purchase' | 'opening'
+  kind: StockEntryKind
+  status: 'draft' | 'posted'
+  source: 'direct' | 'pr' | 'po'
+  poId: string | null
+  poNo: string | null
+  postedAt: IsoDateTime | null
+  postedByName: string | null
   storeId: string
   supplierId: string | null
   supplierName: string | null
   invoiceNo: string | null
   invoiceDate: IsoDate | null
-  lines: (StockEntryLineInput & { name: string; batchId: string })[]
+  lines: (StockEntryLineInput & { name: string; batchId: string; expiry: IsoDate })[]
   totalCostPaise: number
   remarks: string | null
   at: IsoDateTime
@@ -348,4 +380,170 @@ export interface PharmacyReportResult {
   note?: string
   generatedAt: IsoDateTime
   clinicName: string
+}
+
+// ---------------------------------------------------------------- Main Drug Store (13-Dec)
+
+export type PurchaseRequestStatus = 'pending' | 'hodApproved' | 'approved' | 'rejected' | 'cancelled' | 'closed'
+export const PR_STATUS_LABELS: Record<PurchaseRequestStatus, string> = {
+  pending: 'At HOD',
+  hodApproved: 'At final approval',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+  closed: 'Received',
+}
+export const PR_STATUS_COLORS: Record<PurchaseRequestStatus, string> = { pending: 'yellow', hodApproved: 'orange', approved: 'teal', rejected: 'red', cancelled: 'gray', closed: 'blue' }
+
+export interface PurchaseRequestLine {
+  itemId: string
+  name: string
+  unit: string
+  qty: number
+  estRatePaise: number
+  remarks?: string
+  approvedQty: number | null
+  orderedQty: number
+  receivedQty: number
+  receivedDirectQty: number
+}
+export interface PurchaseRequest {
+  id: string
+  prNo: string
+  storeType: StoreType
+  storeId: string
+  storeName: string
+  requestedByRoleId: string
+  requestedByRoleName: string
+  lines: PurchaseRequestLine[]
+  remarks: string | null
+  status: PurchaseRequestStatus
+  estTotalPaise: number
+  createdAt: IsoDateTime
+  createdByName: string
+  hodAt: IsoDateTime | null
+  hodByName: string | null
+  approvedAt: IsoDateTime | null
+  approvedByName: string | null
+  reason: string | null
+}
+export interface PurchaseRequestInput {
+  storeId: string
+  requestedByRoleId: string
+  remarks?: string
+  lines: { itemId: string; qty: number; estRatePaise: number; remarks?: string }[]
+}
+/** Still to buy on a request line (not ordered, not received straight from it). */
+export const prLineLeft = (l: PurchaseRequestLine) => Math.max(0, (l.approvedQty ?? 0) - l.orderedQty - l.receivedDirectQty)
+
+export type PurchaseOrderStatus = 'pending' | 'approved' | 'partial' | 'received' | 'cancelled' | 'closed'
+export const PO_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
+  pending: 'Waiting for approval',
+  approved: 'Approved',
+  partial: 'Part received',
+  received: 'Received',
+  cancelled: 'Cancelled',
+  closed: 'Closed',
+}
+export const PO_STATUS_COLORS: Record<PurchaseOrderStatus, string> = { pending: 'yellow', approved: 'teal', partial: 'orange', received: 'blue', cancelled: 'gray', closed: 'gray' }
+export interface PurchaseOrderLine {
+  itemId: string
+  name: string
+  unit: string
+  qty: number
+  ratePaise: number
+  gstPercent: number
+  prId: string | null
+  prNo: string | null
+  prLine: number | null
+  receivedQty: number
+}
+export interface PurchaseOrder {
+  id: string
+  poNo: string
+  supplierId: string
+  supplierName: string
+  storeId: string
+  storeName: string
+  storeType: StoreType
+  expectedDate: IsoDate | null
+  lines: PurchaseOrderLine[]
+  totalPaise: number
+  remarks: string | null
+  status: PurchaseOrderStatus
+  createdAt: IsoDateTime
+  createdByName: string
+  approvedAt: IsoDateTime | null
+  approvedByName: string | null
+  reason: string | null
+}
+export interface PurchaseOrderInput {
+  supplierId: string
+  storeId: string
+  expectedDate?: IsoDate
+  remarks?: string
+  lines: { itemId: string; qty: number; ratePaise: number; gstPercent: number; prId?: string; prLine?: number }[]
+}
+
+export interface StockTakeLine {
+  batchId: string
+  itemId: string
+  name: string
+  batchNo: string
+  expiry: IsoDate
+  systemQty: number
+  countedQty: number
+  costPaise: number
+  appliedDiff?: number
+}
+export interface StockTake {
+  id: string
+  takeNo: string
+  storeId: string
+  storeName: string
+  lines: StockTakeLine[]
+  remarks: string | null
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: IsoDateTime
+  createdBy: string
+  createdByName: string
+  decidedAt: IsoDateTime | null
+  decidedByName: string | null
+  reason: string | null
+  docNo: string | null
+}
+
+export interface ReturnRequest {
+  id: string
+  reqNo: string
+  fromRoleId: string
+  fromRoleName: string
+  storeId: string
+  storeName: string
+  lines: { batchId: string; itemId: string; name: string; batchNo: string; expiry: IsoDate; qty: number }[]
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  createdAt: IsoDateTime
+  createdByName: string
+  decidedAt: IsoDateTime | null
+  decidedByName: string | null
+  decisionNote: string | null
+}
+
+export interface Manufacturer {
+  id: string
+  name: string
+  address: string | null
+  city: string | null
+  country: string | null
+  phone: string | null
+  active: boolean
+}
+export interface ManufacturerInput {
+  name: string
+  address?: string
+  city?: string
+  country?: string
+  phone?: string
+  active: boolean
 }

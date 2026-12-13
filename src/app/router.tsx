@@ -39,6 +39,7 @@ import { UhidCardPrint } from '@/features/print/UhidCardPrint'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { PharmacyBillPrint } from '@/features/pharmacy/PharmacyBillPrint'
 import { PharmacyReportPrint } from '@/features/pharmacy/PharmacyReportPrint'
+import { GrnPrint, PurchaseOrderPrint } from '@/features/pharmacy/PurchasePrint'
 import { CheckInRedirect } from '@/features/opd/FrontDeskPage'
 import { HomeRedirect } from './HomeRedirect'
 import { AppLayout } from './layout/AppLayout'
@@ -109,6 +110,8 @@ const printRoutes: RouteObject[] = [
   { path: '/print/report/:key', element: <ReportPrint /> },
   guarded('/print/pharmacy/:billId', ['pharmacy.issue.print', 'opd.billing.print'], <PharmacyBillPrint />),
   guarded('/print/pharmacy-report/:key', 'pharmacy.reports.print', <PharmacyReportPrint />),
+  guarded('/print/purchase-order/:id', ['pharmacy.purchaseOrders.print', 'pharmacy.purchaseOrders.view'], <PurchaseOrderPrint />),
+  guarded('/print/grn/:id', ['pharmacy.stock.view', 'pharmacy.stock.create'], <GrnPrint />),
   guarded('/print/handover/:closingId', ['opd.dayEnd.create', 'opd.dayEnd.print'], <HandoverPrint />),
 ]
 

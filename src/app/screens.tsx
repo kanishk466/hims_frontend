@@ -37,7 +37,10 @@ import { ReturnsPage } from '@/features/pharmacy/ReturnsPage'
 import { SalesPage } from '@/features/pharmacy/SalesPage'
 import { StockEntryPage } from '@/features/pharmacy/StockEntryPage'
 import { StockPage } from '@/features/pharmacy/StockPage'
-import { GenericsPage, SuppliersPage } from '@/features/pharmacy/SuppliersPage'
+import { GenericsPage, ManufacturersPage, SuppliersPage } from '@/features/pharmacy/SuppliersPage'
+import { PurchaseOrdersPage } from '@/features/pharmacy/PurchaseOrdersPage'
+import { PurchaseRequestsPage } from '@/features/pharmacy/PurchaseRequestsPage'
+import { StockTakePage } from '@/features/pharmacy/StockTakePage'
 
 /**
  * Real screens, keyed by menu item key. Menu items without an entry here show
@@ -85,6 +88,10 @@ export const SCREENS: Record<string, ReactNode> = {
   pharmacyReports: <PharmacyReportsPage />,
   generics: <GenericsPage />,
   suppliers: <SuppliersPage />,
+  manufacturers: <ManufacturersPage />,
+  purchaseRequests: <PurchaseRequestsPage />,
+  purchaseOrders: <PurchaseOrdersPage />,
+  stockTake: <StockTakePage />,
 }
 
 export const READY_SCREENS = new Set(Object.keys(SCREENS))

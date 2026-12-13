@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Menu, Paper, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Menu, Paper, SegmentedControl, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconCopy, IconDots, IconLock, IconRestore, IconTrash } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -39,6 +39,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const initial = useMemo(() => new Set<Permission>(roleMenus(role.permissions)), [role.permissions])
   const [perms, setPerms] = useState<Set<Permission>>(() => new Set(initial))
   const [store, setStore] = useState(!!role.pharmacyStore)
+  const [storeType, setStoreType] = useState<'medical' | 'general'>(role.storeType ?? 'medical')
   const [nameError, setNameError] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
 
@@ -47,7 +48,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
     for (const p of CLINIC_MENUS) if (initial.has(p) !== perms.has(p)) n++
     return n
   }, [perms, initial])
-  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || store !== !!role.pharmacyStore
+  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || store !== !!role.pharmacyStore || storeType !== (role.storeType ?? 'medical')
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
@@ -55,7 +56,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const save = () => {
     if (!dirty || (readOnly && !storeOnly)) return
     update.mutate(
-      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], pharmacyStore: store } },
+      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], pharmacyStore: store, storeType } },
       {
         onSuccess: (r) => notifySaved(`${r.name} saved. Users get the change on their next action.`),
         onError: (e) => {
@@ -70,6 +71,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
     setDescription(role.description)
     setPerms(new Set(initial))
     setStore(!!role.pharmacyStore)
+    setStoreType(role.storeType ?? 'medical')
     setNameError(null)
   }
   useHotkeys([['mod+S', save]], [])
@@ -109,6 +111,19 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
               onChange={(e) => setStore(e.currentTarget.checked)}
               disabled={!canEdit || !role.active}
             />
+            {store && (
+              <SegmentedControl
+                aria-label="Store type"
+                w={320}
+                value={storeType}
+                onChange={(v) => setStoreType(v as 'medical' | 'general')}
+                disabled={!canEdit || !role.active}
+                data={[
+                  { value: 'medical', label: 'Medical store' },
+                  { value: 'general', label: 'General store' },
+                ]}
+              />
+            )}
             <Group gap={6}>
               {role.isSystem && (
                 <Badge variant="light" color="gray">

@@ -22,6 +22,7 @@ function detail(db: DbShape, r: Role) {
     locked: isLocked(r),
     permissions: [...r.permissions].sort(),
     pharmacyStore: !!r.pharmacyStore,
+    storeType: r.storeType ?? 'medical',
     users: db.users
       .filter((u) => u.roleIds.includes(r.id) && u.clinicId === r.clinicId)
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -109,7 +110,13 @@ export const rolesHandlers: HttpHandler[] = [
       const changes = diff(role.permissions, next)
       const renamed = role.name !== data.name
       const before = { name: role.name, description: role.description, pharmacyStore: role.pharmacyStore }
-      Object.assign(role, { name: data.name, description: data.description ?? '', permissions: next, pharmacyStore: data.pharmacyStore ?? role.pharmacyStore })
+      Object.assign(role, {
+        name: data.name,
+        description: data.description ?? '',
+        permissions: next,
+        pharmacyStore: data.pharmacyStore ?? role.pharmacyStore,
+        storeType: data.storeType ?? role.storeType,
+      })
       const parts = [renamed && `renamed from ${before.name}`, changes.added.length && `${changes.added.length} menu(s) added`, changes.removed.length && `${changes.removed.length} removed`].filter(
         Boolean,
       )

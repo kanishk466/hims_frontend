@@ -177,6 +177,12 @@ export const pharmacyHandlers: HttpHandler[] = [
     }, 201)
   }),
   http.get(url('/pharmacy/suppliers'), ({ request }) => respond(() => (auth(request, ['masters.suppliers.view', 'pharmacy.stock.create']), [{ id: 'sup-1', name: 'Shree Medical Distributors', gstin: '27AAACS1234F1Z5', drugLicenseNo: 'MH-1', phone: null, address: 'Pune', active: true }]))),
+  // Main Drug Store (13-Dec).
+  http.get(url('/pharmacy/manufacturers'), ({ request }) =>
+    respond(() => (auth(request, ['masters.manufacturers.view', 'masters.drugs.view', 'pharmacy.stock.view']), [{ id: 'mfr-1', name: 'Cipla Ltd', address: null, city: 'Mumbai', country: 'India', phone: null, active: true }])),
+  ),
+  http.get(url('/pharmacy/purchase-requests'), ({ request }) => respond(() => (auth(request, ['pharmacy.purchaseRequests.view', 'pharmacy.purchaseApproval.view', 'pharmacy.purchaseOrders.create', 'pharmacy.stock.create']), []))),
+  http.get(url('/pharmacy/purchase-orders'), ({ request }) => respond(() => (auth(request, ['pharmacy.purchaseOrders.view', 'pharmacy.stock.create', 'pharmacy.stock.edit']), []))),
   http.get(url('/pharmacy/reports'), ({ request }) =>
     respond(() => (auth(request, 'pharmacy.reports.view'), [{ key: 'currentStock', title: 'Current stock', description: 'Every item in the store.', needs: ['store'] }])),
   ),

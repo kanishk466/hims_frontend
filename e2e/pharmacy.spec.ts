@@ -47,7 +47,7 @@ test.describe('pharmacy', () => {
     await page.getByLabel('Cost of Pan 40 mg', { exact: true }).fill('6.5')
     await page.getByLabel('MRP of Pan 40 mg', { exact: true }).fill('11.5')
     await page.screenshot({ path: `${SHOTS}/1-stock-entry.png`, fullPage: true })
-    await page.getByRole('button', { name: 'Save stock entry' }).click()
+    await page.getByRole('button', { name: 'Save & post' }).click()
     await expect(page.getByText(/added to stock/)).toBeVisible()
 
     // Patient issue: walk-in, two items.
