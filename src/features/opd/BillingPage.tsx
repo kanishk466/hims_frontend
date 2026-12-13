@@ -25,7 +25,6 @@ import { patientAgeSex } from './format'
 import { PatientBadge } from './PatientBadge'
 import {
   useAdvanceBalance,
-  useAllPatients,
   useBillingContext,
   useBillingSettings,
   useBills,
@@ -60,7 +59,7 @@ export function BillingPage() {
     <Stack gap="lg">
       <PageHeader
         title="Billing counter"
-        subtitle={
+        meta={
           <>
             Collected today: <b>{formatINR(total)}</b>
             {Object.entries(bills?.collectedByMode ?? {}).map(([m, a]) => ` · ${modeLabel(m)} ${formatINR(a)}`)}
@@ -121,22 +120,24 @@ function AllPatientsSearch({ onPick }: { onPick: (p: PatientBrief) => void }) {
   const [q, setQ] = useState('')
   const [debounced] = useDebouncedValue(q, 150)
   const searching = debounced.trim().length >= 2
-  const { data: all, isFetching: loadingAll } = useAllPatients(!searching)
+  // App modifications (13-Dec): no list of every registered patient, only what the search finds.
   const { data: found, isFetching } = usePatientSearch(debounced, searching)
-  const rows = (searching ? found : all) ?? []
+  const rows = searching ? (found ?? []) : []
   return (
     <Card withBorder radius="md">
       <Stack gap="xs">
         <Group justify="space-between">
-          <Text fw={600}>Bill a patient</Text>
-          <Text size="xs" c="dimmed">
-            {searching ? `${rows.length} matching` : 'All registered patients, newest first'}
-          </Text>
+          <Text fw={600}>Old patients</Text>
+          {searching && (
+            <Text size="xs" c="dimmed">
+              {rows.length} matching
+            </Text>
+          )}
         </Group>
         <TextInput
           placeholder="Search by UHID, mobile, name or ABHA"
           leftSection={<IconSearch size={16} />}
-          rightSection={isFetching || loadingAll ? <Loader size={14} /> : null}
+          rightSection={isFetching ? <Loader size={14} /> : null}
           value={q}
           onChange={(e) => setQ(e.currentTarget.value)}
           aria-label="Search registered patients"
@@ -154,9 +155,9 @@ function AllPatientsSearch({ onPick }: { onPick: (p: PatientBrief) => void }) {
                 </Group>
               </UnstyledButton>
             ))}
-            {!rows.length && !isFetching && !loadingAll && (
+            {searching && !rows.length && !isFetching && (
               <Text c="dimmed" ta="center" py="md" size="sm">
-                {searching ? `No patient matches “${debounced}”.` : 'No patients registered yet.'}
+                No patient matches “{debounced}”.
               </Text>
             )}
           </Stack>

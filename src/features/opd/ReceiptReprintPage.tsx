@@ -4,7 +4,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { IconPrinter, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
-import { formatDateTime } from '@/lib/dates'
+import { formatDateTime, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import type { ReceiptKind } from '@/types/opd'
 import { useSearchReceipts } from './queries'
@@ -18,34 +18,40 @@ export function ReceiptReprintPage() {
   const [uhid, setUhid] = useState('')
   const [billNo, setBillNo] = useState('')
   const [receiptNo, setReceiptNo] = useState('')
-  const [date, setDate] = useState<string | null>(null)
-  const [debounced] = useDebouncedValue({ uhid, billNo, receiptNo, date: date ?? undefined }, 250)
+  // App modifications (13-Dec): From / To dates, both today to start with.
+  const [from, setFrom] = useState<string | null>(() => todayIST())
+  const [to, setTo] = useState<string | null>(() => todayIST())
+  const [debounced] = useDebouncedValue({ uhid, billNo, receiptNo, from: from ?? undefined, to: to ?? undefined }, 250)
+  const badRange = !!from && !!to && from > to
   const searched = Object.values(debounced).some(Boolean)
-  const { data: rows, isFetching } = useSearchReceipts(debounced)
+  const { data: rows, isFetching } = useSearchReceipts(badRange ? {} : debounced)
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Receipt reprint search" subtitle="Find a past payment, advance deposit, refund, or advance refund and print it again." />
+      <PageHeader title="Receipt reprint search" />
       <Card withBorder radius="md">
         <Grid align="end">
+          <Grid.Col span={{ base: 6, sm: 2 }}>
+            <DatePickerInput label="From date" value={from} onChange={(v) => setFrom(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" maxDate={to ?? undefined} />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 2 }}>
+            <DatePickerInput label="To date" value={to} onChange={(v) => setTo(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" minDate={from ?? undefined} error={badRange ? 'Before From date' : undefined} />
+          </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 3 }}>
             <TextInput label="UHID" placeholder="e.g. UH00123" value={uhid} onChange={(e) => setUhid(e.currentTarget.value)} data-autofocus />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
+          <Grid.Col span={{ base: 12, sm: 2 }}>
             <TextInput label="Bill no." value={billNo} onChange={(e) => setBillNo(e.currentTarget.value)} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 3 }}>
             <TextInput label="Receipt no." value={receiptNo} onChange={(e) => setReceiptNo(e.currentTarget.value)} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
-            <DatePickerInput label="Date" placeholder="Any date" value={date} onChange={(v) => setDate(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD MMM YYYY" />
           </Grid.Col>
         </Grid>
       </Card>
 
       {!searched && (
         <Alert color="gray" variant="light" icon={<IconSearch />}>
-          Enter at least one of UHID, bill no., receipt no., or date to search.
+          Enter at least one of UHID, bill no., receipt no., or a date to search.
         </Alert>
       )}
       {searched && isFetching && <Loader size="sm" />}

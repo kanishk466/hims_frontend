@@ -26,7 +26,7 @@ export function ServicesPage() {
   const canTariffs = useCan('masters.tariffs.view')
   return (
     <Stack gap="lg">
-      <PageHeader title="Services & tariffs" subtitle="What the hospital bills for, and at what rate for each doctor, payer, visit type and patient category." />
+      <PageHeader title="Services & tariffs" />
       <Tabs value={tab} onChange={(v) => setParams(v && v !== 'services' ? { tab: v } : {})} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="services">Services</Tabs.Tab>

@@ -85,7 +85,6 @@ export function DoctorsPage() {
     <Stack gap="lg">
       <PageHeader
         title="Doctors"
-        subtitle="Consultation fees here become versioned tariffs: a fee change applies from today and old bills keep their price."
         actions={
           <Can permission="masters.doctors.create">
             <Group gap="xs">

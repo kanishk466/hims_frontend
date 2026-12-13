@@ -61,10 +61,7 @@ export function PurchaseRequestsPage() {
   const canFinal = useCan('pharmacy.purchaseApproval.approve')
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Purchase request"
-        subtitle="Ask for items to be bought for a store. The HOD approves first, then Admin / Purchase. Approved requests go on a purchase order or straight to a GRN."
-      />
+      <PageHeader title="Purchase request" />
       <Tabs defaultValue={canCreate ? 'new' : canHod || canFinal ? 'approve' : 'all'} keepMounted={false}>
         <Tabs.List>
           {canCreate && <Tabs.Tab value="new">Create purchase request</Tabs.Tab>}

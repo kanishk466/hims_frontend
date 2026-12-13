@@ -23,6 +23,8 @@ export const VALUE_LIST_TYPES: ValueListType[] = [
   { key: 'maritalStatus', label: 'Marital status', group: 'Registration', description: '', fields: [] },
   { key: 'bloodGroup', label: 'Blood groups', group: 'Registration', description: '', fields: [] },
   { key: 'relation', label: 'Relations', group: 'Registration', description: 'Relation of the guardian or next of kin.', fields: [] },
+  { key: 'religion', label: 'Religions', group: 'Registration', description: 'Religion on the registration form.', fields: [] },
+  { key: 'language', label: 'Languages', group: 'Registration', description: 'Language the patient speaks.', fields: [] },
   { key: 'idProof', label: 'ID proof types', group: 'Registration', description: 'Documents accepted as identity proof.', fields: [] },
   {
     key: 'patientCategory',

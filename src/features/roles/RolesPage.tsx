@@ -42,7 +42,6 @@ export function RolesPage() {
     <Stack gap="lg">
       <PageHeader
         title="Role & Menu Configuration"
-        subtitle="A role is a set of menus. Give users roles, and what they may do on each menu, on User Registration and Right."
         actions={
           <Can permission="admin.roles.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/admin/roles/new')}>

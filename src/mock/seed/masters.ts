@@ -96,6 +96,8 @@ const LISTS: Record<string, Row[]> = {
     'Fever', 'Cough', 'Cold / running nose', 'Sore throat', 'Headache', 'Body ache', 'Weakness', 'Abdominal pain', 'Vomiting', 'Loose motions',
     'Burning urination', 'Breathlessness', 'Chest pain', 'Giddiness', 'Joint pain', 'Back pain', 'Skin rash', 'Itching', 'Ear pain', 'Acidity',
   ].map((c, i) => [`C${String(i + 1).padStart(2, '0')}`, c] as Row),
+  religion: [['HINDU', 'Hindu'], ['MUSLIM', 'Muslim'], ['CHRISTIAN', 'Christian'], ['SIKH', 'Sikh'], ['BUDDHIST', 'Buddhist'], ['JAIN', 'Jain'], ['PARSI', 'Parsi'], ['OTHER', 'Other']],
+  language: [['HINDI', 'Hindi'], ['ENGLISH', 'English'], ['MARATHI', 'Marathi'], ['GUJARATI', 'Gujarati'], ['BENGALI', 'Bengali'], ['TAMIL', 'Tamil'], ['TELUGU', 'Telugu'], ['KANNADA', 'Kannada'], ['MALAYALAM', 'Malayalam'], ['PUNJABI', 'Punjabi'], ['URDU', 'Urdu'], ['OTHER', 'Other']],
   userDepartment: [['ADMIN', 'Administration'], ['FRONTOFFICE', 'Front office'], ['ACCOUNTS', 'Accounts & billing'], ['MEDICAL', 'Medical'], ['NURSING', 'Nursing'], ['PHARMACY', 'Pharmacy'], ['LAB', 'Laboratory'], ['RADIOLOGY', 'Radiology'], ['IT', 'IT']],
   panelDocument: [['EMPID', 'Employee ID card'], ['INSCARD', 'Insurance / TPA card'], ['CGHS', 'CGHS card'], ['ESIC', 'ESIC e-pehchan card'], ['REFER', 'Referral letter'], ['PREAUTH', 'Pre-authorisation letter'], ['AADHAAR', 'Aadhaar']],
 }

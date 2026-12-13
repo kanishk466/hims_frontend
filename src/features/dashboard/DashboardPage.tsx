@@ -8,7 +8,7 @@ import { useMenuPermissions } from '@/auth/activeRole'
 import { usePermissions } from '@/auth/useCan'
 import { filterMenu } from '@/app/menu'
 import { PageHeader } from '@/components/PageHeader'
-import { formatLongDate, greeting } from '@/lib/dates'
+import { greeting } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
 import { MdDashboard } from '@/features/reports/MdDashboard'
 import { GettingStartedCard } from '@/features/gettingStarted/GettingStartedCard'
@@ -41,7 +41,6 @@ export function DashboardPage() {
     <Stack gap="lg">
       <PageHeader
         title={`${greeting(now)}, ${session.user.name.split(' ').slice(0, 2).join(' ')}`}
-        subtitle={`${formatLongDate(now)} · ${session.clinic?.name ?? ''} · ${session.roles.map((r) => r.name).join(', ')}`}
         actions={
           <>
             <Can permission="opd.registration.create">

@@ -39,7 +39,7 @@ export function PharmacyReportsPage() {
   if (!info)
     return (
       <Stack gap="lg">
-        <PageHeader title="Pharmacy reports" subtitle="Stock, sales, collections, departments and movement." />
+        <PageHeader title="Pharmacy reports" />
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
           {(reports ?? []).map((rep) => (
             <UnstyledButton key={rep.key} onClick={() => set({ report: rep.key })}>
@@ -62,7 +62,6 @@ export function PharmacyReportsPage() {
     <Stack gap="md">
       <PageHeader
         title={info.title}
-        subtitle={info.description}
         actions={
           <>
             <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => setParams(new URLSearchParams(), { replace: true })}>

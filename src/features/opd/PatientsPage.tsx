@@ -34,7 +34,7 @@ export function PatientsPage() {
   return (
     <Stack gap="lg">
       {/* Client change (09-Dec): registration has its own menu (Patient Registration); this screen only finds patients. */}
-      <PageHeader title="Patient History" subtitle="Search a patient by UHID, mobile, name or ABHA, or list the patients seen between two visit dates." />
+      <PageHeader title="Patient History" />
       <Card withBorder radius="md">
         <Group align="flex-end" gap="sm" wrap="wrap">
           <div style={{ width: 340, maxWidth: '100%' }}>

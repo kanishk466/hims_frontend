@@ -21,7 +21,7 @@ import {
   type BillDraft,
   type DirectBillDraft,
 } from '@/api/billing'
-import { addAddendum, cancelOrder, completeConsultation, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
+import { addAddendum, cancelOrder, completeConsultation, sendForReview, getConsultation, getPrescriptionView, orderServices, saveNote, saveRxTemplate, searchIcd10 } from '@/api/emr'
 import { admitKnownPatient, changeCasualtyBed, changeCasualtyPayer, closeCasualty, confirmTemporaryPatient, getEmergencyContext, listCasualty, mergeTemporaryPatient, recordMlc, registerEmergency, type CasualtyFilters } from '@/api/emergency'
 import { depositAdvance, getAdvanceBalance, getPatientAccount, getStatementView, refundAdvance, settle } from '@/api/ledger'
 import { captureBiometric, createPatient, getPatient, removePatientDocument, searchPatients, searchRegistered, updatePatient, uploadPatientDocument, verifyAbha, type RegisteredFilters } from '@/api/patients'
@@ -178,6 +178,7 @@ export function useCompleteConsultation() {
     },
   })
 }
+export const useSendForReview = () => useOpdMutation(({ visitId, content }: { visitId: string; content: NoteContent }) => sendForReview(visitId, content))
 export const useAddAddendum = () => useOpdMutation(({ visitId, text }: { visitId: string; text: string }) => addAddendum(visitId, text))
 export const useOrderServices = () => useOpdMutation(({ visitId, serviceIds }: { visitId: string; serviceIds: string[] }) => orderServices(visitId, serviceIds))
 export const useCancelOrder = () => useOpdMutation((id: string) => cancelOrder(id))

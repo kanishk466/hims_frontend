@@ -40,3 +40,21 @@ button:focus-visible > .demo-user-card {
     --auth-justify: flex-end;
   }
 }
+
+/* Mandatory fields: no "*" after the label; a red line under the box instead (whole app). */
+.mantine-InputWrapper-required {
+  display: none;
+}
+.mantine-InputWrapper-root:has(> .mantine-InputWrapper-label .mantine-InputWrapper-required) .mantine-Input-input,
+.mantine-InputWrapper-root:has(> .mantine-InputWrapper-label .mantine-InputWrapper-required) .mantine-SegmentedControl-root,
+.app-required-line {
+  border-bottom: 2px solid var(--mantine-color-red-6);
+}
+
+/* Consultation: the note / prescription column scrolls on its own; the patient summary stays in view. */
+@media (min-width: 62em) {
+  .consult-scroll {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+  }
+}

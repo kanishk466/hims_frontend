@@ -35,7 +35,6 @@ export function StockPage() {
     <Stack gap="lg">
       <PageHeader
         title="Stock & tools"
-        subtitle="Stock on hand by item. Open an item for its batches: change an expiry, correct a count, or return to the supplier."
         actions={
           <Group align="flex-end">
             <StoreSelect value={storeId} onChange={setStoreId} />

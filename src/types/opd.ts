@@ -52,53 +52,81 @@ export const DEFAULT_OPD_SETTINGS: OpdSettings = {
 export const GENDERS = ['M', 'F', 'O'] as const
 export const GENDER_LABELS: Record<(typeof GENDERS)[number], string> = { M: 'Male', F: 'Female', O: 'Other' }
 
-export const patientInputSchema = z
-  .object({
-    salutation: z.string().optional(),
-    name: z.string().trim().min(2, 'Enter the patient’s full name'),
-    gender: z.enum(GENDERS, { error: 'Choose gender' }),
-    /** Either an exact DOB, or an age that gives an approximate DOB. */
-    dob: z.string().regex(DATE_RE, 'Enter date of birth or age'),
-    dobApprox: z.boolean(),
-    mobile: mobileSchema,
-    altMobile: optionalMobile,
-    email: optionalEmail,
-    addressLine: optionalText,
-    city: optionalText,
-    pinCode: optionalPattern(/^\d{6}$/, 'Enter a 6-digit PIN code'),
-    bloodGroup: z.string().optional().nullable(),
-    idProofType: z.string().optional().nullable(),
-    idProofNo: optionalText,
-    abhaNumber: optionalPattern(/^\d{2}-\d{4}-\d{4}-\d{4}$/, 'ABHA number is 14 digits: 12-3456-7890-1234'),
-    guardianName: optionalText,
-    guardianRelation: z.string().optional().nullable(),
-    referralSource: z.string().optional().nullable(),
-    category: z.string().min(1),
-    allergies: z.array(z.string()),
-    chronicConditions: z.array(z.string()),
-    /** Confirm creating although possible duplicates were shown (needs opd.registration.approve). */
-    confirmNotDuplicate: z.boolean().optional(),
-    /** A supervisor's PIN allowing a registration that matches an existing patient. */
-    supervisorOverride: supervisorPinSchema.optional(),
-    // ---- App modifications (11-Dec) ----
-    isInternational: z.boolean().optional(),
-    passportNo: optionalText,
-    country: optionalText,
-    permanentAddress: optionalText,
-    emergencyName: optionalText,
-    emergencyMobile: optionalMobile,
-    emergencyAddress: optionalText,
-    /** The patient's own panel (default payer); null = cash. */
-    panelId: z.string().optional().nullable(),
-    panelCardNo: optionalText,
-    /** Registering a family member of this patient. */
-    familyOf: z.string().optional(),
-  })
-  .refine((p) => p.dob <= new Date().toISOString().slice(0, 10), { path: ['dob'], message: 'Date of birth cannot be in the future' })
-  .refine((p) => !p.isInternational || !!p.passportNo, { path: ['passportNo'], message: 'Enter the passport number' })
-  .refine((p) => !p.isInternational || !!p.country, { path: ['country'], message: 'Choose the country' })
-  .refine((p) => !p.panelCardNo || !!p.panelId, { path: ['panelId'], message: 'Choose the panel for this card number' })
+const patientInputObject = z.object({
+  salutation: z.string().optional(),
+  name: z.string().trim().min(2, 'Enter the patient’s full name'),
+  gender: z.enum(GENDERS, { error: 'Choose gender' }),
+  /** Either an exact DOB, or an age that gives an approximate DOB. */
+  dob: z.string().regex(DATE_RE, 'Enter date of birth or age'),
+  dobApprox: z.boolean(),
+  mobile: mobileSchema,
+  altMobile: optionalMobile,
+  email: optionalEmail,
+  addressLine: optionalText,
+  city: optionalText,
+  pinCode: optionalPattern(/^\d{6}$/, 'Enter a 6-digit PIN code'),
+  bloodGroup: z.string().optional().nullable(),
+  idProofType: z.string().optional().nullable(),
+  idProofNo: optionalText,
+  abhaNumber: optionalPattern(/^\d{2}-\d{4}-\d{4}-\d{4}$/, 'ABHA number is 14 digits: 12-3456-7890-1234'),
+  guardianName: optionalText,
+  guardianRelation: z.string().optional().nullable(),
+  referralSource: z.string().optional().nullable(),
+  category: z.string().min(1),
+  allergies: z.array(z.string()),
+  chronicConditions: z.array(z.string()),
+  /** Confirm creating although possible duplicates were shown (needs opd.registration.approve). */
+  confirmNotDuplicate: z.boolean().optional(),
+  /** A supervisor's PIN allowing a registration that matches an existing patient. */
+  supervisorOverride: supervisorPinSchema.optional(),
+  // ---- App modifications (11-Dec) ----
+  isInternational: z.boolean().optional(),
+  passportNo: optionalText,
+  country: optionalText,
+  permanentAddress: optionalText,
+  emergencyName: optionalText,
+  emergencyMobile: optionalMobile,
+  emergencyAddress: optionalText,
+  /** The patient's own panel (default payer); null = cash. */
+  panelId: z.string().optional().nullable(),
+  panelCardNo: optionalText,
+  // ---- App modifications (13-Dec) ----
+  /** Form only: Cash / Corporate / TPA / …; the panel list shows that type. Not stored. */
+  panelType: z.string().optional().nullable(),
+  panelPolicyNo: optionalText,
+  panelCardName: optionalText,
+  panelCardExpiry: z.string().optional().nullable(),
+  guardianMobile: optionalMobile,
+  birthPlace: optionalText,
+  religion: z.string().optional().nullable(),
+  language: z.string().optional().nullable(),
+  identityMark1: optionalText,
+  identityMark2: optionalText,
+  remarks: optionalText,
+  addressCountry: optionalText,
+  /** Registering a family member of this patient. */
+  familyOf: z.string().optional(),
+})
+
+type PatientShape = z.infer<typeof patientInputObject>
+/** Rules across fields, shared by the API input and the registration form. */
+const patientRules = <S extends z.ZodType<PatientShape>>(schema: S) =>
+  schema
+    .refine((p) => p.dob <= new Date().toISOString().slice(0, 10), { path: ['dob'], message: 'Date of birth cannot be in the future' })
+    .refine((p) => !p.isInternational || !!p.passportNo, { path: ['passportNo'], message: 'Enter the passport number' })
+    .refine((p) => !p.isInternational || !!p.country, { path: ['country'], message: 'Choose the country' })
+    .refine((p) => !p.panelCardNo || !!p.panelId, { path: ['panelId'], message: 'Choose the panel for this card number' })
+    .refine((p) => !p.panelType || p.panelType === 'cash' || !!p.panelId, { path: ['panelId'], message: 'Choose the panel' })
+    .refine((p) => !p.panelId || !!p.panelCardNo?.trim(), { path: ['panelCardNo'], message: 'Enter the card no.' })
+
+export const patientInputSchema = patientRules(patientInputObject)
 export type PatientInput = z.infer<typeof patientInputSchema>
+
+/** The registration form (App modifications, 13-Dec): title and guardian / next of kin are
+ *  mandatory there. The API keeps accepting records without them (emergency, imports). */
+export const patientFormSchema = patientInputSchema
+  .refine((p) => !!p.salutation, { path: ['salutation'], message: 'Choose the title' })
+  .refine((p) => !!p.guardianName?.trim(), { path: ['guardianName'], message: 'Enter the guardian / next of kin' })
 
 export interface PatientDocument {
   id: string
@@ -229,13 +257,14 @@ export interface DaySlots {
 
 /* ---------- Visit ---------- */
 
-export const VISIT_STATUSES = ['checkedIn', 'billed', 'vitalsDone', 'inConsultation', 'completed', 'cancelled', 'noShow'] as const
+export const VISIT_STATUSES = ['checkedIn', 'billed', 'vitalsDone', 'inConsultation', 'review', 'completed', 'cancelled', 'noShow'] as const
 export type VisitStatus = (typeof VISIT_STATUSES)[number]
 export const VISIT_STATUS_LABELS: Record<VisitStatus, string> = {
   checkedIn: 'Checked in',
   billed: 'Billed',
   vitalsDone: 'Vitals done',
   inConsultation: 'In consultation',
+  review: 'Review',
   completed: 'Completed',
   cancelled: 'Cancelled',
   noShow: 'No-show',
@@ -245,6 +274,7 @@ export const VISIT_STATUS_COLORS: Record<VisitStatus, string> = {
   billed: 'blue',
   vitalsDone: 'cyan',
   inConsultation: 'orange',
+  review: 'yellow',
   completed: 'teal',
   cancelled: 'red',
   noShow: 'red',
@@ -931,6 +961,12 @@ export const emergencyInputSchema = z
     doctorId: z.string().min(1, 'Choose the duty doctor'),
     /** "cash" (default when absent) or a panel id. */
     payerId: z.string().optional(),
+    /** App modifications (13-Dec): panel type (form only) and the card details when the payer is a panel. */
+    panelType: z.string().optional().nullable(),
+    panelCardNo: optionalText,
+    panelPolicyNo: optionalText,
+    panelCardName: optionalText,
+    panelCardExpiry: z.string().optional().nullable(),
     bedId: z.string().optional().nullable(),
     isMlc: z.boolean(),
     policeStation: optionalText,
@@ -939,6 +975,7 @@ export const emergencyInputSchema = z
   })
   .refine((v) => !v.isMlc || !!v.policeStation, { path: ['policeStation'], message: 'Enter the police station' })
   .refine((v) => !v.isMlc || !!v.mlcNo, { path: ['mlcNo'], message: 'Enter the MLC number' })
+  .refine((v) => !v.panelType || v.panelType === 'cash' || (!!v.payerId && v.payerId !== 'cash'), { path: ['payerId'], message: 'Choose the panel' })
 export type EmergencyInput = z.infer<typeof emergencyInputSchema>
 
 /** App modifications (11-Dec): admit a registered patient to casualty. */
@@ -947,6 +984,12 @@ export const admitKnownSchema = z
     patientId: z.string().min(1, 'Choose the patient'),
     doctorId: z.string().min(1, 'Choose the duty doctor'),
     payerId: z.string().min(1),
+    /** App modifications (13-Dec): panel type (form only) and the card details when the payer is a panel. */
+    panelType: z.string().optional().nullable(),
+    panelCardNo: optionalText,
+    panelPolicyNo: optionalText,
+    panelCardName: optionalText,
+    panelCardExpiry: z.string().optional().nullable(),
     bedId: z.string().optional().nullable(),
     broughtBy: optionalText,
     broughtFrom: optionalText,
@@ -958,6 +1001,7 @@ export const admitKnownSchema = z
   })
   .refine((v) => !v.isMlc || !!v.policeStation, { path: ['policeStation'], message: 'Enter the police station' })
   .refine((v) => !v.isMlc || !!v.mlcNo, { path: ['mlcNo'], message: 'Enter the MLC number' })
+  .refine((v) => !v.panelType || v.panelType === 'cash' || (!!v.payerId && v.payerId !== 'cash'), { path: ['payerId'], message: 'Choose the panel' })
 export type AdmitKnownInput = z.infer<typeof admitKnownSchema>
 
 export const CASUALTY_OUTCOMES = ['discharged', 'shifted', 'referred', 'lama', 'expired'] as const

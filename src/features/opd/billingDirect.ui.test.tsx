@@ -5,11 +5,13 @@ import { loginAs, renderRoute } from '@/test/utils'
 
 /** Client change "Application Modifications" (09-Dec): the Billing screen. */
 describe('Billing: bill any registered patient directly', () => {
-  it('lists every registered patient and puts the picked one on top, with the billing details fields', async () => {
+  it('Old patients: only the search (no list of everyone); the picked one goes on top, with the billing details fields', async () => {
     await loginAs('cashier')
     const { router } = renderRoute('/opd/billing')
-    const list = await screen.findByRole('listbox', { name: 'Registered patients' })
-    await waitFor(() => expect(within(list).getAllByRole('option').length).toBeGreaterThan(5))
+    expect(await screen.findByText('Old patients')).toBeInTheDocument()
+    expect(screen.queryByText('Bill a patient')).toBeNull()
+    const list = screen.getByRole('listbox', { name: 'Registered patients' })
+    expect(within(list).queryAllByRole('option')).toHaveLength(0)
     await userEvent.type(screen.getByLabelText('Search registered patients'), 'Swati')
     await userEvent.click(await within(list).findByRole('option', { name: /Swati Kadam/ }))
     await waitFor(() => expect(router.state.location.search).toMatch(/patient=/))

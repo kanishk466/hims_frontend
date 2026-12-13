@@ -60,7 +60,6 @@ export function SetupWizardPage() {
     <Stack gap="lg">
       <PageHeader
         title="Clinic setup"
-        subtitle={progress.complete ? 'All required steps are done. You can come back here any time to change settings.' : 'Five short steps before your first patient. Each step saves on its own, so you can stop and come back.'}
       />
 
       <Grid gap="lg">

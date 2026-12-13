@@ -122,11 +122,7 @@ export function PatientIssuePage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Patient issue"
-        subtitle="Sell to a registered patient or a walk-in customer. Earliest-expiring batches are used unless you pick one."
-        actions={<StoreSelect value={storeId} onChange={setStoreId} />}
-      />
+      <PageHeader title="Patient issue" actions={<StoreSelect value={storeId} onChange={setStoreId} />} />
       <Grid gap="md">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Card withBorder radius="md">

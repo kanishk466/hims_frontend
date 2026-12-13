@@ -57,7 +57,6 @@ function ReportView({ reportKey }: { reportKey: ReportKey }) {
     <Stack gap="md">
       <PageHeader
         title={info.title}
-        subtitle={info.description}
         actions={
           <>
             <Button component={Link} to="/reports" variant="subtle" leftSection={<IconArrowLeft size={16} />}>

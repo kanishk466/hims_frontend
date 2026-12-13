@@ -47,6 +47,11 @@ export function completeConsultation(visitId: string, content: NoteContent): Pro
   return request(`/opd/visits/${visitId}/complete`, { method: 'POST', body: content })
 }
 
+/** App modifications (13-Dec): save the note and put the visit in "Review" (sent for tests / reports). */
+export function sendForReview(visitId: string, content: NoteContent): Promise<ClinicalNote> {
+  return request(`/opd/visits/${visitId}/review`, { method: 'POST', body: content })
+}
+
 export function addAddendum(visitId: string, text: string): Promise<ClinicalNote> {
   return request(`/opd/visits/${visitId}/notes/addendum`, { method: 'POST', body: { text } })
 }

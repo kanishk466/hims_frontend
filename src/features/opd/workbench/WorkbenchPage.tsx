@@ -1,7 +1,7 @@
-import { Alert, Badge, Button, Card, Group, Select, Stack, Table, Text, Title } from '@mantine/core'
+import { Badge, Button, Card, ColorSwatch, Group, Stack, Table, Text, Title } from '@mantine/core'
 import { IconSpeakerphone, IconStethoscope } from '@tabler/icons-react'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
@@ -11,47 +11,20 @@ import type { VisitSearch } from '@/api/visits'
 import { formatTime } from '@/lib/dates'
 import { formatDmy } from '@/lib/forms/render'
 import { todayFilters } from '@/lib/opd/triage'
-import { useDoctors } from '../../masters/queries'
 import { patientAgeSex } from '../format'
 import { useCallNext, useCallVisit, useVisitSearch, useVisits } from '../queries'
 import { TriageBadge, VisitFilters } from '../VisitFilters'
 import { MlcBadge } from '../MlcBadge'
 import { VisitStatusBadge } from '../VisitStatusBadge'
-
-const PICKED_DOCTOR_KEY = 'hms.workbench.doctorId'
-
-function readPickedDoctor(): string | null {
-  try {
-    return window.localStorage.getItem(PICKED_DOCTOR_KEY)
-  } catch {
-    return null
-  }
-}
-
-function writePickedDoctor(id: string | null) {
-  try {
-    if (id) window.localStorage.setItem(PICKED_DOCTOR_KEY, id)
-    else window.localStorage.removeItem(PICKED_DOCTOR_KEY)
-  } catch {
-    // Storage can be unavailable (private mode); the pick then lasts for this visit only.
-  }
-}
+import { VISIT_STATUS_COLORS, type VisitStatus } from '@/types/opd'
 
 /** OPD Spec screen 8: today's patients for the doctor, call next, open the consultation. */
 export function WorkbenchPage() {
   const { data: session } = useSession()
-  const myDoctor = session?.user.doctorId ?? null
-  // BUG-061: remember the last doctor picked here (per browser), so coming back to the
-  // workbench does not ask again. A doctor login always sees their own queue.
-  const [picked, setPickedState] = useState<string | null>(() => readPickedDoctor())
-  const setPicked = (id: string | null) => {
-    setPickedState(id)
-    writePickedDoctor(id)
-  }
-  const { data: doctors } = useDoctors()
-  // A remembered id from another clinic or a removed doctor is ignored.
-  const pickedValid = picked && (!doctors || doctors.some((d) => d.id === picked)) ? picked : null
-  const doctorId = myDoctor ?? pickedValid
+  // App modifications (13-Dec): no doctor picker. A doctor login sees their own room and queue;
+  // everyone else finds patients below (doctor is one of the filters).
+  const doctorId = session?.user.doctorId ?? null
+  const myDoctor = doctorId
   const { data: visits } = useVisits({ doctorId: doctorId ?? undefined }, 4000)
   const canCall = useCan('opd.queue.edit')
   const callNext = useCallNext()
@@ -59,31 +32,13 @@ export function WorkbenchPage() {
   const navigate = useNavigate()
   const rows = doctorId ? (visits ?? []) : []
   const inside = rows.find((v) => v.status === 'inConsultation')
-  const waiting = rows.filter((v) => ['checkedIn', 'billed', 'vitalsDone'].includes(v.status))
+  // Review patients (back with their reports) wait with the others, marked in yellow.
+  const waiting = rows.filter((v) => ['checkedIn', 'billed', 'vitalsDone', 'review'].includes(v.status))
   const done = rows.filter((v) => v.status === 'completed')
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Doctor workbench"
-        subtitle={myDoctor ? 'Your patients today.' : 'Pick a doctor to see their queue.'}
-        actions={
-          !myDoctor && (
-            <Select
-              placeholder="Choose doctor"
-              data={(doctors ?? []).map((d) => ({
-                value: d.id,
-                label: d.name,
-              }))}
-              value={pickedValid}
-              onChange={setPicked}
-              searchable
-              w={240}
-              aria-label="Doctor"
-            />
-          )
-        }
-      />
+      <PageHeader title="Doctor workbench" actions={<StatusLegend />} />
       {doctorId && (
         <Card withBorder radius="md" bg={inside ? 'var(--mantine-color-orange-light)' : undefined}>
           <Group justify="space-between">
@@ -143,7 +98,7 @@ export function WorkbenchPage() {
                 </Table.Tr>
               )}
               {waiting.map((v) => (
-                <Table.Tr key={v.id}>
+                <Table.Tr key={v.id} style={statusRowStyle(v.status)}>
                   <Table.Td w={50}>
                     <Text fw={700}>{v.token}</Text>
                   </Table.Td>
@@ -228,7 +183,6 @@ export function WorkbenchPage() {
           </Table>
         </Card>
       )}
-      {!doctorId && <Alert variant="light">Pick a doctor above.</Alert>}
       <FindPatients myDoctor={myDoctor} />
     </Stack>
   )
@@ -239,6 +193,38 @@ export function WorkbenchPage() {
  * and consultation status (Pending, Completed, Review = follow-up visits). A row opens the
  * consultation.
  */
+/** Colours a doctor reads at a glance (App modifications, 13-Dec). */
+const LEGEND: { label: string; color: string }[] = [
+  { label: 'Waiting', color: 'gray' },
+  { label: 'Vitals done', color: VISIT_STATUS_COLORS.vitalsDone },
+  { label: 'In consultation', color: VISIT_STATUS_COLORS.inConsultation },
+  { label: 'Review', color: VISIT_STATUS_COLORS.review },
+  { label: 'Completed', color: VISIT_STATUS_COLORS.completed },
+  { label: 'No-show', color: VISIT_STATUS_COLORS.noShow },
+]
+
+const statusColor = (status: VisitStatus) => (status === 'checkedIn' || status === 'billed' ? 'gray' : VISIT_STATUS_COLORS[status])
+
+function statusRowStyle(status: VisitStatus): CSSProperties {
+  const c = statusColor(status)
+  return { boxShadow: `inset 4px 0 0 var(--mantine-color-${c}-6)`, background: status === 'completed' || status === 'checkedIn' || status === 'billed' ? undefined : `var(--mantine-color-${c}-light)` }
+}
+
+function StatusLegend() {
+  return (
+    <Group gap="sm" wrap="wrap" aria-label="Status colours">
+      {LEGEND.map((l) => (
+        <Group key={l.label} gap={4} wrap="nowrap">
+          <ColorSwatch color={`var(--mantine-color-${l.color}-6)`} size={12} withShadow={false} />
+          <Text size="xs" c="dimmed">
+            {l.label}
+          </Text>
+        </Group>
+      ))}
+    </Group>
+  )
+}
+
 function FindPatients({ myDoctor }: { myDoctor: string | null }) {
   const navigate = useNavigate()
   const defaults = todayFilters(myDoctor ? { doctorId: myDoctor } : {})
@@ -281,7 +267,13 @@ function FindPatients({ myDoctor }: { myDoctor: string | null }) {
                 </Table.Tr>
               )}
               {rows.map((v) => (
-                <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/opd/workbench/${v.id}`)} aria-label={`Open ${v.patient.name}, ${formatDmy(v.date)}`}>
+                <Table.Tr
+                  key={v.id}
+                  style={{ cursor: 'pointer', ...statusRowStyle(v.status) }}
+                  onClick={() => navigate(`/opd/workbench/${v.id}`)}
+                  aria-label={`Open ${v.patient.name}, ${formatDmy(v.date)}`}
+                  data-status={v.status}
+                >
                   <Table.Td>{formatDmy(v.date)}</Table.Td>
                   <Table.Td>{v.token}</Table.Td>
                   <Table.Td>

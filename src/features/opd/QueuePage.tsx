@@ -33,7 +33,6 @@ export function QueuePage() {
     <Stack gap="lg">
       <PageHeader
         title="Queue"
-        subtitle="Today’s tokens per doctor. Updates every few seconds and across open tabs."
         actions={
           <Group gap="xs">
             <Select placeholder="All doctors" data={(doctors ?? []).map((d) => ({ value: d.id, label: d.name }))} value={doctorId} onChange={setDoctorId} clearable searchable w={220} aria-label="Filter by doctor" />

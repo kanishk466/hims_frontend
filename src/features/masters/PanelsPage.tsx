@@ -44,7 +44,6 @@ export function PanelsPage() {
     <Stack gap="lg">
       <PageHeader
         title="Panels"
-        subtitle="Companies, TPAs, insurers and government schemes that pay all or part of a patient’s bill."
         actions={
           <Can permission="masters.panels.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/masters/panels/new')}>

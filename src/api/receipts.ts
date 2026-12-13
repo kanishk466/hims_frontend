@@ -26,6 +26,9 @@ export interface ReceiptSearchFilters {
   billNo?: string
   receiptNo?: string
   date?: string
+  /** App modifications (13-Dec): a date range (YYYY-MM-DD). */
+  from?: string
+  to?: string
 }
 
 /** At least one filter is required (the backend 400s otherwise); any combination narrows further. */
@@ -35,6 +38,8 @@ export function searchReceipts(filters: ReceiptSearchFilters): Promise<ReceiptSe
   if (filters.billNo) params.set('billNo', filters.billNo)
   if (filters.receiptNo) params.set('receiptNo', filters.receiptNo)
   if (filters.date) params.set('date', filters.date)
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
   return request(`/opd/receipts?${params.toString()}`)
 }
 

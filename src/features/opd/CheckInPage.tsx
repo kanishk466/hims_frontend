@@ -49,7 +49,7 @@ export function CheckInPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Check-in" subtitle="Find the patient, pick the doctor, and give a token. The visit type and fee are worked out for you." actions={<EmergencyButton />} />
+      <PageHeader title="Check-in" actions={<EmergencyButton />} />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack>

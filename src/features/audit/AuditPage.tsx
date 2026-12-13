@@ -56,7 +56,7 @@ export function AuditPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Audit log" subtitle="Every login, change and cancellation in this clinic. Entries cannot be edited or deleted." />
+      <PageHeader title="Audit log" />
       <Card withBorder radius="md" p={0}>
         <Group p="sm" gap="sm">
           <TextInput

@@ -13,7 +13,14 @@ import { useShowGettingStarted } from '@/features/gettingStarted/queries'
 import { useTourStore } from '@/features/tour/tourStore'
 import { initials } from '@/lib/text'
 
-export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav: () => void }) {
+interface TopBarProps {
+  navOpened: boolean
+  toggleNav: () => void
+  desktopNavOpened: boolean
+  toggleDesktopNav: () => void
+}
+
+export function TopBar({ navOpened, toggleNav, desktopNavOpened, toggleDesktopNav }: TopBarProps) {
   const { data: session } = useSession()
   const logout = useLogout()
   const stopPreview = useStopPreview()
@@ -40,6 +47,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
         <Burger opened={navOpened} onClick={toggleNav} hiddenFrom="sm" size="sm" aria-label="Toggle menu" />
+        <Burger opened={desktopNavOpened} onClick={toggleDesktopNav} visibleFrom="sm" size="sm" aria-label={desktopNavOpened ? 'Hide menu' : 'Show menu'} aria-expanded={desktopNavOpened} />
         <Text fw={700} size="lg" c={`${theme.primaryColor}.${colorScheme === 'dark' ? 4 : 8}`}>
           {session.clinic?.name ?? 'HMS Platform'}
         </Text>

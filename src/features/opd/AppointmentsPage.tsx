@@ -393,9 +393,10 @@ function BookModal({ slot, day, presetPatient, onClose, onBooked }: { slot: Slot
             />
             <div>
               <Text size="sm" fw={500} mb={4}>
-                Gender <span style={{ color: 'var(--mantine-color-error)' }}>*</span>
+                Gender
               </Text>
               <SegmentedControl
+                className="app-required-line"
                 aria-label="Gender"
                 fullWidth
                 value={guest.gender}

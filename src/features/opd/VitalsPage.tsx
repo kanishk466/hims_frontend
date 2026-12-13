@@ -42,7 +42,7 @@ export function VitalsPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Vitals" subtitle="Patients without vitals are listed first. Values are checked against normal adult ranges." />
+      <PageHeader title="Vitals" />
       <VisitFilters mode="vitals" value={filters} onChange={setFilters} defaults={VITALS_DEFAULTS} />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 4 }}>

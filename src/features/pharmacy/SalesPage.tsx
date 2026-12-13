@@ -36,7 +36,7 @@ export function SalesPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="View sales" subtitle="Pharmacy bills: print, take a balance, or cancel." />
+      <PageHeader title="View sales" />
       <Card withBorder radius="md" p={0}>
         <Group p="sm" justify="space-between" align="flex-end">
           <Group align="flex-end">

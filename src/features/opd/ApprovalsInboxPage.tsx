@@ -36,7 +36,7 @@ export function ApprovalsInboxPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Approvals inbox" subtitle="Discounts above the requester's own limit, and credit notes awaiting a decision." />
+      <PageHeader title="Approvals inbox" />
 
       {nothing && (
         <Alert color="gray" variant="light">

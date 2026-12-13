@@ -31,10 +31,7 @@ export function StockEntryPage() {
   const canCreate = useCan('pharmacy.stock.create')
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Stock entry (GRN)"
-        subtitle="Receive a supplier's invoice batch by batch — directly, against a purchase request or a purchase order — or enter opening stock. Prices are per unit; MRP includes GST."
-      />
+      <PageHeader title="Stock entry (GRN)" />
       <Tabs value={canCreate || editing ? tab : 'list'} onChange={setTab} keepMounted={false}>
         <Tabs.List>
           {(canCreate || editing) && <Tabs.Tab value="new">{editing ? `Edit ${editing.entryNo}` : 'New entry'}</Tabs.Tab>}

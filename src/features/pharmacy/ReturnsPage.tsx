@@ -17,7 +17,7 @@ import { DateRange } from './shared'
 export function ReturnsPage() {
   return (
     <Stack gap="lg">
-      <PageHeader title="Pharmacy returns" subtitle="Take items back against the bill or receipt number. Stock goes back to its batch; the refund is in cash or to the patient's advance." />
+      <PageHeader title="Pharmacy returns" />
       <Tabs defaultValue="new" keepMounted={false}>
         <Tabs.List>
           <Can permission="pharmacy.returns.create">

@@ -20,7 +20,7 @@ export function ValueListsPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Value lists" subtitle="Small lists used in forms across the app. Rows are never deleted; deactivate what you no longer use." />
+      <PageHeader title="Value lists" />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 3 }}>
           <Card withBorder radius="md" padding={6}>

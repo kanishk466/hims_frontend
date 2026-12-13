@@ -36,7 +36,7 @@ export function PurchaseOrdersPage() {
   const canCreate = useCan('pharmacy.purchaseOrders.create')
   return (
     <Stack gap="lg">
-      <PageHeader title="Purchase order" subtitle="Order from a supplier. Approved orders are received on Stock entry → GRN by purchase order." />
+      <PageHeader title="Purchase order" />
       <Tabs defaultValue={canCreate ? 'new' : 'list'} keepMounted={false}>
         <Tabs.List>
           {canCreate && <Tabs.Tab value="new">Create purchase order</Tabs.Tab>}

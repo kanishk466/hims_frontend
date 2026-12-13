@@ -17,7 +17,7 @@ import { DateRange, ItemSearch, MyRoleSelect, RequisitionStatusBadge, StoreSelec
 export function RequisitionsPage() {
   return (
     <Stack gap="lg">
-      <PageHeader title="Requisitions" subtitle="Ask a pharmacy store for items as one of your roles (the one in “Working as”). An approver passes it (and may cut quantities) before the store issues." />
+      <PageHeader title="Requisitions" />
       <Tabs defaultValue="list" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="list">Requisitions</Tabs.Tab>

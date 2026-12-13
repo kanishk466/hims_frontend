@@ -80,7 +80,7 @@ export function housekeeping(ctx: RequestContext, now = new Date()) {
     }
   }
   for (const v of ctx.db.visits) {
-    if (v.clinicId !== clinicId || v.date >= today || ['completed', 'cancelled', 'noShow'].includes(v.status)) continue
+    if (v.clinicId !== clinicId || v.date >= today || ['completed', 'cancelled', 'noShow', 'review'].includes(v.status)) continue
     // Casualty runs round the clock: an emergency visit stays open until the doctor completes it.
     if (v.emergency) continue
     const next = v.status === 'inConsultation' ? 'completed' : 'noShow'

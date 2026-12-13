@@ -26,7 +26,7 @@ export function DayEndPage() {
   const [tab, setTab] = useState<string | null>(isCashier ? 'counter' : 'day')
   return (
     <Stack gap="lg">
-      <PageHeader title="Day-end" subtitle="Cashiers count the drawer and hand over; Accounts accepts each handover and closes the day." />
+      <PageHeader title="Day-end" />
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           {isCashier && <Tabs.Tab value="counter">My counter</Tabs.Tab>}

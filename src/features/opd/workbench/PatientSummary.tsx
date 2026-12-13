@@ -1,11 +1,13 @@
-import { Alert, Badge, Card, Divider, Group, Stack, Text } from '@mantine/core'
-import { IconAlertTriangle } from '@tabler/icons-react'
+import { ActionIcon, Alert, Badge, Card, Divider, Group, Stack, Text, Tooltip } from '@mantine/core'
+import { IconAlertTriangle, IconEye } from '@tabler/icons-react'
+import { useState } from 'react'
 import type { Consultation } from '@/api/emr'
 import { formatDay, formatTime } from '@/lib/dates'
 import { vitalsExtraItems } from '@/lib/opd/vitalsExtra'
 import { vitalFlags } from '@/lib/opd/vitals'
 import { useValueList } from '../../masters/queries'
 import { patientAgeSex, yearsSince } from '../format'
+import { PastVisitModal } from './PastVisitModal'
 
 const VITAL_LINES: {
   key: 'bpSys' | 'pulse' | 'tempF' | 'spo2' | 'rr' | 'weightKg' | 'sugar' | 'painScore'
@@ -28,6 +30,7 @@ export function PatientSummary({ c }: { c: Consultation }) {
   const allergyName = (code: string) => allergyList?.find((a) => a.code === code)?.label ?? code
   const flags = vitals ? vitalFlags(vitals, yearsSince(patient.dob, c.visit.date)) : []
   const flagged = new Set(flags.map((f) => f.field))
+  const [viewing, setViewing] = useState<string | null>(null)
   return (
     <Stack gap="md">
       <Card withBorder radius="md">
@@ -103,9 +106,16 @@ export function PatientSummary({ c }: { c: Consultation }) {
           {pastVisits.map((p, i) => (
             <div key={p.visitId}>
               {i > 0 && <Divider mb={6} />}
-              <Text size="sm" fw={500}>
-                {formatDay(p.date)} · {p.doctorName}
-              </Text>
+              <Group justify="space-between" gap={4} wrap="nowrap">
+                <Text size="sm" fw={500}>
+                  {formatDay(p.date)} · {p.doctorName}
+                </Text>
+                <Tooltip label="View the whole visit">
+                  <ActionIcon variant="subtle" size="sm" onClick={() => setViewing(p.visitId)} aria-label={`View visit of ${formatDay(p.date)}`}>
+                    <IconEye size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              </Group>
               {p.diagnoses.length > 0 && <Text size="xs">{p.diagnoses.join('; ')}</Text>}
               {p.drugs.length > 0 && (
                 <Text size="xs" c="dimmed">
@@ -121,6 +131,7 @@ export function PatientSummary({ c }: { c: Consultation }) {
           ))}
         </Stack>
       </Card>
+      {viewing && <PastVisitModal visitId={viewing} onClose={() => setViewing(null)} />}
     </Stack>
   )
 }

@@ -25,6 +25,8 @@ export function PatientDetailPage() {
   const navigate = useNavigate()
   const { data: p, isError } = usePatient(id)
   const { data: categories } = useValueList('patientCategory')
+  const { data: religions } = useValueList('religion')
+  const { data: languages } = useValueList('language')
   const { data: integrations } = useIntegrationSettings()
   const { data: advance } = useAdvanceBalance(p?.id)
   const canEdit = useCan('opd.registration.edit')
@@ -107,6 +109,9 @@ export function PatientDetailPage() {
               {item('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
               {item('Age today', formatAgeParts(ageParts(p.dob, todayIST())))}
               {item('Panel', p.panelId ? `${p.panelName ?? 'Panel'}${p.panelCardNo ? ` (${p.panelCardNo})` : ''}` : 'Cash')}
+              {p.panelId && item('Policy no.', p.panelPolicyNo)}
+              {p.panelId && item('Name on card', p.panelCardName)}
+              {p.panelId && p.panelCardExpiry && item('Card expiry', formatDay(p.panelCardExpiry))}
               {item('Emergency contact', [p.emergencyName, p.emergencyMobile, p.emergencyAddress].filter(Boolean).join(', '))}
               {p.isInternational && item('International', [p.country, p.passportNo ? `passport ${p.passportNo}` : '', p.permanentAddress].filter(Boolean).join(', '))}
               {p.biometricCapturedAt && (
@@ -116,8 +121,13 @@ export function PatientDetailPage() {
               )}
               {item('Registered', formatDateTime(p.createdAt))}
               {item('Email', p.email)}
-              {item('Address', [p.addressLine, p.city, p.pinCode].filter(Boolean).join(', '))}
-              {item('Guardian', p.guardianName)}
+              {item('Address', [p.addressLine, p.city, p.pinCode, p.addressCountry].filter(Boolean).join(', '))}
+              {item('Guardian', [p.guardianName, p.guardianMobile].filter(Boolean).join(', '))}
+              {item('Birth place', p.birthPlace)}
+              {item('Religion', p.religion ? (religions?.find((r) => r.code === p.religion)?.label ?? p.religion) : null)}
+              {item('Language', p.language ? (languages?.find((r) => r.code === p.language)?.label ?? p.language) : null)}
+              {item('Identity marks', [p.identityMark1, p.identityMark2].filter(Boolean).join('; '))}
+              {item('Remarks', p.remarks)}
               {p.abhaNumber && (
                 <Group gap={6} wrap="nowrap">
                   <Text size="sm" c="dimmed">

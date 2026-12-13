@@ -25,7 +25,7 @@ export function StockTakePage() {
   const canApprove = useCan('pharmacy.stockTake.approve')
   return (
     <Stack gap="lg">
-      <PageHeader title="Stock take" subtitle="Count what is on the shelf, batch by batch. Stock changes only when someone else approves the count (Physical verification approval)." />
+      <PageHeader title="Stock take" />
       <Tabs defaultValue={canCount ? 'count' : canApprove ? 'approve' : 'list'} keepMounted={false}>
         <Tabs.List>
           {canCount && <Tabs.Tab value="count">Stock take (count)</Tabs.Tab>}

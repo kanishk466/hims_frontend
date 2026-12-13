@@ -26,7 +26,7 @@ export interface EmergencyContext {
   today: VisitRow[]
   /** App modifications (11-Dec): Room master beds and the payers to choose from. */
   beds: BedOption[]
-  panels: { id: string; name: string }[]
+  panels: { id: string; name: string; type: string }[]
   /** Casualty admission by visit id. */
   admissions: Record<string, { id: string; emgNo: string; bedLabel: string | null; payerId: string; payerName: string }>
 }

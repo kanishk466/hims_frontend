@@ -28,7 +28,6 @@ export function SuppliersPage() {
     <Stack gap="lg">
       <PageHeader
         title="Suppliers"
-        subtitle="Distributors and manufacturers the pharmacy buys from."
         actions={
           <Can permission="masters.suppliers.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
@@ -196,7 +195,7 @@ export function GenericsPage() {
   const [editUnit, setEditUnit] = useState<string | null>(null)
   return (
     <Stack gap="lg">
-      <PageHeader title="Generics" subtitle="Salt names with their strength. Items with the same generic are offered as substitutes at the counter." />
+      <PageHeader title="Generics" />
       <Can permission="masters.drugs.create">
         <Card withBorder radius="md">
           <form
@@ -315,7 +314,6 @@ export function ManufacturersPage() {
     <Stack gap="lg">
       <PageHeader
         title="Manufacturers"
-        subtitle="Makers of the items. They are chosen on the item master."
         actions={
           <Can permission="masters.manufacturers.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>

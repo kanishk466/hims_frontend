@@ -84,7 +84,6 @@ export function UsersPage() {
     <Stack gap="lg">
       <PageHeader
         title="User Registration and Right"
-        subtitle="Everyone who logs in to this clinic. Each person gets their own login, one or more roles, and their rights on those roles’ menus."
         actions={
           <Can permission="admin.users.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/admin/users/new')}>

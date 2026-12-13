@@ -109,6 +109,10 @@ describe('Appointments & Check-in', () => {
     const reg = await screen.findByRole('dialog', { name: /Register Ritu Guest/ })
     expect(within(reg).getByDisplayValue('Ritu Guest')).toBeInTheDocument()
     expect(within(reg).getByDisplayValue('9822001122')).toBeInTheDocument()
+    // Title and guardian / next of kin are mandatory (App modifications, 13-Dec).
+    await userEvent.click(within(reg).getByRole('combobox', { name: 'Title' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Mrs' }))
+    await userEvent.type(within(reg).getByLabelText(/^Guardian \/ next of kin/), 'Raj Guest')
     await userEvent.click(within(reg).getByRole('button', { name: 'Register' }))
     await waitFor(() => expect(router.state.location.search).toMatch(/tab=checkin.*appointment=|appointment=.*tab=checkin/))
     expect(await screen.findByText('Ritu Guest')).toBeInTheDocument()

@@ -139,7 +139,7 @@ export const emrHandlers: HttpHandler[] = [
       const visitId = params.visitId as string
       const { v } = editable(ctx, visitId)
       if (!raw.diagnoses.length) throw new ApiError(400, 'diagnosis', 'Add at least one diagnosis before completing.', { diagnoses: 'Add a diagnosis' })
-      if (v.status !== 'inConsultation') throw new ApiError(409, 'state', 'Call the patient in before completing the consultation.')
+      if (v.status !== 'inConsultation' && v.status !== 'review') throw new ApiError(409, 'state', 'Call the patient in before completing the consultation.')
       const at = nowIso()
       let note = ctx.db.notes.find((n) => n.visitId === visitId)
       if (!note) {
@@ -152,6 +152,27 @@ export const emrHandlers: HttpHandler[] = [
       v.history.push({ at, by: ctx.user.name, action: 'Consultation completed' })
       completeVisitDrafts(visitId)
       writeAudit(ctx, { action: 'edit', entity: 'note', entityId: note.id, summary: `Completed consultation ${v.visitNo}: ${note.diagnoses.map((d) => d.code).join(', ')}; ${note.rx.length} drug(s)` })
+      return note
+    }, 201)
+  }),
+
+  http.post(url('/opd/visits/:visitId/review'), async ({ request, params }) => {
+    const raw = (await request.json()) as NoteContent
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'opd.workbench.edit')
+      const visitId = params.visitId as string
+      const { v } = editable(ctx, visitId)
+      if (v.status !== 'inConsultation') throw new ApiError(409, 'state', 'Call the patient in before sending for review.')
+      const at = nowIso()
+      let note = ctx.db.notes.find((n) => n.visitId === visitId)
+      if (!note) {
+        note = { ...pickContent(raw), id: crypto.randomUUID(), clinicId: v.clinicId, visitId, patientId: v.patientId, doctorId: v.doctorId, addenda: [], updatedAt: at }
+        ctx.db.notes.push(note)
+      } else Object.assign(note, pickContent(raw), { updatedAt: at })
+      v.status = 'review'
+      v.history.push({ at, by: ctx.user.name, action: 'Sent for review (tests / reports)' })
+      writeAudit(ctx, { action: 'edit', entity: 'visit', entityId: v.id, summary: `Sent ${v.visitNo} for review` })
       return note
     }, 201)
   }),

@@ -2,7 +2,7 @@ import { Alert, Badge, Button, Card, Chip, Collapse, Grid, Group, Loader, Menu, 
 import { notifications } from '@mantine/notifications'
 import { DatePickerInput } from '@mantine/dates'
 import { useHotkeys } from '@mantine/hooks'
-import { IconArrowLeft, IconCheck, IconChevronDown, IconCopy, IconDeviceFloppy, IconPrinter, IconShare, IconTemplate } from '@tabler/icons-react'
+import { IconArrowLeft, IconCheck, IconChevronDown, IconCopy, IconDeviceFloppy, IconHourglass, IconPrinter, IconShare, IconTemplate } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Consultation } from '@/api/emr'
@@ -13,7 +13,7 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { addDays, formatDateTime, formatDay, formatTime } from '@/lib/dates'
 import type { NoteContent } from '@/types/opd'
 import { useDepartments, useDoctors, useValueList } from '../../masters/queries'
-import { useAddAddendum, useCallVisit, useCompleteConsultation, useConsultation, useReferVisit, useSaveNote, useSaveRxTemplate } from '../queries'
+import { useAddAddendum, useCallVisit, useCompleteConsultation, useConsultation, useSendForReview, useReferVisit, useSaveNote, useSaveRxTemplate } from '../queries'
 import { DocumentsStrip } from '@/features/forms/DocumentsStrip'
 import { ExamSystemicPanel } from '@/features/forms/ExamSystemicPanel'
 import { HistoryFormsTabs } from '@/features/forms/HistoryFormsTabs'
@@ -73,6 +73,7 @@ function ConsultationView({ c }: { c: Consultation }) {
   const latest = useRef(note)
   const save = useSaveNote()
   const complete = useCompleteConsultation()
+  const review = useSendForReview()
   const call = useCallVisit()
   const { data: complaintList } = useValueList('complaint')
   const visitId = c.visit.id
@@ -156,10 +157,29 @@ function ConsultationView({ c }: { c: Consultation }) {
     )
   }
 
+  // App modifications (13-Dec): Review = the patient goes for tests / reports and comes back; the note stays open.
+  const sendToReview = () => {
+    dirty.current = false
+    review.mutate(
+      { visitId, content: note },
+      {
+        onSuccess: () => {
+          notifySaved('Sent for review. Complete the consultation when the patient comes back.')
+          navigate('/opd/workbench')
+        },
+        onError: (e) => {
+          dirty.current = true
+          showApiError(e)
+        },
+      },
+    )
+  }
+  const canComplete = c.visit.status === 'inConsultation' || c.visit.status === 'review'
+
   useHotkeys(
     [
       ['mod+S', () => saveNow(false)],
-      ['mod+Enter', () => canEdit && c.visit.status === 'inConsultation' && completeAndPrint()],
+      ['mod+Enter', () => canEdit && canComplete && completeAndPrint()],
     ],
     [],
   )
@@ -224,6 +244,11 @@ function ConsultationView({ c }: { c: Consultation }) {
             </Button>
           )}
           {canEdit && c.visit.status === 'inConsultation' && (
+            <Button color="yellow" leftSection={<IconHourglass size={16} />} onClick={sendToReview} loading={review.isPending}>
+              Review
+            </Button>
+          )}
+          {canEdit && canComplete && (
             <Button leftSection={<IconCheck size={16} />} onClick={completeAndPrint} loading={complete.isPending} title="Ctrl+Enter">
               Complete & print
             </Button>
@@ -252,6 +277,18 @@ function ConsultationView({ c }: { c: Consultation }) {
           </Group>
         </Alert>
       )}
+      {c.visit.status === 'review' && canEdit && (
+        <Alert color="yellow" variant="light">
+          <Group justify="space-between">
+            <Text size="sm">Sent for review (tests / reports). When the patient is back, call them in, or complete the consultation now.</Text>
+            <Can permission="opd.queue.edit">
+              <Button size="compact-sm" color="yellow" onClick={() => call.mutate(visitId, { onError: (e) => showApiError(e) })} loading={call.isPending}>
+                Call in now
+              </Button>
+            </Can>
+          </Group>
+        </Alert>
+      )}
       {locked && (
         <Alert color="teal" variant="light">
           Completed and locked at {formatDateTime(c.note.lockedAt!)}. To correct or add something, write an addendum below.
@@ -262,7 +299,7 @@ function ConsultationView({ c }: { c: Consultation }) {
         <Grid.Col span={{ base: 12, md: 3 }}>
           <PatientSummary c={c} />
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 9 }}>
+        <Grid.Col span={{ base: 12, md: 9 }} className="consult-scroll" data-testid="consult-scroll">
           <Stack gap="md">
             <Section title="Complaints">
               <Chip.Group multiple value={note.complaints} onChange={(v) => canEdit && set('complaints', v)}>

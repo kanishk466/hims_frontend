@@ -17,7 +17,7 @@ export function ConsumePage() {
   const available = (stock ?? []).filter((s) => s.qty > 0 && !lines.some((l) => l.itemId === s.itemId))
   return (
     <Stack gap="lg">
-      <PageHeader title="Consume items" subtitle="Record what a role used up (dressings, gloves, ward stock). Earliest-expiring batches are used first." />
+      <PageHeader title="Consume items" />
       {done && (
         <Alert color="teal" icon={<IconCheck />} withCloseButton onClose={() => setDone(null)}>
           {done} saved.

@@ -49,7 +49,6 @@ export function ClinicsPage() {
     <Stack>
       <PageHeader
         title="Clinics"
-        subtitle="Every hospital and clinic on the platform. Creating a clinic sets it up and invites its admin."
         actions={
           <Can permission="platform.clinics.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/platform/clinics/new')}>

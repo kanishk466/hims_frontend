@@ -29,10 +29,7 @@ import { DateRange, ItemSearch, LocationSelect, MyRoleSelect, StoreSelect } from
 export function DeptIssuePage() {
   return (
     <Stack gap="lg">
-      <PageHeader
-        title="Issue to role"
-        subtitle="Send approved requisitions (indents) from a store, earliest expiry first, or issue directly without one. Unused items come back as a return from the role."
-      />
+      <PageHeader title="Issue to role" />
       <Tabs defaultValue="issue" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="issue">To issue</Tabs.Tab>

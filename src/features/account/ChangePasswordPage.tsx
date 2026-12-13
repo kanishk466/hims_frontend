@@ -36,7 +36,7 @@ export function ChangePasswordPage() {
   )
 
   return (
-    <FormPage title="Change password" subtitle="You'll stay signed in here, but every other session will be signed out." onBack={back}>
+    <FormPage title="Change password" onBack={back}>
       <form onSubmit={onSubmit} noValidate>
         <Stack>
           <PasswordInput

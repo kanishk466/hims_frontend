@@ -68,7 +68,6 @@ export function CasualtyListPage() {
     <Stack gap="lg">
       <PageHeader
         title="Casualty patient list"
-        subtitle="Everyone admitted to casualty, with EMG number and time since admission (TAT)."
         actions={
           <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} loading={isFetching} onClick={() => refetch()}>
             Refresh

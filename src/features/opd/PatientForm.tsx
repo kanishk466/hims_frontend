@@ -33,9 +33,10 @@ import { captureBiometric, uploadPatientDocument } from '@/api/patients'
 import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { todayIST } from '@/lib/dates'
-import { patientInputSchema, type Patient, type PatientBrief, type PatientDocument, type PatientInput } from '@/types/opd'
+import { patientFormSchema, patientInputSchema, type Patient, type PatientBrief, type PatientDocument, type PatientInput } from '@/types/opd'
 import { usePanels, useValueList } from '../masters/queries'
 import { ageParts, dobFromParts, formatAgeParts, genderForTitle } from './format'
+import { PanelCardFields } from './PanelCardFields'
 import { PatientBadge } from './PatientBadge'
 import { BiometricCapture, DocumentsSection, PhotoCapture, type PendingDoc } from './PatientMedia'
 import { useConfirmTemporaryPatient, useRemovePatientDocument, useSavePatient } from './queries'
@@ -125,6 +126,13 @@ const PATIENT_TEXT_KEYS = [
   'emergencyMobile',
   'emergencyAddress',
   'panelCardNo',
+  'panelPolicyNo',
+  'panelCardName',
+  'guardianMobile',
+  'birthPlace',
+  'identityMark1',
+  'identityMark2',
+  'remarks',
 ] as const
 
 /** Only these go back to the server (a fetched patient also carries id, uhid, visits…). */
@@ -163,6 +171,18 @@ function blank(prefill = ''): PatientInput {
     emergencyAddress: '',
     panelId: null,
     panelCardNo: '',
+    panelType: null,
+    panelPolicyNo: '',
+    panelCardName: '',
+    panelCardExpiry: null,
+    guardianMobile: '',
+    birthPlace: '',
+    religion: null,
+    language: null,
+    identityMark1: '',
+    identityMark2: '',
+    remarks: '',
+    addressCountry: 'India',
   }
 }
 
@@ -221,9 +241,14 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
   const { data: relations } = useValueList('relation')
   const { data: referrals } = useValueList('referralSource')
   const { data: allergies } = useValueList('allergy')
+  const { data: religions } = useValueList('religion')
+  const { data: languages } = useValueList('language')
   const { data: panels } = usePanels()
-  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientInputSchema) })
-  const [dob, dobApprox, isInternational, panelId] = useWatch({ control, name: ['dob', 'dobApprox', 'isInternational', 'panelId'] })
+  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientFormSchema) })
+  const [dob, dobApprox, isInternational, panelId, panelType, panelCardNo, panelPolicyNo, panelCardName, panelCardExpiry] = useWatch({
+    control,
+    name: ['dob', 'dobApprox', 'isInternational', 'panelId', 'panelType', 'panelCardNo', 'panelPolicyNo', 'panelCardName', 'panelCardExpiry'],
+  })
   const e = formState.errors
   const dirty = useRef(false)
   dirty.current = formState.isDirty
@@ -287,7 +312,6 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
     setValue('dob', dobFromParts(next.years, next.months, next.days, today), { shouldValidate: formState.isSubmitted, shouldDirty: true })
     setValue('dobApprox', true)
   }
-  const panelOptions = (panels ?? []).filter((p) => p.active || p.id === panelId).map((p) => ({ value: p.id, label: p.active ? p.name : `${p.name} (inactive)` }))
 
   return (
     <form
@@ -365,12 +389,14 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                     <Controller
                       control={control}
                       name="salutation"
-                      render={({ field }) => (
+                      render={({ field, fieldState }) => (
                         <Select
                           label="Title"
+                          withAsterisk
+                          error={fieldState.error?.message}
                           data={(salutations ?? []).map((s) => ({ value: s.code, label: s.label }))}
                           clearable
-                          value={field.value ?? null}
+                          value={field.value || null}
                           onChange={(v) => {
                             field.onChange(v ?? undefined)
                             // Mr → male, Mrs / Ms → female; any other title, the user chooses.
@@ -392,9 +418,10 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       render={({ field, fieldState }) => (
                         <Stack gap={4}>
                           <Text size="sm" fw={500}>
-                            Gender <span style={{ color: 'var(--mantine-color-red-6)' }}>*</span>
+                            Gender
                           </Text>
                           <SegmentedControl
+                            className="app-required-line"
                             fullWidth
                             data={[
                               { value: 'M', label: 'Male' },
@@ -415,7 +442,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 4, sm: 2 }}>
-                    <NumberInput label="Age: years" min={0} max={120} allowDecimal={false} allowNegative={false} value={age ? age.years : ''} onChange={(v) => setAge('years', v)} />
+                    <NumberInput label="Age: years" withAsterisk min={0} max={120} allowDecimal={false} allowNegative={false} value={age ? age.years : ''} onChange={(v) => setAge('years', v)} />
                   </Grid.Col>
                   <Grid.Col span={{ base: 4, sm: 2 }}>
                     <NumberInput label="Months" min={0} max={11} allowDecimal={false} allowNegative={false} value={age ? age.months : ''} onChange={(v) => setAge('months', v)} />
@@ -495,11 +522,18 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       <Grid.Col span={12}>
                         <TextInput label="Address" {...register('addressLine')} />
                       </Grid.Col>
-                      <Grid.Col span={{ base: 6, sm: 6 }}>
+                      <Grid.Col span={{ base: 12, sm: 6 }}>
                         <TextInput label="City" {...register('city')} />
                       </Grid.Col>
-                      <Grid.Col span={{ base: 6, sm: 6 }}>
+                      <Grid.Col span={{ base: 6, sm: 3 }}>
                         <TextInput label="PIN code" maxLength={6} {...register('pinCode')} error={e.pinCode?.message} />
+                      </Grid.Col>
+                      <Grid.Col span={{ base: 6, sm: 3 }}>
+                        <Controller
+                          control={control}
+                          name="addressCountry"
+                          render={({ field }) => <Autocomplete label="Country" data={['India', ...COUNTRIES]} value={field.value ?? ''} onChange={field.onChange} limit={8} />}
+                        />
                       </Grid.Col>
                       <Grid.Col span={{ base: 12, sm: 6 }}>
                         <TextInput label="Alternate mobile" maxLength={10} {...register('altMobile')} error={e.altMobile?.message} />
@@ -565,7 +599,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                 </Grid.Col>
                 <Grid.Col span={{ base: 12, md: 6 }}>
                   <Section
-                    title="Panel (TPA / insurance / corporate)"
+                    title="Panel"
                     right={
                       !panelId ? (
                         <Badge variant="light" color="gray">
@@ -574,33 +608,21 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       ) : null
                     }
                   >
-                    <Grid gap="sm">
-                      <Grid.Col span={{ base: 12, sm: 7 }}>
-                        <Controller
-                          control={control}
-                          name="panelId"
-                          render={({ field, fieldState }) => (
-                            <Select
-                              label="Panel"
-                              placeholder="None: cash patient"
-                              description="Picked by default at appointment, check-in, billing and pharmacy"
-                              data={panelOptions}
-                              searchable
-                              clearable
-                              value={field.value ?? null}
-                              onChange={(v) => {
-                                field.onChange(v)
-                                if (!v) setValue('panelCardNo', '')
-                              }}
-                              error={fieldState.error?.message}
-                            />
-                          )}
-                        />
-                      </Grid.Col>
-                      <Grid.Col span={{ base: 12, sm: 5 }}>
-                        <TextInput label="Card / policy no." mt={{ sm: 18 }} disabled={!panelId} {...register('panelCardNo')} />
-                      </Grid.Col>
-                    </Grid>
+                    <PanelCardFields
+                      panels={panels ?? []}
+                      panelType={panelType}
+                      panelId={panelId ?? null}
+                      card={{ panelCardNo, panelPolicyNo, panelCardName, panelCardExpiry }}
+                      onTypeChange={(t) => setValue('panelType', t, { shouldDirty: true })}
+                      onPanelChange={(id) => {
+                        setValue('panelId', id, { shouldDirty: true, shouldValidate: formState.isSubmitted })
+                        if (!id) for (const k of ['panelCardNo', 'panelPolicyNo', 'panelCardName'] as const) setValue(k, '')
+                        if (!id) setValue('panelCardExpiry', null)
+                      }}
+                      onCardChange={(k, v) => setValue(k, v, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
+                      errors={{ panelId: e.panelId?.message, panelCardNo: e.panelCardNo?.message, panelCardExpiry: e.panelCardExpiry?.message }}
+                      cardRequired
+                    />
                   </Section>
                 </Grid.Col>
               </Grid>
@@ -617,31 +639,24 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 3 }}>
-                    <TextInput label="ID number" description="Store only the last 4 digits of Aadhaar" {...register('idProofNo')} />
+                    <TextInput label="ID number" {...register('idProofNo')} />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 3 }}>
-                    <TextInput label="ABHA number" placeholder="91-1234-5678-9012" {...register('abhaNumber')} error={e.abhaNumber?.message} description="ABHA create/verify comes with ABDM" />
+                    <TextInput label="ABHA number" placeholder="91-1234-5678-9012" {...register('abhaNumber')} error={e.abhaNumber?.message} />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 3 }}>
                     <Controller
                       control={control}
                       name="bloodGroup"
                       render={({ field }) => (
-                        <Select
-                          label="Blood group"
-                          mt={{ sm: 18 }}
-                          data={(bloodGroups ?? []).map((b) => ({ value: b.code, label: b.label }))}
-                          clearable
-                          value={field.value ?? null}
-                          onChange={field.onChange}
-                        />
+                        <Select label="Blood group" data={(bloodGroups ?? []).map((b) => ({ value: b.code, label: b.label }))} clearable value={field.value ?? null} onChange={field.onChange} />
                       )}
                     />
                   </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 4 }}>
-                    <TextInput label="Guardian / next of kin" {...register('guardianName')} />
+                  <Grid.Col span={{ base: 12, sm: 3 }}>
+                    <TextInput label="Guardian / next of kin" withAsterisk {...register('guardianName')} error={e.guardianName?.message} />
                   </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 4 }}>
+                  <Grid.Col span={{ base: 12, sm: 3 }}>
                     <Controller
                       control={control}
                       name="guardianRelation"
@@ -650,7 +665,10 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       )}
                     />
                   </Grid.Col>
-                  <Grid.Col span={{ base: 12, sm: 4 }}>
+                  <Grid.Col span={{ base: 12, sm: 3 }}>
+                    <TextInput label="Guardian contact" inputMode="numeric" maxLength={10} {...register('guardianMobile')} error={e.guardianMobile?.message} />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 3 }}>
                     <Controller
                       control={control}
                       name="referralSource"
@@ -659,12 +677,42 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       )}
                     />
                   </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 4 }}>
+                    <TextInput label="Birth place" {...register('birthPlace')} />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 4 }}>
+                    <Controller
+                      control={control}
+                      name="religion"
+                      render={({ field }) => (
+                        <Select label="Religion" data={(religions ?? []).map((b) => ({ value: b.code, label: b.label }))} clearable value={field.value ?? null} onChange={field.onChange} />
+                      )}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 4 }}>
+                    <Controller
+                      control={control}
+                      name="language"
+                      render={({ field }) => (
+                        <Select label="Language" data={(languages ?? []).map((b) => ({ value: b.code, label: b.label }))} clearable value={field.value ?? null} onChange={field.onChange} />
+                      )}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput label="Identity mark 1" {...register('identityMark1')} />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput label="Identity mark 2" {...register('identityMark2')} />
+                  </Grid.Col>
                   <Grid.Col span={12}>
                     <Controller
                       control={control}
                       name="chronicConditions"
                       render={({ field }) => <TagsInput label="Long-term conditions" data={CHRONIC} value={field.value} onChange={field.onChange} clearable />}
                     />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <Textarea label="Remarks" autosize minRows={1} {...register('remarks')} />
                   </Grid.Col>
                 </Grid>
               </Section>

@@ -265,10 +265,11 @@ export const visitsHandlers: HttpHandler[] = [
       const vitals = get('vitals')
       const has = (value: string, part: string | undefined) => !part || value.toLowerCase().includes(part.toLowerCase())
       const rows = ctx.db.visits
-        .filter((v) => v.clinicId === clinicId && v.date >= from && v.date <= to && v.status !== 'cancelled')
+        // Review visits stay open until the patient is seen again, so "Review" lists them from any day.
+        .filter((v) => v.clinicId === clinicId && (consult === 'review' || (v.date >= from && v.date <= to)) && v.status !== 'cancelled')
         .filter((v) => (!get('doctorId') || v.doctorId === get('doctorId')) && (!get('departmentId') || v.departmentId === get('departmentId')))
         .filter((v) => (consult === 'completed' ? v.status === 'completed' : consult === 'pending' || vitals === 'pending' ? open.includes(v.status) : true))
-        .filter((v) => consult !== 'review' || (['followUp', 'freeFollowUp'].includes(v.visitType) && v.status !== 'noShow'))
+        .filter((v) => consult !== 'review' || v.status === 'review')
         .sort((a, b) => b.date.localeCompare(a.date) || queueSort(a, b))
         .map((v) => toRow(ctx.db, v))
         .filter((r) => has(r.patient.uhid, get('uhid')) && has(r.patient.name, get('name')) && (!get('mobile') || r.patient.mobile.includes(get('mobile')!)))

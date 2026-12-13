@@ -21,10 +21,7 @@ export function AdvancePage({ mode }: { mode: 'deposit' | 'refund' }) {
   const deposit = mode === 'deposit'
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={deposit ? 'Advance deposit' : 'Advance refund'}
-        subtitle={deposit ? 'Search the patient, then receive the amount into their advance.' : 'Search the patient, then refund part or all of their advance.'}
-      />
+      <PageHeader title={deposit ? 'Advance deposit' : 'Advance refund'} />
       <Card withBorder radius="md">
         {patient ? (
           <Stack gap="sm">

@@ -186,9 +186,9 @@ export function PatientFormModal({ opened, onClose, patient, prefill, onSaved, o
                 render={({ field, fieldState }) => (
                   <Stack gap={4}>
                     <Text size="sm" fw={500}>
-                      Gender <span style={{ color: 'var(--mantine-color-red-6)' }}>*</span>
+                      Gender
                     </Text>
-                    <SegmentedControl
+                    <SegmentedControl className="app-required-line"
                       fullWidth
                       data={[
                         { value: 'M', label: 'Male' },

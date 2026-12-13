@@ -21,7 +21,10 @@ export const receiptsHandlers: HttpHandler[] = [
       const billNo = q.get('billNo') || undefined
       const receiptNo = q.get('receiptNo') || undefined
       const date = q.get('date') || undefined
-      if (!uhid && !billNo && !receiptNo && !date) {
+      const from = q.get('from') || date
+      const to = q.get('to') || date
+      if (from && to && from > to) throw new ApiError(400, 'invalid', 'From date is after To date.', { from: 'After To date' })
+      if (!uhid && !billNo && !receiptNo && !from && !to) {
         throw new ApiError(400, 'filter', 'Search by at least one of UHID, bill number, receipt number, or date.')
       }
 
@@ -38,7 +41,11 @@ export const receiptsHandlers: HttpHandler[] = [
         rows = rows.filter((r) => r.billId === bill.id)
       }
       if (receiptNo) rows = rows.filter((r) => r.receiptNo === receiptNo)
-      if (date) rows = rows.filter((r) => todayIST(new Date(r.at)) === date)
+      if (from || to) {
+        const lo = from ?? to!
+        const hi = to ?? from!
+        rows = rows.filter((r) => todayIST(new Date(r.at)) >= lo && todayIST(new Date(r.at)) <= hi)
+      }
 
       rows = [...rows].sort((a, b) => b.at.localeCompare(a.at))
 

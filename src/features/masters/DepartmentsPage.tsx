@@ -37,7 +37,6 @@ export function DepartmentsPage() {
     <Stack gap="lg">
       <PageHeader
         title="Departments"
-        subtitle="Clinical departments run OPDs; non-clinical ones (lab, radiology) own investigations. The order here is the order on screens and reports."
         actions={
           <Can permission="masters.departments.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/masters/departments/new')}>

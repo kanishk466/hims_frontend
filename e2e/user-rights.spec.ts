@@ -65,6 +65,8 @@ test('roles give menus, users get rights, and rights can be copied', async ({ pa
   await page.screenshot({ path: `${shots}/2-role-menus.png`, fullPage: true })
 
   // An existing user keeps the rights they had through their role (moved by the migration).
+  // Picking a menu hid the sidebar: ☰ brings it back.
+  await page.getByRole('button', { name: 'Show menu' }).click()
   await nav.getByText('User Registration and Right', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'User Registration and Right' })).toBeVisible()
   await page.getByRole('button', { name: 'Actions for Amit Joshi' }).click()

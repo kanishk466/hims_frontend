@@ -97,7 +97,6 @@ export function DrugsPage() {
     <Stack gap="lg">
       <PageHeader
         title="Items"
-        subtitle="Everything the pharmacy stocks: medicines (which doctors prescribe), consumables and general items. Schedule H1 and X drugs are flagged on the prescription; high-alert drugs warn the doctor."
         actions={
           <Can permission="masters.drugs.create">
             <Group gap="xs">

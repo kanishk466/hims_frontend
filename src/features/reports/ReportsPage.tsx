@@ -12,7 +12,7 @@ export function ReportsPage() {
   const mine = REPORTS.filter((r) => perms.has(`reports.${r.key}.view` as Permission))
   return (
     <Stack gap="lg">
-      <PageHeader title="Reports" subtitle="Pick a report; every one can be filtered by date, doctor and department, exported to Excel and printed." />
+      <PageHeader title="Reports" />
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         {mine.map((r) => (
           <UnstyledButton key={r.key} component={Link} to={`/reports/${r.key}`}>

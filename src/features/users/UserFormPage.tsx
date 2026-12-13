@@ -198,7 +198,7 @@ export function UserFormPage() {
   )
 
   return (
-    <FormPage title={user ? `Edit ${user.name}` : 'Add user'} subtitle="User Registration and Right" onBack={back} width={1100}>
+    <FormPage title={user ? `Edit ${user.name}` : 'Add user'} onBack={back} width={1100}>
       <form onSubmit={onSubmit} noValidate>
         <Stack>
           <Tabs value={tab} onChange={(v) => setTab((v as Tab) ?? 'details')}>

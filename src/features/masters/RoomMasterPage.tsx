@@ -53,7 +53,7 @@ export function RoomMasterPage() {
     <Stack gap="lg">
       <PageHeader
         title="Room master"
-        subtitle={`Wards, rooms and beds. ${totals.beds} active bed${totals.beds === 1 ? '' : 's'}, ${totals.occupied} occupied.`}
+        meta={`${totals.beds} active bed${totals.beds === 1 ? '' : 's'}, ${totals.occupied} occupied.`}
         actions={
           <Group gap="sm">
             <Checkbox label="Show inactive" checked={showInactive} onChange={(e) => setShowInactive(e.currentTarget.checked)} />
