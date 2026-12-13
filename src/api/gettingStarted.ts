@@ -29,7 +29,7 @@ function build(ctx: RequestContext): GettingStarted {
       key: 'roles',
       group: 'goLive',
       label: 'Check what each role can do',
-      hint: 'Open Roles & permissions and tick or untick screens for Front Office, Cashier, Nurse and Doctor.',
+      hint: 'Open Role & Menu Configuration and tick or untick screens for Front Office, Cashier, Nurse and Doctor.',
       done: rolesEdited || !!clinic.gettingStarted?.rolesReviewedAt,
       path: '/admin/roles',
       manual: true,

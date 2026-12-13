@@ -12,7 +12,7 @@ export type MetaField =
 export interface ValueListType {
   key: string
   label: string
-  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels'
+  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels' | 'Staff'
   description: string
   fields: MetaField[]
 }
@@ -88,6 +88,7 @@ export const VALUE_LIST_TYPES: ValueListType[] = [
   },
   { key: 'complaint', label: 'Complaints / symptoms', group: 'Clinical', description: 'Quick picks in the doctor workbench.', fields: [] },
   { key: 'panelDocument', label: 'Panel documents', group: 'Panels', description: 'Documents a panel may require at check-in.', fields: [] },
+  { key: 'userDepartment', label: 'User departments', group: 'Staff', description: 'The department a staff member (user) works in.', fields: [] },
 ]
 
 export const valueListItemInputSchema = z.object({

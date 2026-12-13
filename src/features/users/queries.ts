@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createUser, listRoles, listUsers, resendUserInvite, resetUserMfa, resetUserPasswordLink, setOverridePin, updateUser } from '@/api/users'
-import type { OverridePinInput, UserInput } from '@/types/auth'
+import { copyUserRights, createUser, listRoles, listUsers, resendUserInvite, resetUserMfa, resetUserPasswordLink, setOverridePin, updateUser } from '@/api/users'
+import type { CopyRightsInput, OverridePinInput, UserInput } from '@/types/auth'
 
 export const useUsers = () => useQuery({ queryKey: ['users'], queryFn: listUsers })
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: listRoles, staleTime: 60_000 })
@@ -11,6 +11,16 @@ export function useSaveUser() {
     mutationFn: ({ id, input }: { id?: string; input: UserInput }) => (id ? updateUser(id, input) : createUser(input)),
     onSuccess: () => {
       for (const k of ['users', 'doctors', 'setupProgress', 'session', 'demoUsers']) qc.invalidateQueries({ queryKey: [k] })
+    },
+  })
+}
+
+export function useCopyRights() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CopyRightsInput }) => copyUserRights(id, input),
+    onSuccess: () => {
+      for (const k of ['users', 'roles', 'session']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }

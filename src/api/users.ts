@@ -1,12 +1,16 @@
 /** Clinic users (Users screen). */
-import type { OverridePinInput, ResetLinkResult, Role, UserInput, UserSummary } from '@/types/auth'
+import type { Permission } from '@/auth/permissions'
+import type { CopyRightsInput, OverridePinInput, ResetLinkResult, Role, UserInput, UserSummary } from '@/types/auth'
 import { request } from './client'
 
 export function listUsers(): Promise<UserSummary[]> {
   return request('/admin/users')
 }
 
-export function listRoles(): Promise<Pick<Role, 'id' | 'name' | 'description' | 'templateKey' | 'isSystem'>[]> {
+/** Roles for the user form; menus = the screens each role opens (for the Rights tab). */
+export type PickerRole = Pick<Role, 'id' | 'name' | 'description' | 'templateKey' | 'isSystem'> & { menus: Permission[] }
+
+export function listRoles(): Promise<PickerRole[]> {
   return request('/admin/users/roles')
 }
 
@@ -26,6 +30,11 @@ export function updateUser(id: string, input: UserInput): Promise<UserSummary> {
  */
 export function setOverridePin(id: string, input: OverridePinInput): Promise<void> {
   return request(`/admin/users/${id}/pin`, { method: 'PATCH', body: input })
+}
+
+/** Give other users the same roles, rights and discount limit as this user (13-Dec). */
+export function copyUserRights(id: string, input: CopyRightsInput): Promise<UserSummary[]> {
+  return request(`/admin/users/${id}/copy-rights`, { method: 'POST', body: input })
 }
 
 export function resendUserInvite(id: string): Promise<{ inviteToken: string }> {

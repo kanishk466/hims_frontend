@@ -4,7 +4,10 @@
  * discount-override PIN route (PATCH :id/pin), whose mock logic used to live in the same file.
  */
 import { http, type HttpHandler } from 'msw'
-import type { Role, User, UserInput } from '@/types/auth'
+import type { Role, User, UserDetails, UserInput } from '@/types/auth'
+import { resolvePermissions } from '@/auth/resolve'
+import { cleanUserRights, roleMenus } from '@/auth/rights'
+import { templateRights } from '@/mock/seed/roleTemplates'
 import { overridePinSchema, userInputSchema } from '@/types/auth'
 import type { DbShape } from '@/mock/db'
 import { hashPassword } from '@/mock/password'
@@ -28,6 +31,40 @@ function summarise(db: DbShape, u: User) {
     lastLoginAt: u.lastLoginAt,
     hasOverridePin: !!u.pinHash,
     mfaEnabled: !!db.credentials.find((c) => c.userId === u.id)?.totpEnabled,
+    permissions: [...(u.permissions ?? [])].sort(),
+    fullAccess: db.roles.some((r) => u.roleIds.includes(r.id) && r.templateKey === 'admin' && r.active),
+    discountLimitPercent: u.discountLimitPercent ?? 0,
+    ...NO_DETAILS,
+    ...u.details,
+  }
+}
+
+const NO_DETAILS: UserDetails = { title: null, gender: null, department: null, dateOfBirth: null, joiningDate: null, address: null, state: null, city: null, pincode: null }
+
+/** Staff details and rights from the form onto the user (rights kept only for screens the roles open). Mirrors the backend. */
+function applyDetails(db: DbShape, user: User, data: UserInput) {
+  const menus = new Set<string>(roleMenus(db.roles.filter((r) => data.roleIds.includes(r.id) && r.active).flatMap((r) => r.permissions)))
+  const t = (v: string | undefined) => (v ? v : null)
+  user.details = {
+    title: t(data.title),
+    gender: t(data.gender),
+    department: t(data.department),
+    dateOfBirth: t(data.dateOfBirth),
+    joiningDate: t(data.joiningDate),
+    address: t(data.address),
+    state: t(data.state),
+    city: t(data.city),
+    pincode: t(data.pincode),
+  }
+  user.permissions = cleanUserRights(data.permissions ?? user.permissions ?? [], menus)
+  user.discountLimitPercent = data.discountLimitPercent ?? user.discountLimitPercent ?? 0
+}
+
+/** You cannot take away your own right to manage users. */
+function assertKeepsUserAdmin(ctx: RequestContext, user: User, roleIds: string[]) {
+  if (user.id !== ctx.user.id) return
+  if (!resolvePermissions({ ...user, roleIds }, ctx.db.roles).includes('admin.users.edit')) {
+    throw new ApiError(400, 'invalid', 'You cannot take away your own right to edit users. Ask another admin.', { permissions: 'Keep Users → Edit for yourself' })
   }
 }
 
@@ -75,7 +112,7 @@ export const usersHandlers: HttpHandler[] = [
       const clinicId = requireClinic(ctx)
       return ctx.db.roles
         .filter((r) => r.clinicId === clinicId && r.active)
-        .map(({ id, name, description, templateKey, isSystem }: Role) => ({ id, name, description, templateKey, isSystem }))
+        .map(({ id, name, description, templateKey, isSystem, permissions }: Role) => ({ id, name, description, templateKey, isSystem, menus: roleMenus(permissions) }))
     }),
   ),
 
@@ -101,6 +138,9 @@ export const usersHandlers: HttpHandler[] = [
         inviteExpiresAt: new Date(Date.now() + INVITE_VALID_HOURS * 3_600_000).toISOString(),
         createdAt: new Date().toISOString(),
       }
+      // Rights not sent (the setup wizard's quick add): the built-in roles' usual rights.
+      const defaults = data.permissions ? null : templateRights(ctx.db.roles.filter((r) => data.roleIds.includes(r.id) && r.templateKey).map((r) => r.templateKey!))
+      applyDetails(ctx.db, user, { ...data, permissions: data.permissions ?? defaults?.permissions ?? [], discountLimitPercent: data.discountLimitPercent ?? defaults?.discountLimitPercent ?? 0 })
       ctx.db.users.push(user)
       linkDoctor(ctx.db, user, data.doctorId)
       writeAudit(ctx, { action: 'create', entity: 'user', entityId: user.id, summary: `Invited ${user.name} (${summarise(ctx.db, user).roles.map((r) => r.name).join(', ')})` })
@@ -118,6 +158,14 @@ export const usersHandlers: HttpHandler[] = [
       const user = findInClinic(ctx.db.users, ctx, id, 'User')
       checkRules(ctx, data, id)
       const before = summarise(ctx.db, user)
+      const saved = { permissions: user.permissions, discountLimitPercent: user.discountLimitPercent, details: user.details }
+      applyDetails(ctx.db, user, data)
+      try {
+        assertKeepsUserAdmin(ctx, user, data.roleIds)
+      } catch (e) {
+        Object.assign(user, saved)
+        throw e
+      }
       if (!data.active && user.status !== 'inactive') {
         if (!ctx.permissions.has('admin.users.cancel')) throw new ApiError(403, 'forbidden', 'You do not have permission to deactivate users.')
         if (user.id === ctx.user.id) throw new ApiError(400, 'invalid', 'You cannot deactivate your own login.', { active: 'You cannot deactivate yourself' })
@@ -137,6 +185,33 @@ export const usersHandlers: HttpHandler[] = [
       const after = summarise(ctx.db, user)
       writeAudit(ctx, { action: 'edit', entity: 'user', entityId: id, summary: `Edited user ${user.name}`, before, after })
       return after
+    })
+  }),
+
+  http.post(url('/admin/users/:id/copy-rights'), async ({ request, params }) => {
+    const raw = (await request.json()) as { toUserIds?: string[] }
+    return respond(() => {
+      const ctx = authenticateFromRequest(request)
+      requirePermission(ctx, 'admin.users.edit')
+      const source = findInClinic(ctx.db.users, ctx, params.id as string, 'User')
+      const ids = [...new Set(raw.toUserIds ?? [])].filter((id) => id !== source.id)
+      if (!ids.length) throw new ApiError(400, 'invalid', 'Choose at least one other user.', { toUserIds: 'Choose at least one other user' })
+      const targets = ids.map((id) => findInClinic(ctx.db.users, ctx, id, 'User'))
+      if (targets.some((t) => t.status === 'inactive')) throw new ApiError(400, 'invalid', 'Inactive users cannot be given rights.', { toUserIds: 'Remove inactive users' })
+      const adminRoles = new Set(ctx.db.roles.filter((r) => r.clinicId === source.clinicId && r.templateKey === 'admin').map((r) => r.id))
+      if (!source.roleIds.some((r) => adminRoles.has(r))) {
+        const left = ctx.db.users.filter((u) => u.clinicId === source.clinicId && u.status === 'active' && !ids.includes(u.id) && u.roleIds.some((r) => adminRoles.has(r)))
+        if (!left.length) throw new ApiError(400, 'invalid', 'The clinic needs at least one active Clinic Admin.', { toUserIds: 'This would remove the last Clinic Admin' })
+      }
+      return targets.map((t) => {
+        const next = { ...t, roleIds: [...source.roleIds], permissions: [...(source.permissions ?? [])] }
+        assertKeepsUserAdmin(ctx, next, source.roleIds)
+        const before = summarise(ctx.db, t)
+        Object.assign(t, { roleIds: [...source.roleIds], permissions: [...(source.permissions ?? [])], discountLimitPercent: source.discountLimitPercent ?? 0 })
+        const after = summarise(ctx.db, t)
+        writeAudit(ctx, { action: 'edit', entity: 'user', entityId: t.id, summary: `Copied rights of ${source.name} to ${t.name}`, before, after })
+        return after
+      })
     })
   }),
 

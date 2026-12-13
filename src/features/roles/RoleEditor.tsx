@@ -1,9 +1,10 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Menu, NumberInput, Paper, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Menu, Paper, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconCopy, IconDots, IconLock, IconRestore, IconTrash } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CLINIC_PERMISSIONS, type Permission } from '@/auth/permissions'
+import { isView, roleMenus } from '@/auth/rights'
 import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import type { RoleDetail } from '@/types/auth'
@@ -18,7 +19,13 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void
 }
 
-/** Name, description, who has the role, and its permission grid. Remount (key) per role. */
+const CLINIC_MENUS = CLINIC_PERMISSIONS.filter(isView)
+const VIEW_ONLY = ['view'] as const
+
+/**
+ * Name, description, who has the role, and its menus (13-Dec: a role gives menus only; what
+ * each user may do on them is set per user on User Registration and Right). Remount (key) per role.
+ */
 export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const canEdit = useCan('admin.roles.edit')
   const canCreate = useCan('admin.roles.create')
@@ -29,27 +36,26 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
 
   const [name, setName] = useState(role.name)
   const [description, setDescription] = useState(role.description)
-  const [perms, setPerms] = useState<Set<Permission>>(() => new Set(role.permissions))
-  const [limit, setLimit] = useState(role.discountLimitPercent)
+  const initial = useMemo(() => new Set<Permission>(roleMenus(role.permissions)), [role.permissions])
+  const [perms, setPerms] = useState<Set<Permission>>(() => new Set(initial))
   const [store, setStore] = useState(!!role.pharmacyStore)
   const [nameError, setNameError] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
 
   const changes = useMemo(() => {
-    const before = new Set(role.permissions)
     let n = 0
-    for (const p of CLINIC_PERMISSIONS) if (before.has(p) !== perms.has(p)) n++
+    for (const p of CLINIC_MENUS) if (initial.has(p) !== perms.has(p)) n++
     return n
-  }, [perms, role.permissions])
-  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || limit !== role.discountLimitPercent || store !== !!role.pharmacyStore
+  }, [perms, initial])
+  const dirty = changes > 0 || name.trim() !== role.name || description.trim() !== role.description || store !== !!role.pharmacyStore
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
 
-  const limitOnly = role.locked && canEdit && role.active
+  const storeOnly = role.locked && canEdit && role.active
   const save = () => {
-    if (!dirty || (readOnly && !limitOnly)) return
+    if (!dirty || (readOnly && !storeOnly)) return
     update.mutate(
-      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], discountLimitPercent: limit, pharmacyStore: store } },
+      { id: role.id, input: { name: name.trim(), description: description.trim(), permissions: [...perms], pharmacyStore: store } },
       {
         onSuccess: (r) => notifySaved(`${r.name} saved. Users get the change on their next action.`),
         onError: (e) => {
@@ -62,8 +68,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const discard = () => {
     setName(role.name)
     setDescription(role.description)
-    setPerms(new Set(role.permissions))
-    setLimit(role.discountLimitPercent)
+    setPerms(new Set(initial))
     setStore(!!role.pharmacyStore)
     setNameError(null)
   }
@@ -96,18 +101,6 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
                 w={280}
               />
               <TextInput label="Description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} readOnly={readOnly} style={{ flex: 1 }} />
-              <NumberInput
-                label="Discount limit"
-                description="Without approval"
-                suffix=" %"
-                min={0}
-                max={100}
-                allowDecimal={false}
-                w={140}
-                value={limit}
-                onChange={(v) => setLimit(Number(v) || 0)}
-                readOnly={!canEdit || !role.active}
-              />
             </Group>
             <Switch
               label="Runs a pharmacy store"
@@ -128,7 +121,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
                 </Badge>
               )}
               <Text size="sm" c="dimmed">
-                {perms.size} of {CLINIC_PERMISSIONS.length} permissions ·{' '}
+                {perms.size} of {CLINIC_MENUS.length} menus ·{' '}
                 {role.users.length === 0
                   ? 'no users'
                   : `used by ${role.users
@@ -178,23 +171,23 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
 
       {role.locked && (
         <Alert variant="light" color="blue" icon={<IconLock />}>
-          Clinic Admin always has full access, so the clinic can never lock itself out. To make a limited admin, use <b>Copy role</b>.
+          Clinic Admin always has every menu and every right, so the clinic can never lock itself out. To make a limited admin, use <b>Copy role</b>.
         </Alert>
       )}
 
       <Card withBorder radius="md" p={0}>
         <Group justify="space-between" px="md" py="xs" wrap="nowrap">
           <Text size="sm" c="dimmed">
-            Ticking an action also ticks View. Unticking View clears the row. Blank = not available on that screen.
+            Tick the menus (screens) this role opens. What each user may do on them (create, edit, approve…) is set per user on User Registration and Right.
           </Text>
           <Button variant="subtle" size="compact-sm" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(GRID.map((g) => g.module)))}>
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </Button>
         </Group>
-        <PermissionGrid value={perms} onChange={setPerms} readOnly={readOnly} collapsed={collapsed} onToggleModule={toggleModule} />
+        <PermissionGrid value={perms} onChange={setPerms} readOnly={readOnly} collapsed={collapsed} onToggleModule={toggleModule} actions={VIEW_ONLY} />
       </Card>
 
-      {dirty && (!readOnly || limitOnly) && (
+      {dirty && (!readOnly || storeOnly) && (
         <Paper
           withBorder
           shadow="md"
@@ -206,7 +199,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
         >
           <Group justify="space-between">
             <Text size="sm" fw={500}>
-              {changes > 0 ? `${changes} permission change${changes === 1 ? '' : 's'}` : 'Details changed'} — not saved yet
+              {changes > 0 ? `${changes} menu change${changes === 1 ? '' : 's'}` : 'Details changed'} — not saved yet
             </Text>
             <Group gap="xs">
               <Button variant="default" onClick={discard}>

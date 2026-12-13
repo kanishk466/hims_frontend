@@ -70,11 +70,11 @@ export function rowState(perms: ReadonlySet<Permission>, screen: GridScreen): Ch
   return n === 0 ? 'none' : n === screen.actions.length ? 'all' : 'some'
 }
 
-export function moduleCount(perms: ReadonlySet<Permission>, mod: GridModule): { on: number; total: number } {
+export function moduleCount(perms: ReadonlySet<Permission>, mod: GridModule, actions: readonly Action[] = ACTIONS): { on: number; total: number } {
   let on = 0
   let total = 0
   for (const s of mod.screens)
-    for (const a of s.actions) {
+    for (const a of s.actions.filter((x) => actions.includes(x))) {
       total++
       if (perms.has(code(s, a))) on++
     }

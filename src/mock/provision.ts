@@ -9,7 +9,8 @@ import { DEFAULT_INTEGRATION_SETTINGS, DEFAULT_MESSAGE_TEMPLATES, DEFAULT_PRINT_
 import { DEFAULT_OPD_SETTINGS } from '@/types/opd'
 import type { DbShape, NumberSeries } from './db'
 import { seedClinicMasters } from './seed/masters'
-import { ROLE_TEMPLATES } from './seed/roleTemplates'
+import { roleMenus } from '@/auth/rights'
+import { ROLE_TEMPLATES, templateRights } from './seed/roleTemplates'
 
 export const INVITE_VALID_HOURS = 72
 export const TRIAL_DAYS = 14
@@ -97,8 +98,9 @@ export function provisionClinic(db: DbShape, input: CreateClinicInput, opts: Pro
       name: t.name,
       description: t.description,
       isSystem: true,
-      permissions: [...t.permissions],
-      discountLimitPercent: t.discountLimitPercent,
+      // Roles give menus; Clinic Admin keeps every action (User rights, 13-Dec).
+      permissions: t.key === 'admin' ? [...t.permissions] : roleMenus(t.permissions),
+      discountLimitPercent: 0,
       outstandingLimitPaise: t.outstandingLimitPaise ?? 0,
       active: true,
     })
@@ -128,6 +130,7 @@ export function provisionClinic(db: DbShape, input: CreateClinicInput, opts: Pro
     designation: 'Clinic Administrator',
     isSuperAdmin: false,
     roleIds: [roleId(clinic.code, 'admin')],
+    ...templateRights(['admin']),
     status: opts.adminActive ? 'active' : 'invited',
     createdAt: at,
   }

@@ -9,6 +9,7 @@ import { provisionClinic, roleId } from '../provision'
 import { consultationServiceId } from './masters'
 import { seedDayEnds } from './dayEnds'
 import { seedOpdDemo } from './opdDemo'
+import { templateRights } from './roleTemplates'
 
 /** Stable ids so links, tests and bookmarks survive a "Reset demo data". */
 export const SEED_IDS = {
@@ -202,6 +203,7 @@ export function buildSeed(now = new Date()): DbShape {
     designation,
     isSuperAdmin: false,
     roleIds: roleKeys.map(SEED_IDS.role),
+    ...templateRights(roleKeys),
     doctorId,
     status: 'active',
     persona,

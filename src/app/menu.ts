@@ -179,8 +179,8 @@ export const MENU: MenuGroup[] = [
     label: 'Administration',
     items: [
       { key: 'setup', label: 'Clinic setup', path: '/admin/setup', icon: IconSettings, permission: 'admin.setup.view', step: 2, description: 'Setup wizard and clinic settings: profile, departments, doctors, schedules and users.' },
-      { key: 'users', label: 'Users', path: '/admin/users', icon: IconUsers, permission: 'admin.users.view', step: 3, description: 'Staff logins, their roles, and "See as this user".' },
-      { key: 'roles', label: 'Roles & permissions', path: '/admin/roles', icon: IconShieldLock, permission: 'admin.roles.view', step: 3, description: 'Permission grid: screens × View / Create / Edit / Cancel / Print / Approve.' },
+      { key: 'users', label: 'User Registration and Right', path: '/admin/users', icon: IconUsers, permission: 'admin.users.view', step: 3, description: 'Staff logins, their roles, what each may do on their menus, and "See as this user".' },
+      { key: 'roles', label: 'Role & Menu Configuration', path: '/admin/roles', icon: IconShieldLock, permission: 'admin.roles.view', step: 3, description: 'Roles and the menus (screens) each role opens.' },
       { key: 'audit', label: 'Audit log', path: '/admin/audit', icon: IconHistory, permission: 'admin.audit.view', step: 3, description: 'Who created, changed or cancelled what, and when.' },
     ],
   },

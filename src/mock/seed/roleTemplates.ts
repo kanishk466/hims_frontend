@@ -1,4 +1,5 @@
 import { CLINIC_PERMISSIONS, type Permission } from '@/auth/permissions'
+import { actionsOf } from '@/auth/rights'
 
 /**
  * Default roles every new clinic gets at provisioning (OPD Spec → Onboarding & Masters → Roles).
@@ -139,3 +140,13 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     ],
   },
 ]
+
+/**
+ * User rights (13-Dec): a role template's actions and discount limit go to the user who is
+ * given that role when a clinic is set up (the role itself keeps only the menus).
+ * Mirrors the backend's templateRights().
+ */
+export function templateRights(keys: readonly string[]): { permissions: Permission[]; discountLimitPercent: number } {
+  const ts = ROLE_TEMPLATES.filter((t) => keys.includes(t.key))
+  return { permissions: actionsOf(ts.flatMap((t) => t.permissions)), discountLimitPercent: Math.max(0, ...ts.map((t) => t.discountLimitPercent)) }
+}

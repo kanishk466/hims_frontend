@@ -10,33 +10,38 @@ interface Props {
   readOnly: boolean
   collapsed: ReadonlySet<string>
   onToggleModule: (module: string) => void
+  /** Columns to show; the Role & Menu Configuration screen shows View only (13-Dec). */
+  actions?: readonly Action[]
 }
 
 /**
  * Rows = screens grouped by module (collapsible), columns = actions.
  * Blank cell = the action does not exist on that screen.
  */
-export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleModule }: Props) {
+export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleModule, actions = ACTIONS }: Props) {
+  const showAll = actions.length > 1
   return (
-    <Table.ScrollContainer minWidth={760}>
-      <Table verticalSpacing={6} withRowBorders aria-label="Permission grid">
+    <Table.ScrollContainer minWidth={showAll ? 760 : 420}>
+      <Table verticalSpacing={6} withRowBorders aria-label={showAll ? 'Permission grid' : 'Menu grid'}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Screen</Table.Th>
-            {ACTIONS.map((a) => (
+            {actions.map((a) => (
               <Table.Th key={a} ta="center" w={78}>
                 {ACTION_LABELS[a]}
               </Table.Th>
             ))}
-            <Table.Th ta="center" w={60}>
-              All
-            </Table.Th>
+            {showAll && (
+              <Table.Th ta="center" w={60}>
+                All
+              </Table.Th>
+            )}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {GRID.map((mod) => {
             const open = !collapsed.has(mod.module)
-            const count = moduleCount(value, mod)
+            const count = moduleCount(value, mod, actions)
             return (
               <Fragment key={mod.module}>
                 <Table.Tr bg="var(--app-subtle-bg)">
@@ -53,7 +58,7 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
                       </Group>
                     </UnstyledButton>
                   </Table.Td>
-                  {ACTIONS.map((a) => {
+                  {actions.map((a) => {
                     const st = columnState(value, mod, a)
                     return (
                       <Table.Td key={a} ta="center">
@@ -74,7 +79,7 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
                       </Table.Td>
                     )
                   })}
-                  <Table.Td />
+                  {showAll && <Table.Td />}
                 </Table.Tr>
                 {open &&
                   mod.screens.map((s) => {
@@ -84,7 +89,7 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
                         <Table.Td pl={34}>
                           <Text size="sm">{s.label}</Text>
                         </Table.Td>
-                        {ACTIONS.map((a: Action) => (
+                        {actions.map((a: Action) => (
                           <Table.Td key={a} ta="center">
                             {s.actions.includes(a) && (
                               <Checkbox
@@ -97,8 +102,9 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
                             )}
                           </Table.Td>
                         ))}
-                        <Table.Td ta="center">
-                          <Checkbox
+                        {showAll && (
+                          <Table.Td ta="center">
+                            <Checkbox
                               size="xs"
                               variant="outline"
                               styles={{ body: { justifyContent: 'center' } }}
@@ -108,7 +114,8 @@ export function PermissionGrid({ value, onChange, readOnly, collapsed, onToggleM
                               onChange={() => onChange(toggleRow(value, s, rs !== 'all'))}
                               aria-label={`All actions on ${s.label}`}
                             />
-                        </Table.Td>
+                          </Table.Td>
+                        )}
                       </Table.Tr>
                     )
                   })}

@@ -1,6 +1,7 @@
 /** HTTP-shaped twin of the old mock logic in src/api/roles.ts (now wired to real HTTP, Stage 6f). */
 import { http, type HttpHandler } from 'msw'
 import { CLINIC_PERMISSIONS, type Permission } from '@/auth/permissions'
+import { isView, roleMenus } from '@/auth/rights'
 import type { Role, RoleInput } from '@/types/auth'
 import { roleInputSchema } from '@/types/auth'
 import type { DbShape } from '@/mock/db'
@@ -20,7 +21,6 @@ function detail(db: DbShape, r: Role) {
     active: r.active,
     locked: isLocked(r),
     permissions: [...r.permissions].sort(),
-    discountLimitPercent: r.discountLimitPercent ?? 0,
     pharmacyStore: !!r.pharmacyStore,
     users: db.users
       .filter((u) => u.roleIds.includes(r.id) && u.clinicId === r.clinicId)
@@ -29,19 +29,7 @@ function detail(db: DbShape, r: Role) {
   }
 }
 
-/** Keep only real clinic permissions, and add "view" for any screen that has another
- *  action ticked (you cannot create on a screen you cannot open). */
-function normalisePermissions(codes: string[]): Permission[] {
-  const allowed = new Set<string>(CLINIC_PERMISSIONS)
-  const out = new Set<Permission>()
-  for (const c of codes) {
-    if (!allowed.has(c)) continue
-    out.add(c as Permission)
-    const view = c.replace(/\.[a-z]+$/, '.view')
-    if (allowed.has(view)) out.add(view as Permission)
-  }
-  return [...out].sort()
-}
+const CLINIC_VIEWS = CLINIC_PERMISSIONS.filter(isView)
 
 function diff(before: Permission[], after: Permission[]) {
   const b = new Set(before)
@@ -84,8 +72,9 @@ export const rolesHandlers: HttpHandler[] = [
         name: data.name,
         description: data.description ?? '',
         isSystem: false,
-        permissions: normalisePermissions(source ? source.permissions : data.permissions),
-        discountLimitPercent: data.discountLimitPercent ?? source?.discountLimitPercent ?? 0,
+        // A role gives menus only (13-Dec): actions are each user's own rights.
+        permissions: roleMenus(source ? source.permissions : data.permissions),
+        discountLimitPercent: 0,
         outstandingLimitPaise: source?.outstandingLimitPaise ?? 0,
         active: true,
       }
@@ -110,23 +99,20 @@ export const rolesHandlers: HttpHandler[] = [
       const data = validate(roleInputSchema, raw) as RoleInput
       const role = findInClinic(ctx.db.roles, ctx, id, 'Role')
       checkName(ctx, data.name, id)
-      const next = normalisePermissions(data.permissions)
+      const menus = roleMenus(data.permissions)
+      const next = isLocked(role) ? [...role.permissions] : menus
       if (isLocked(role)) {
-        if (next.length !== CLINIC_PERMISSIONS.length || data.name !== role.name) {
+        if (menus.length !== CLINIC_VIEWS.length || data.name !== role.name) {
           throw new ApiError(409, 'locked', 'Clinic Admin always has full access, so the clinic cannot lock itself out. Copy it to make a limited admin role.')
         }
       }
       const changes = diff(role.permissions, next)
       const renamed = role.name !== data.name
-      const limit = data.discountLimitPercent ?? role.discountLimitPercent ?? 0
-      const before = { name: role.name, description: role.description, discountLimitPercent: role.discountLimitPercent }
-      Object.assign(role, { name: data.name, description: data.description ?? '', permissions: next, discountLimitPercent: limit, pharmacyStore: data.pharmacyStore ?? role.pharmacyStore })
-      const parts = [
-        renamed && `renamed from ${before.name}`,
-        limit !== before.discountLimitPercent && `discount limit ${before.discountLimitPercent ?? 0}% → ${limit}%`,
-        changes.added.length && `${changes.added.length} permission(s) added`,
-        changes.removed.length && `${changes.removed.length} removed`,
-      ].filter(Boolean)
+      const before = { name: role.name, description: role.description, pharmacyStore: role.pharmacyStore }
+      Object.assign(role, { name: data.name, description: data.description ?? '', permissions: next, pharmacyStore: data.pharmacyStore ?? role.pharmacyStore })
+      const parts = [renamed && `renamed from ${before.name}`, changes.added.length && `${changes.added.length} menu(s) added`, changes.removed.length && `${changes.removed.length} removed`].filter(
+        Boolean,
+      )
       // Stage 6f note: unlike the old mock (which used describePermission() for pretty audit
       // text), the backend's audit diff stores raw permission codes — there is no label
       // catalogue server-side. Match that here so the MSW-backed tests see the same shape.

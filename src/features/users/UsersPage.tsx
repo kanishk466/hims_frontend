@@ -1,6 +1,6 @@
-import { ActionIcon, Badge, Button, Card, Group, Menu, Modal, PinInput, SegmentedControl, Select, Stack, Table, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Card, Group, Menu, Modal, MultiSelect, PinInput, SegmentedControl, Select, Stack, Table, Text, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconDots, IconEye, IconKey, IconLink, IconLockOpen, IconPencil, IconPlus, IconSearch, IconShieldOff } from '@tabler/icons-react'
+import { IconCopy, IconDots, IconEye, IconKey, IconLink, IconLockOpen, IconPencil, IconPlus, IconSearch, IconShieldOff } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -13,7 +13,8 @@ import { formatDateTime } from '@/lib/dates'
 import { inviteUrl } from '@/lib/invite'
 import type { ResetLinkResult, UserStatus, UserSummary } from '@/types/auth'
 import { ResetMfaModal, ResetPasswordLinkModal, type RecoveryTarget } from './AccountRecovery'
-import { useResendInvite, useResetUserMfa, useResetUserPasswordLink, useRoles, useSetOverridePin, useUsers } from './queries'
+import { useValueList } from '../masters/queries'
+import { useCopyRights, useResendInvite, useResetUserMfa, useResetUserPasswordLink, useRoles, useSetOverridePin, useUsers } from './queries'
 
 type StatusFilter = UserStatus | 'all'
 
@@ -30,6 +31,9 @@ export function UsersPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [pinModal, setPinModal] = useState<UserSummary | null>(null)
+  const [copyFrom, setCopyFrom] = useState<UserSummary | null>(null)
+  const { data: userDepartments } = useValueList('userDepartment')
+  const deptName = (code: string | null) => (code ? (userDepartments?.find((d) => d.code === code)?.label ?? code) : null)
   // Account recovery (10-Dec).
   const resetMfa = useResetUserMfa()
   const makeLink = useResetUserPasswordLink()
@@ -79,8 +83,8 @@ export function UsersPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Users"
-        subtitle="Everyone who logs in to this clinic. Each person gets their own login and one or more roles."
+        title="User Registration and Right"
+        subtitle="Everyone who logs in to this clinic. Each person gets their own login, one or more roles, and their rights on those roles’ menus."
         actions={
           <Can permission="admin.users.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/admin/users/new')}>
@@ -172,6 +176,7 @@ export function UsersPage() {
                       </Group>
                       <Text size="xs" c="dimmed">
                         {u.designation}
+                        {deptName(u.department) ? ` · ${deptName(u.department)}` : ''}
                         {u.doctor ? ` · linked to ${u.doctor.name}` : ''}
                       </Text>
                     </Table.Td>
@@ -213,6 +218,11 @@ export function UsersPage() {
                               Edit
                             </Menu.Item>
                           )}
+                          {canEdit && u.status !== 'inactive' && (
+                            <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => setCopyFrom(u)}>
+                              Copy rights to other users
+                            </Menu.Item>
+                          )}
                           {canEdit && u.status === 'invited' && (
                             <Menu.Item leftSection={<IconLink size={16} />} onClick={() => copyInvite(u)}>
                               Copy new invite link
@@ -246,6 +256,7 @@ export function UsersPage() {
       </Card>
 
       <OverridePinModal user={pinModal} onClose={() => setPinModal(null)} />
+      <CopyRightsModal from={copyFrom} users={users ?? []} onClose={() => setCopyFrom(null)} />
       <ResetMfaModal
         user={mfaTarget}
         pending={resetMfa.isPending}
@@ -319,6 +330,58 @@ function OverridePinModal({ user, onClose }: { user: UserSummary | null; onClose
               Save PIN
             </Button>
           </Group>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+/** "Copy rights" (13-Dec): give other users this user's roles, rights and discount limit. */
+function CopyRightsModal({ from, users, onClose }: { from: UserSummary | null; users: UserSummary[]; onClose: () => void }) {
+  const [to, setTo] = useState<string[]>([])
+  const copy = useCopyRights()
+  const close = () => {
+    setTo([])
+    copy.reset()
+    onClose()
+  }
+  const options = users.filter((u) => u.id !== from?.id && u.status !== 'inactive').map((u) => ({ value: u.id, label: `${u.name} · ${u.designation}` }))
+  return (
+    <Modal opened={!!from} onClose={close} title={`Copy rights of ${from?.name ?? ''}`} size="lg">
+      <Stack>
+        <Text size="sm">
+          The users you choose get the same roles ({from?.roles.map((r) => r.name).join(', ') || 'none'}), the same rights on those menus and the same discount limit ({from?.discountLimitPercent ?? 0}
+          %). Their own details, login and linked doctor stay as they are.
+        </Text>
+        <MultiSelect label="Copy to" placeholder="Search users" data={options} value={to} onChange={setTo} searchable data-autofocus />
+        {to.length > 0 && (
+          <Alert variant="light" color="orange">
+            This replaces the roles and rights {to.length === 1 ? 'this user has' : `these ${to.length} users have`} now.
+          </Alert>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            leftSection={<IconCopy size={16} />}
+            disabled={!to.length}
+            loading={copy.isPending}
+            onClick={() =>
+              copy.mutate(
+                { id: from!.id, input: { toUserIds: to } },
+                {
+                  onSuccess: (done) => {
+                    notifySaved(`Rights of ${from!.name} copied to ${done.map((u) => u.name).join(', ')}.`)
+                    close()
+                  },
+                  onError: (e) => showApiError(e),
+                },
+              )
+            }
+          >
+            Copy rights
+          </Button>
         </Group>
       </Stack>
     </Modal>

@@ -125,8 +125,8 @@ export const PERMISSION_CATALOGUE = [
     platformOnly: false,
     screens: [
       { key: 'setup', label: 'Clinic setup', actions: ['view', 'edit'] },
-      { key: 'users', label: 'Users', actions: ['view', 'create', 'edit', 'cancel'] },
-      { key: 'roles', label: 'Roles & permissions', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'users', label: 'User Registration and Right', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'roles', label: 'Role & Menu Configuration', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'audit', label: 'Audit log', actions: ['view'] },
     ],
   },

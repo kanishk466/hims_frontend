@@ -11,6 +11,7 @@
  * The real backend never returns this field — the frontend's `ResetRequestResult.demoOtp` is
  * optional and `ForgotPasswordModal` guards accordingly (Stage 6a).
  */
+import { roleMenus, viewOf } from '@/auth/rights'
 import { http, type HttpHandler } from 'msw'
 import { db, type DbShape } from '@/mock/db'
 import { hashPassword } from '@/mock/password'
@@ -295,7 +296,13 @@ export const authHandlers: HttpHandler[] = [
           plan: clinic.plan,
           setupComplete: !!clinic.setupCompletedAt || computeSetupProgress(ctx.db, clinic.id).complete,
         },
-        roles: roles.filter((r) => r.active).map((r) => ({ id: r.id, name: r.name, permissions: r.permissions.filter((p) => ctx.permissions.has(p)).sort() })),
+        roles: roles
+          .filter((r) => r.active)
+          .map((r) => {
+            // The role's menus, plus what this user may do on those screens (13-Dec).
+            const menus = new Set<string>(roleMenus(r.permissions))
+            return { id: r.id, name: r.name, permissions: [...ctx.permissions].filter((p) => menus.has(viewOf(p))).sort() }
+          }),
         permissions: [...ctx.permissions].sort(),
         preview: ctx.previewOf ? { realUser: { id: ctx.user.id, name: ctx.user.name } } : null,
       }

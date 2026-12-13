@@ -4,26 +4,25 @@ import { IconChecklist, IconChevronDown, IconEyeOff, IconKey, IconLogout, IconMa
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogout, useSession, useStopPreview } from '@/auth/queries'
+import { useActiveRole } from '@/auth/activeRole'
 import { useCan } from '@/auth/useCan'
 import { RolePicker } from './RolePicker'
 import { AppearanceModal } from '@/features/account/AppearanceModal'
 import { MfaSettingsModal } from '@/features/account/MfaSettingsModal'
 import { useShowGettingStarted } from '@/features/gettingStarted/queries'
 import { useTourStore } from '@/features/tour/tourStore'
-import { formatLongDate } from '@/lib/dates'
 import { initials } from '@/lib/text'
-import { useNow } from '@/lib/useNow'
 
 export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav: () => void }) {
   const { data: session } = useSession()
   const logout = useLogout()
   const stopPreview = useStopPreview()
   const navigate = useNavigate()
-  const now = useNow()
   const theme = useMantineTheme()
   const colorScheme = useComputedColorScheme('light')
   const startTour = useTourStore((s) => s.start)
   const canSetup = useCan('admin.setup.edit')
+  const { active } = useActiveRole()
   const showGettingStarted = useShowGettingStarted()
   const [mfaOpen, setMfaOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
@@ -80,9 +79,6 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
 
       <Group gap="md" wrap="nowrap">
         <RolePicker />
-        <Text size="sm" c="dimmed" visibleFrom="lg">
-          {formatLongDate(now)}
-        </Text>
         <Menu position="bottom-end" width={240} withinPortal>
           <Menu.Target>
             <UnstyledButton aria-label="User menu" data-tour="user-menu">
@@ -95,7 +91,7 @@ export function TopBar({ navOpened, toggleNav }: { navOpened: boolean; toggleNav
                     {session.user.name}
                   </Text>
                   <Text size="xs" c="dimmed">
-                    {session.user.isSuperAdmin ? 'Super Admin' : session.roles.map((r) => r.name).join(', ')}
+                    {session.user.isSuperAdmin ? 'Super Admin' : session.roles.length === 1 ? session.roles[0]!.name : (active?.name ?? 'All roles')}
                   </Text>
                 </div>
                 <IconChevronDown size={14} />

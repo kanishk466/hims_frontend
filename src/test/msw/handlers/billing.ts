@@ -13,10 +13,10 @@ import { authenticateFromRequest, respond, url } from './common.js'
 import { refundNeedsSecond } from './selfApproval.js'
 import { verifySupervisorCredentials } from './supervisorCredentials.js'
 
-/** Highest discount % a user may give without approval (max over their active roles). */
-function discountLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds'>): number {
+/** Highest discount % a user may give without approval: their own limit (13-Dec), or one an active role still carries. */
+function discountLimitOf(ctx: RequestContext, user: Pick<User, 'roleIds' | 'discountLimitPercent'>): number {
   const roles = ctx.db.roles.filter((r) => user.roleIds.includes(r.id) && r.active)
-  return Math.max(0, ...roles.map((r) => r.discountLimitPercent ?? 0))
+  return Math.max(0, user.discountLimitPercent ?? 0, ...roles.map((r) => r.discountLimitPercent ?? 0))
 }
 const myLimit = (ctx: RequestContext) => discountLimitOf(ctx, ctx.user)
 

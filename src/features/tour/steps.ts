@@ -24,13 +24,13 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     target: 'nav-roles',
-    title: 'Roles & permissions',
-    body: 'A grid: rows are screens, columns are View, Create, Edit, Cancel, Print and Approve. Buttons a role may not use are hidden. Each role also has a discount limit.',
+    title: 'Role & Menu Configuration',
+    body: 'Each role is a set of menus (screens). Give a user roles, then tick what they may do on those menus — Create, Edit, Approve and so on.',
   },
   {
     target: 'nav-users',
-    title: 'Staff logins',
-    body: 'Add a login, give it roles, and use "See as this user" to check exactly what they will see.',
+    title: 'User Registration and Right',
+    body: 'Add a login, give it roles and rights, copy one user’s rights to others, and use "See as this user" to check exactly what they will see.',
   },
   {
     target: 'nav-patients',

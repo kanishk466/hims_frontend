@@ -4,11 +4,12 @@ import { IconLock, IconPlus } from '@tabler/icons-react'
 import { useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Can } from '@/auth/Can'
+import { roleMenus } from '@/auth/rights'
 import { PageHeader } from '@/components/PageHeader'
 import { useRoleDetails } from './queries'
 import { RoleEditor } from './RoleEditor'
 
-/** Roles & permissions: list of roles on the left, the selected role's grid on the right. */
+/** Role & Menu Configuration: list of roles on the left, the selected role's menus on the right. */
 export function RolesPage() {
   const navigate = useNavigate()
   const { data: roles } = useRoleDetails()
@@ -40,8 +41,8 @@ export function RolesPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Roles & permissions"
-        subtitle="A role is a set of ticks. Give users one or more roles on the Users screen."
+        title="Role & Menu Configuration"
+        subtitle="A role is a set of menus. Give users roles, and what they may do on each menu, on User Registration and Right."
         actions={
           <Can permission="admin.roles.create">
             <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/admin/roles/new')}>
@@ -73,7 +74,7 @@ export function RolesPage() {
                           {r.locked && <IconLock size={13} color="var(--mantine-color-gray-6)" aria-label="Full access, locked" />}
                         </Group>
                         <Text size="xs" c="dimmed">
-                          {r.users.length} user{r.users.length === 1 ? '' : 's'} · {r.permissions.length} permissions
+                          {r.users.length} user{r.users.length === 1 ? '' : 's'} · {roleMenus(r.permissions).length} menus
                         </Text>
                       </div>
                       {!r.isSystem && (
@@ -89,7 +90,7 @@ export function RolesPage() {
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 9 }}>
-          <RoleEditor key={`${selected.id}:${selected.permissions.join()}:${selected.name}:${selected.active}:${selected.discountLimitPercent}:${selected.pharmacyStore}`} role={selected} onCopy={(r) => navigate(`/admin/roles/new/${r.id}`)} onDirtyChange={onDirtyChange} />
+          <RoleEditor key={`${selected.id}:${selected.permissions.join()}:${selected.name}:${selected.active}:${selected.pharmacyStore}`} role={selected} onCopy={(r) => navigate(`/admin/roles/new/${r.id}`)} onDirtyChange={onDirtyChange} />
         </Grid.Col>
       </Grid>
     </Stack>

@@ -27,29 +27,32 @@ describe('roles', () => {
     await expect(createRole({ name: 'cashier', permissions: [] })).rejects.toMatchObject({ status: 409, fieldErrors: { name: expect.any(String) } })
   })
 
-  it('a permission change reaches a logged-in user on their next request, without logout', async () => {
+  it('a menu change reaches a logged-in user on their next request, without logout', async () => {
     await loginAs('cashier')
     const cashierToken = useSessionStore.getState().token!
-    expect((await getSession()).permissions).not.toContain('opd.billing.cancel')
+    expect((await getSession()).permissions).not.toContain('masters.suppliers.view')
 
     await loginAs('admin')
     const role = (await listRoleDetails()).find((r) => r.id === cashierRole)!
-    await updateRole(role.id, { name: role.name, description: role.description, permissions: [...role.permissions, 'opd.billing.cancel'] })
+    await updateRole(role.id, { name: role.name, description: role.description, permissions: [...role.permissions, 'masters.suppliers.view'] })
 
     useSessionStore.getState().setToken(cashierToken)
-    expect((await getSession()).permissions).toContain('opd.billing.cancel')
+    expect((await getSession()).permissions).toContain('masters.suppliers.view')
   })
 
-  it('records added and removed permissions in the audit log', async () => {
+  it('a role gives menus only, and records added and removed menus in the audit log', async () => {
     await loginAs('admin')
     const role = (await listRoleDetails()).find((r) => r.id === cashierRole)!
-    await updateRole(role.id, { name: role.name, description: role.description, permissions: [...role.permissions.filter((p) => p !== 'opd.billing.print'), 'opd.billing.approve'] })
+    expect(role.permissions.every((p) => p.endsWith('.view'))).toBe(true)
+    const saved = await updateRole(role.id, { name: role.name, description: role.description, permissions: [...role.permissions.filter((p) => p !== 'opd.billing.view'), 'masters.suppliers.create'] })
+    expect(saved.permissions).toContain('masters.suppliers.view')
+    expect(saved.permissions).not.toContain('masters.suppliers.create')
     const [entry] = (await listAudit({ entity: 'role' })).items
-    expect(entry!.summary).toContain('1 permission(s) added, 1 removed')
+    expect(entry!.summary).toContain('1 menu(s) added, 1 removed')
     // Stage 6f: the backend's audit diff has no label catalogue to draw pretty text from, so
     // it records raw permission codes here instead of describePermission()'s pretty labels.
-    expect(entry!.details).toContain('+ opd.billing.approve')
-    expect(entry!.details).toContain('− opd.billing.print')
+    expect(entry!.details).toContain('+ masters.suppliers.view')
+    expect(entry!.details).toContain('− opd.billing.view')
   })
 
   it('keeps Clinic Admin at full access', async () => {
@@ -93,9 +96,9 @@ describe('See as this user', () => {
 
   it('blocks writes in preview even when the previewed user may write', async () => {
     await loginAs('admin')
-    // Give Kavita (Accounts) a role that may add departments, then preview her.
-    await createRole({ name: 'Dept editor', permissions: ['masters.departments.create'] }).then((r) =>
-      updateUser('user-accounts', { name: 'Kavita Shah', mobile: '9763045612', email: '', designation: 'Accounts Executive', roleIds: [SEED_IDS.role('accounts'), r.id], doctorId: null, active: true }),
+    // Give Kavita (Accounts) a role with the Departments menu and the right to add one, then preview her.
+    await createRole({ name: 'Dept editor', permissions: ['masters.departments.view'] }).then((r) =>
+      updateUser('user-accounts', { name: 'Kavita Shah', mobile: '9763045612', email: '', designation: 'Accounts Executive', roleIds: [SEED_IDS.role('accounts'), r.id], doctorId: null, active: true, permissions: ['masters.departments.create'] }),
     )
     await startPreview('user-accounts')
     setViewAs('user-accounts')

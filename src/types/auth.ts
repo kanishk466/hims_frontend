@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Permission } from '@/auth/permissions'
-import { mobileSchema, optionalEmail } from '@/lib/validators'
+import { mobileSchema, optionalEmail, optionalPattern, optionalText } from '@/lib/validators'
 import type { Clinic } from './clinic'
 import type { IsoDateTime } from './common'
 
@@ -57,6 +57,25 @@ export interface User {
   createdAt: IsoDateTime
   /** Hashed 4–6 digit PIN: lets this person approve a discount at the counter without signing in (OPD-05). */
   pinHash?: string
+  /** User rights (13-Dec): actions on the screens this user's roles open. */
+  permissions?: Permission[]
+  /** Highest bill discount % this user may give without approval (moved from roles, 13-Dec). */
+  discountLimitPercent?: number
+  details?: UserDetails
+}
+
+/** Staff details on the User Registration and Right screen (13-Dec). */
+export interface UserDetails {
+  title: string | null
+  gender: string | null
+  /** Code from the "User departments" value list. */
+  department: string | null
+  dateOfBirth: string | null
+  joiningDate: string | null
+  address: string | null
+  state: string | null
+  city: string | null
+  pincode: string | null
 }
 
 /** Setting or clearing a user's discount-override PIN (Users screen). */
@@ -82,6 +101,19 @@ export const userInputSchema = z
     roleIds: z.array(z.string()).min(1, 'Give the user at least one role'),
     doctorId: z.string().optional().nullable(),
     active: z.boolean(),
+    // User Registration and Right (13-Dec): staff details, rights and discount limit.
+    title: optionalText,
+    gender: optionalText,
+    department: optionalText,
+    dateOfBirth: optionalPattern(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date'),
+    joiningDate: optionalPattern(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date'),
+    address: optionalText,
+    state: optionalText,
+    city: optionalText,
+    pincode: optionalPattern(/^\d{6}$/, 'Enter a 6-digit PIN code'),
+    /** Actions on the screens the user's roles open; omitted = keep the current rights. */
+    permissions: z.array(z.string()).optional(),
+    discountLimitPercent: z.number().int().min(0, '0–100').max(100, '0–100').optional(),
   })
 export type UserInput = z.infer<typeof userInputSchema>
 
@@ -101,6 +133,25 @@ export interface UserSummary {
   hasOverridePin: boolean
   /** Uses an authenticator app (two-step login). */
   mfaEnabled: boolean
+  /** Rights (13-Dec): actions on the screens the user's roles open. */
+  permissions: Permission[]
+  /** Holds Clinic Admin, which always has every right. */
+  fullAccess: boolean
+  discountLimitPercent: number
+  title: string | null
+  gender: string | null
+  department: string | null
+  dateOfBirth: string | null
+  joiningDate: string | null
+  address: string | null
+  state: string | null
+  city: string | null
+  pincode: string | null
+}
+
+/** Copy a user's roles, rights and discount limit to other users (13-Dec). */
+export interface CopyRightsInput {
+  toUserIds: string[]
 }
 
 /** Account recovery (10-Dec): a one-time password-reset link an admin passes on. */
@@ -281,8 +332,8 @@ export interface AuditEntry {
 export const roleInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter a role name').max(40, 'Keep the name under 40 characters'),
   description: z.string().trim().max(200).optional().default(''),
+  /** Menus (screen Views); any other action is read as its screen's View. */
   permissions: z.array(z.string()),
-  discountLimitPercent: z.number().min(0).max(100).optional(),
   /** Runs a pharmacy store (role-wise stores, 12-Dec). */
   pharmacyStore: z.boolean().optional(),
 })
@@ -297,8 +348,8 @@ export interface RoleDetail {
   active: boolean
   /** Clinic Admin: always has every permission, so the clinic cannot lock itself out. */
   locked: boolean
+  /** The menus (screen Views) this role opens. Clinic Admin also carries every action. */
   permissions: Permission[]
-  discountLimitPercent: number
   /** Runs a pharmacy store: stock sits with it and requisitions are sent to it (12-Dec). */
   pharmacyStore?: boolean
   users: { id: string; name: string; status: UserStatus }[]

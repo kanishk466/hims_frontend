@@ -57,7 +57,7 @@ export function NewRoleModal({ opened, onClose, roles, copyFrom, onCreated }: Pr
             name="copyFromId"
             render={({ field }) => (
               <Select
-                label="Start with the permissions of"
+                label="Start with the menus of"
                 description="You can change every tick afterwards"
                 data={[{ value: '', label: 'Nothing (empty role)' }, ...roles.filter((r) => r.active).map((r) => ({ value: r.id, label: r.name }))]}
                 allowDeselect={false}

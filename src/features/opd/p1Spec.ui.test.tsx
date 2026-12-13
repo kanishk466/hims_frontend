@@ -41,7 +41,8 @@ const newPatient = (o: Partial<PatientInput> = {}): PatientInput => ({
 
 /** Creates a fresh clinic user limited to exactly the given permissions, accepts their
  *  invite and switches the active session to them — used to prove the Approvals inbox
- *  shows only the section a viewer's own permission unlocks (P1 frontend review fix #2). */
+ *  shows only the section a viewer's own permission unlocks (P1 frontend review fix #2).
+ *  13-Dec: the role gives the menus, the user holds the rights on them. */
 async function loginAsCustom(name: string, permissions: string[]) {
   await loginAs('admin')
   const role = await createRole({ name, permissions })
@@ -52,6 +53,7 @@ async function loginAsCustom(name: string, permissions: string[]) {
     designation: 'Test persona',
     roleIds: [role.id],
     active: true,
+    permissions,
   })
   const result = await acceptInvite(created.inviteToken, { password: 'welcome123', confirm: 'welcome123' })
   if (!hasSessionToken(result)) throw new Error('accept-invite unexpectedly required an MFA step')

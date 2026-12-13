@@ -21,7 +21,7 @@ type Form = z.infer<typeof schema>
 /**
  * Stage 7b: New role, converted from NewRoleModal to its own route. Start empty, or as a copy of
  * an existing role (the optional :copyFromId param, from "Copy role" on the permission grid).
- * Roles are edited inline on the Roles & permissions grid, not on this page.
+ * Roles are edited inline on the Role & Menu Configuration grid, not on this page.
  */
 export function RoleFormPage() {
   const { copyFromId } = useParams()
@@ -64,7 +64,7 @@ export function RoleFormPage() {
             name="copyFromId"
             render={({ field }) => (
               <Select
-                label="Start with the permissions of"
+                label="Start with the menus of"
                 description="You can change every tick afterwards"
                 data={[{ value: '', label: 'Nothing (empty role)' }, ...roles.filter((r) => r.active).map((r) => ({ value: r.id, label: r.name }))]}
                 allowDeselect={false}
