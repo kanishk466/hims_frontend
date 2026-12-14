@@ -9,6 +9,7 @@ import type { VisitRow } from '@/types/opd'
 import { formatDateTime, formatDay, todayIST } from '@/lib/dates'
 import { showApiError } from '@/lib/apiErrors'
 import { useIntegrationSettings } from '../setup/queries'
+import { LabReportsCard } from '@/features/lab/LabReportsCard'
 import { useValueList } from '../masters/queries'
 import { AccountStrip } from './AccountStrip'
 import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
@@ -201,7 +202,8 @@ export function PatientDetailPage() {
               <VisitFlow visit={v} />
             </Card>
           ))}
-        <Card withBorder radius="md" p={0}>
+        <LabReportsCard patientId={p.id} limit={20} />
+        <Card withBorder radius="md" p={0} mt="md">
           <Group justify="space-between" p="sm">
             <Text fw={600}>Visits ({p.visits.length})</Text>
             {p.visits.length > 0 && (

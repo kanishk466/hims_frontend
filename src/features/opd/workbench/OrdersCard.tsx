@@ -1,10 +1,12 @@
-import { ActionIcon, Badge, Button, Group, Select, Stack, Text } from '@mantine/core'
+import { ActionIcon, Anchor, Badge, Button, Group, Select, Stack, Text } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
 import type { Consultation } from '@/api/emr'
 import { Can } from '@/auth/Can'
 import { showApiError } from '@/lib/apiErrors'
 import { useServices } from '../../masters/queries'
 import { useCancelOrder, useOrderServices } from '../queries'
+import { useLabVisitStatus } from '@/features/lab/queries'
+import { LabStatusBadge } from '@/features/lab/shared'
 
 const ORDER_STATUS_COLORS = {
   ordered: 'orange',
@@ -25,6 +27,9 @@ export function OrdersCard({ c }: { c: Consultation }) {
   const visitId = c.visit.id
   const orderable = (services ?? []).filter((s) => s.active && s.group !== 'consultation' && s.group !== 'package')
   const live = c.orders.filter((o) => o.status !== 'cancelled')
+  // Laboratory (14-Dec): where each lab test stands, and its report once approved.
+  const { data: lab } = useLabVisitStatus(visitId, live.length > 0)
+  const labOf = (orderId: string, serviceId: string) => lab?.find((l) => l.orderId === orderId) ?? lab?.find((l) => l.serviceId === serviceId)
   const place = (ids: string[]) => order.mutate({ visitId, serviceIds: ids }, { onError: (e) => showApiError(e) })
 
   return (
@@ -62,6 +67,25 @@ export function OrdersCard({ c }: { c: Consultation }) {
             <Badge size="xs" variant="light" color={ORDER_STATUS_COLORS[o.status]}>
               {ORDER_STATUS_LABELS[o.status]}
             </Badge>
+            {(() => {
+              const l = labOf(o.id, o.serviceId)
+              if (!l) return null
+              return (
+                <>
+                  <LabStatusBadge status={l.status} />
+                  {l.abnormal > 0 && (
+                    <Badge size="xs" color="orange">
+                      {l.abnormal} abnormal
+                    </Badge>
+                  )}
+                  {l.status === 'approved' && (
+                    <Anchor size="xs" href={`/print/lab-report/${visitId}`} target="_blank">
+                      View report
+                    </Anchor>
+                  )}
+                </>
+              )
+            })()}
           </Group>
           {o.status === 'ordered' && (
             <Can permission="opd.orders.cancel">

@@ -37,6 +37,7 @@ const SIZE_LABEL: Record<PageSize, string> = {
   a5: 'A5',
   a4: 'A4',
   card: 'Card',
+  label: 'Label',
 }
 
 /**

@@ -83,6 +83,19 @@ export const PERMISSION_CATALOGUE = [
       { key: 'returnRequests', label: 'Department return requisition', actions: ['view', 'create', 'approve'] },
     ],
   },
+  // Laboratory (14-Dec).
+  {
+    module: 'lab',
+    label: 'Laboratory',
+    platformOnly: false,
+    screens: [
+      { key: 'collection', label: 'Sample collection (Print = barcode labels)', actions: ['view', 'create', 'print'] },
+      { key: 'receiving', label: 'Sample receiving (Cancel = reject a sample)', actions: ['view', 'create', 'cancel'] },
+      { key: 'results', label: 'Result entry (Approve = pathologist)', actions: ['view', 'create', 'approve', 'print'] },
+      { key: 'dispatch', label: 'Report dispatch', actions: ['view', 'create'] },
+      { key: 'reports', label: 'Lab reports', actions: ['view', 'print'] },
+    ],
+  },
   {
     module: 'reports',
     label: 'Reports',
@@ -122,6 +135,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'suppliers', label: 'Suppliers', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'manufacturers', label: 'Manufacturers', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'beds', label: 'Room master (wards, rooms, beds)', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'labTests', label: 'Lab tests and parameters', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],

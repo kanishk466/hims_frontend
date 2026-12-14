@@ -39,6 +39,8 @@ import { UhidCardPrint } from '@/features/print/UhidCardPrint'
 import { UserFormPage } from '@/features/users/UserFormPage'
 import { PharmacyBillPrint } from '@/features/pharmacy/PharmacyBillPrint'
 import { PharmacyReportPrint } from '@/features/pharmacy/PharmacyReportPrint'
+import { LabLabelsPrint, LabReportListPrint, LabReportPrint } from '@/features/lab/LabPrints'
+import { ResultEntryPage } from '@/features/lab/ResultEntryPage'
 import { GrnPrint, PurchaseOrderPrint } from '@/features/pharmacy/PurchasePrint'
 import { CheckInRedirect } from '@/features/opd/FrontDeskPage'
 import { HomeRedirect } from './HomeRedirect'
@@ -63,6 +65,7 @@ const detailRoutes: RouteObject[] = [
   guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
   guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />),
   guarded('/opd/checkin', 'opd.checkin.view', <CheckInRedirect />),
+  guarded('/lab/results/:visitId', 'lab.results.view', <ResultEntryPage />),
   { path: '/reports/:key', element: <ReportViewPage /> },
 ]
 
@@ -112,6 +115,9 @@ const printRoutes: RouteObject[] = [
   guarded('/print/pharmacy-report/:key', 'pharmacy.reports.print', <PharmacyReportPrint />),
   guarded('/print/purchase-order/:id', ['pharmacy.purchaseOrders.print', 'pharmacy.purchaseOrders.view'], <PurchaseOrderPrint />),
   guarded('/print/grn/:id', ['pharmacy.stock.view', 'pharmacy.stock.create'], <GrnPrint />),
+  guarded('/print/lab-labels', ['lab.collection.print', 'lab.collection.create', 'lab.receiving.view'], <LabLabelsPrint />),
+  guarded('/print/lab-report/:visitId', ['lab.results.print', 'lab.dispatch.view', 'opd.workbench.view', 'opd.registration.view', 'opd.emergency.view'], <LabReportPrint />),
+  guarded('/print/lab-report-list/:key', 'lab.reports.print', <LabReportListPrint />),
   guarded('/print/handover/:closingId', ['opd.dayEnd.create', 'opd.dayEnd.print'], <HandoverPrint />),
 ]
 

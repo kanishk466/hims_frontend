@@ -12,7 +12,7 @@ export type MetaField =
 export interface ValueListType {
   key: string
   label: string
-  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels' | 'Staff'
+  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels' | 'Staff' | 'Laboratory'
   description: string
   fields: MetaField[]
 }
@@ -90,6 +90,34 @@ export const VALUE_LIST_TYPES: ValueListType[] = [
   },
   { key: 'complaint', label: 'Complaints / symptoms', group: 'Clinical', description: 'Quick picks in the doctor workbench.', fields: [] },
   { key: 'panelDocument', label: 'Panel documents', group: 'Panels', description: 'Documents a panel may require at check-in.', fields: [] },
+  // Laboratory (14-Dec).
+  { key: 'labSection', label: 'Lab sections', group: 'Laboratory', description: 'Sections (sub-departments) of the lab: Hematology, Biochemistry…', fields: [] },
+  { key: 'labSampleType', label: 'Sample types', group: 'Laboratory', description: 'Specimens: whole blood, serum, urine…', fields: [] },
+  {
+    key: 'labContainer',
+    label: 'Sample containers',
+    group: 'Laboratory',
+    description: 'Tubes and containers, with the colour shown at sample collection.',
+    fields: [
+      {
+        key: 'color',
+        label: 'Vial colour',
+        type: 'select',
+        options: [
+          { value: 'violet', label: 'Lavender / purple' },
+          { value: 'red', label: 'Red' },
+          { value: 'gray', label: 'Grey' },
+          { value: 'blue', label: 'Light blue' },
+          { value: 'yellow', label: 'Yellow / gold' },
+          { value: 'green', label: 'Green' },
+          { value: 'orange', label: 'Orange / brown' },
+          { value: 'dark', label: 'Black' },
+        ],
+      },
+    ],
+  },
+  { key: 'labRejectReason', label: 'Sample reject reasons', group: 'Laboratory', description: 'Why the lab turned a sample away.', fields: [] },
+  { key: 'labComment', label: 'Lab comments', group: 'Laboratory', description: 'Standard comments added to a lab report.', fields: [] },
   { key: 'userDepartment', label: 'User departments', group: 'Staff', description: 'The department a staff member (user) works in.', fields: [] },
 ]
 

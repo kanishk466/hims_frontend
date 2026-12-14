@@ -32,6 +32,13 @@ import { ConsumePage } from '@/features/pharmacy/ConsumePage'
 import { DeptIssuePage } from '@/features/pharmacy/DeptIssuePage'
 import { PatientIssuePage } from '@/features/pharmacy/PatientIssuePage'
 import { PharmacyReportsPage } from '@/features/pharmacy/PharmacyReportsPage'
+import { DispatchPage } from '@/features/lab/DispatchPage'
+import { LabParametersPage } from '@/features/lab/LabParametersPage'
+import { LabReportsPage } from '@/features/lab/LabReportsPage'
+import { LabTestsPage } from '@/features/lab/LabTestsPage'
+import { ResultsPage } from '@/features/lab/ResultsPage'
+import { SampleCollectionPage } from '@/features/lab/SampleCollectionPage'
+import { SampleReceivingPage } from '@/features/lab/SampleReceivingPage'
 import { RequisitionsPage } from '@/features/pharmacy/RequisitionsPage'
 import { ReturnsPage } from '@/features/pharmacy/ReturnsPage'
 import { SalesPage } from '@/features/pharmacy/SalesPage'
@@ -92,6 +99,13 @@ export const SCREENS: Record<string, ReactNode> = {
   purchaseRequests: <PurchaseRequestsPage />,
   purchaseOrders: <PurchaseOrdersPage />,
   stockTake: <StockTakePage />,
+  labCollection: <SampleCollectionPage />,
+  labReceiving: <SampleReceivingPage />,
+  labResults: <ResultsPage />,
+  labDispatch: <DispatchPage />,
+  labReports: <LabReportsPage />,
+  labTests: <LabTestsPage />,
+  labParameters: <LabParametersPage />,
 }
 
 export const READY_SCREENS = new Set(Object.keys(SCREENS))

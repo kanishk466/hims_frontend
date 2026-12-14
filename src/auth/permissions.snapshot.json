@@ -72,6 +72,90 @@
     "action": "view"
   },
   {
+    "code": "lab.collection.create",
+    "module": "lab",
+    "screen": "collection",
+    "action": "create"
+  },
+  {
+    "code": "lab.collection.print",
+    "module": "lab",
+    "screen": "collection",
+    "action": "print"
+  },
+  {
+    "code": "lab.collection.view",
+    "module": "lab",
+    "screen": "collection",
+    "action": "view"
+  },
+  {
+    "code": "lab.dispatch.create",
+    "module": "lab",
+    "screen": "dispatch",
+    "action": "create"
+  },
+  {
+    "code": "lab.dispatch.view",
+    "module": "lab",
+    "screen": "dispatch",
+    "action": "view"
+  },
+  {
+    "code": "lab.receiving.cancel",
+    "module": "lab",
+    "screen": "receiving",
+    "action": "cancel"
+  },
+  {
+    "code": "lab.receiving.create",
+    "module": "lab",
+    "screen": "receiving",
+    "action": "create"
+  },
+  {
+    "code": "lab.receiving.view",
+    "module": "lab",
+    "screen": "receiving",
+    "action": "view"
+  },
+  {
+    "code": "lab.reports.print",
+    "module": "lab",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "lab.reports.view",
+    "module": "lab",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "lab.results.approve",
+    "module": "lab",
+    "screen": "results",
+    "action": "approve"
+  },
+  {
+    "code": "lab.results.create",
+    "module": "lab",
+    "screen": "results",
+    "action": "create"
+  },
+  {
+    "code": "lab.results.print",
+    "module": "lab",
+    "screen": "results",
+    "action": "print"
+  },
+  {
+    "code": "lab.results.view",
+    "module": "lab",
+    "screen": "results",
+    "action": "view"
+  },
+  {
     "code": "masters.beds.cancel",
     "module": "masters",
     "screen": "beds",
@@ -177,6 +261,30 @@
     "code": "masters.formTemplates.view",
     "module": "masters",
     "screen": "formTemplates",
+    "action": "view"
+  },
+  {
+    "code": "masters.labTests.cancel",
+    "module": "masters",
+    "screen": "labTests",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.labTests.create",
+    "module": "masters",
+    "screen": "labTests",
+    "action": "create"
+  },
+  {
+    "code": "masters.labTests.edit",
+    "module": "masters",
+    "screen": "labTests",
+    "action": "edit"
+  },
+  {
+    "code": "masters.labTests.view",
+    "module": "masters",
+    "screen": "labTests",
     "action": "view"
   },
   {

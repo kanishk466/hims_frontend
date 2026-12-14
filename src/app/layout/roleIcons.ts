@@ -35,7 +35,7 @@ const ROLE_ICONS: [RegExp, Icon][] = [
   [/ipd|ward|bed/i, IconBed],
   [/day ?care/i, IconSun],
   [/sample|collection/i, IconTestPipe],
-  [/lab/i, IconMicroscope],
+  [/lab|patholog/i, IconMicroscope],
   [/radiolog|x-?ray|imaging|scan/i, IconScan],
   [/mrd|record/i, IconFolders],
   [/credit|panel|tpa|insurance/i, IconCreditCard],
