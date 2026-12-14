@@ -38,11 +38,21 @@ useSessionStore.subscribe(sync)
  * page. Any other failure (network) keeps the current state.
  */
 async function renew(): Promise<string | null> {
+  const before = useSessionStore.getState().token
+  // A login that lands while the refresh is out wins: the refresh neither overwrites nor ends it.
+  const replaced = () => {
+    const now = useSessionStore.getState().token
+    return now && now !== before ? now : null
+  }
   try {
     const { token } = await refreshSession()
+    const newer = replaced()
+    if (newer) return newer
     useSessionStore.setState({ token })
     return token
   } catch (e) {
+    const newer = replaced()
+    if (newer) return newer
     if (isApiError(e) && e.status === 401) useSessionStore.getState().clear()
     return null
   }

@@ -90,8 +90,15 @@ export function setSessionRefresher(fn: (() => Promise<string | null>) | null) {
   refresher = fn
 }
 let refreshing: Promise<string | null> | null = null
-/** One renewal at a time: concurrent requests that all got 401 share the same refresh call. */
-function renewSession(): Promise<string | null> {
+/**
+ * One renewal at a time: concurrent requests that all got 401 share the same refresh call.
+ * A request sent with a token that has since been replaced (a new login, another renewal) just
+ * retries with the current one: its 401 says nothing about the session in use now, and must not
+ * end it.
+ */
+function renewSession(sentWith: string | null): Promise<string | null> {
+  const current = getAuthToken()
+  if (current && current !== sentWith) return Promise.resolve(current)
   if (!refresher) return Promise.resolve(null)
   refreshing ??= refresher().finally(() => {
     refreshing = null
@@ -150,7 +157,7 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
   // bad password or a wrong TOTP code is also a 401 but says nothing about the session. Auth routes
   // are excluded so a failed refresh cannot loop.
   if (res.status === 401 && !retried && !path.startsWith('/auth/') && (await isSessionEnded(res))) {
-    const renewed = await renewSession()
+    const renewed = await renewSession(token)
     if (renewed) return request<T>(path, options, true)
   }
 
@@ -183,7 +190,7 @@ export async function requestBlob(path: string, retried = false): Promise<Blob> 
     throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.')
   }
   if (res.status === 401 && !retried && (await isSessionEnded(res))) {
-    const renewed = await renewSession()
+    const renewed = await renewSession(token)
     if (renewed) return requestBlob(path, true)
   }
   if (!res.ok) {
