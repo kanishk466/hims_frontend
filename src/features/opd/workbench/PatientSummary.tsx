@@ -9,6 +9,7 @@ import { useValueList } from '../../masters/queries'
 import { patientAgeSex, yearsSince } from '../format'
 import { PastVisitModal } from './PastVisitModal'
 import { LabReportsCard } from '@/features/lab/LabReportsCard'
+import { RadReportsCard } from '@/features/radiology/RadReportsCard'
 
 const VITAL_LINES: {
   key: 'bpSys' | 'pulse' | 'tempF' | 'spo2' | 'rr' | 'weightKg' | 'sugar' | 'painScore'
@@ -133,6 +134,7 @@ export function PatientSummary({ c }: { c: Consultation }) {
         </Stack>
       </Card>
       <LabReportsCard patientId={patient.id} />
+      <RadReportsCard patientId={patient.id} />
       {viewing && <PastVisitModal visitId={viewing} onClose={() => setViewing(null)} />}
     </Stack>
   )

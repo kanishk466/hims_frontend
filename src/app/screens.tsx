@@ -33,6 +33,12 @@ import { DeptIssuePage } from '@/features/pharmacy/DeptIssuePage'
 import { PatientIssuePage } from '@/features/pharmacy/PatientIssuePage'
 import { PharmacyReportsPage } from '@/features/pharmacy/PharmacyReportsPage'
 import { DispatchPage } from '@/features/lab/DispatchPage'
+import { AcceptancePage } from '@/features/radiology/AcceptancePage'
+import { RadDispatchPage } from '@/features/radiology/RadDispatchPage'
+import { RadReportsPage } from '@/features/radiology/RadReportsPage'
+import { RadResultsPage } from '@/features/radiology/RadResultsPage'
+import { RadTemplatesPage } from '@/features/radiology/RadTemplatesPage'
+import { RadTestsPage } from '@/features/radiology/RadTestsPage'
 import { LabParametersPage } from '@/features/lab/LabParametersPage'
 import { LabReportsPage } from '@/features/lab/LabReportsPage'
 import { LabTestsPage } from '@/features/lab/LabTestsPage'
@@ -106,6 +112,12 @@ export const SCREENS: Record<string, ReactNode> = {
   labReports: <LabReportsPage />,
   labTests: <LabTestsPage />,
   labParameters: <LabParametersPage />,
+  radAcceptance: <AcceptancePage />,
+  radResults: <RadResultsPage />,
+  radDispatch: <RadDispatchPage />,
+  radReports: <RadReportsPage />,
+  radTests: <RadTestsPage />,
+  radTemplates: <RadTemplatesPage />,
 }
 
 export const READY_SCREENS = new Set(Object.keys(SCREENS))

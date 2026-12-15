@@ -96,6 +96,18 @@ export const PERMISSION_CATALOGUE = [
       { key: 'reports', label: 'Lab reports', actions: ['view', 'print'] },
     ],
   },
+  // Radiology (15-Dec).
+  {
+    module: 'radiology',
+    label: 'Radiology',
+    platformOnly: false,
+    screens: [
+      { key: 'acceptance', label: 'Radiology acceptance (Create = call / in / out, Cancel = reject)', actions: ['view', 'create', 'cancel'] },
+      { key: 'results', label: 'Radiology reports (Approve = radiologist)', actions: ['view', 'create', 'approve', 'print'] },
+      { key: 'dispatch', label: 'Radiology report dispatch', actions: ['view', 'create'] },
+      { key: 'reports', label: 'Radiology MIS reports', actions: ['view', 'print'] },
+    ],
+  },
   {
     module: 'reports',
     label: 'Reports',
@@ -136,6 +148,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'manufacturers', label: 'Manufacturers', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'beds', label: 'Room master (wards, rooms, beds)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'labTests', label: 'Lab tests and parameters', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'radTests', label: 'Radiology tests and templates', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],

@@ -7,6 +7,8 @@ import { useServices } from '../../masters/queries'
 import { useCancelOrder, useOrderServices } from '../queries'
 import { useLabVisitStatus } from '@/features/lab/queries'
 import { LabStatusBadge } from '@/features/lab/shared'
+import { useRadVisitStatus } from '@/features/radiology/queries'
+import { RAD_REPORT, RAD_STATUS } from '@/types/radiology'
 
 const ORDER_STATUS_COLORS = {
   ordered: 'orange',
@@ -30,6 +32,9 @@ export function OrdersCard({ c }: { c: Consultation }) {
   // Laboratory (14-Dec): where each lab test stands, and its report once approved.
   const { data: lab } = useLabVisitStatus(visitId, live.length > 0)
   const labOf = (orderId: string, serviceId: string) => lab?.find((l) => l.orderId === orderId) ?? lab?.find((l) => l.serviceId === serviceId)
+  // Radiology (15-Dec): where each study stands, and its report once approved.
+  const { data: rad } = useRadVisitStatus(visitId, live.length > 0)
+  const radOf = (orderId: string, serviceId: string) => rad?.find((l) => l.orderId === orderId) ?? rad?.find((l) => l.serviceId === serviceId)
   const place = (ids: string[]) => order.mutate({ visitId, serviceIds: ids }, { onError: (e) => showApiError(e) })
 
   return (
@@ -84,6 +89,19 @@ export function OrdersCard({ c }: { c: Consultation }) {
                     </Anchor>
                   )}
                 </>
+              )
+            })()}
+            {(() => {
+              const r = radOf(o.id, o.serviceId)
+              if (!r) return null
+              return r.reportStatus === 'approved' ? (
+                <Anchor size="xs" href={`/print/rad-report/${r.id}`} target="_blank" title={r.finding ?? undefined}>
+                  View report
+                </Anchor>
+              ) : (
+                <Badge size="xs" variant="light" color={r.reportStatus === 'draft' ? RAD_REPORT.draft.color : RAD_STATUS[r.status].color}>
+                  {r.reportStatus === 'draft' ? 'Report being written' : RAD_STATUS[r.status].label === 'Out' ? 'Done, report pending' : RAD_STATUS[r.status].label}
+                </Badge>
               )
             })()}
           </Group>

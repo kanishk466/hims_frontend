@@ -336,6 +336,30 @@
     "action": "view"
   },
   {
+    "code": "masters.radTests.cancel",
+    "module": "masters",
+    "screen": "radTests",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.radTests.create",
+    "module": "masters",
+    "screen": "radTests",
+    "action": "create"
+  },
+  {
+    "code": "masters.radTests.edit",
+    "module": "masters",
+    "screen": "radTests",
+    "action": "edit"
+  },
+  {
+    "code": "masters.radTests.view",
+    "module": "masters",
+    "screen": "radTests",
+    "action": "view"
+  },
+  {
     "code": "masters.schedules.cancel",
     "module": "masters",
     "screen": "schedules",
@@ -1017,6 +1041,72 @@
     "code": "platform.clinics.view",
     "module": "platform",
     "screen": "clinics",
+    "action": "view"
+  },
+  {
+    "code": "radiology.acceptance.cancel",
+    "module": "radiology",
+    "screen": "acceptance",
+    "action": "cancel"
+  },
+  {
+    "code": "radiology.acceptance.create",
+    "module": "radiology",
+    "screen": "acceptance",
+    "action": "create"
+  },
+  {
+    "code": "radiology.acceptance.view",
+    "module": "radiology",
+    "screen": "acceptance",
+    "action": "view"
+  },
+  {
+    "code": "radiology.dispatch.create",
+    "module": "radiology",
+    "screen": "dispatch",
+    "action": "create"
+  },
+  {
+    "code": "radiology.dispatch.view",
+    "module": "radiology",
+    "screen": "dispatch",
+    "action": "view"
+  },
+  {
+    "code": "radiology.reports.print",
+    "module": "radiology",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "radiology.reports.view",
+    "module": "radiology",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "radiology.results.approve",
+    "module": "radiology",
+    "screen": "results",
+    "action": "approve"
+  },
+  {
+    "code": "radiology.results.create",
+    "module": "radiology",
+    "screen": "results",
+    "action": "create"
+  },
+  {
+    "code": "radiology.results.print",
+    "module": "radiology",
+    "screen": "results",
+    "action": "print"
+  },
+  {
+    "code": "radiology.results.view",
+    "module": "radiology",
+    "screen": "results",
     "action": "view"
   },
   {

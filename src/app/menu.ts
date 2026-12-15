@@ -51,6 +51,10 @@ import {
   IconChartDots,
   IconTestPipe,
   IconFlask,
+  IconScan,
+  IconDoorEnter,
+  IconFileDescription,
+  IconTemplate,
   type Icon,
 } from '@tabler/icons-react'
 import type { Permission } from '@/auth/permissions'
@@ -152,6 +156,17 @@ export const MENU: MenuGroup[] = [
       { key: 'labReports', label: 'Lab reports', path: '/lab/reports', icon: IconChartDots, permission: 'lab.reports.view', step: 9, description: 'Sample collection, status, rejection, TAT, approvals, lab count and infection control.' },
     ],
   },
+  // Radiology (15-Dec): payment → acceptance (queue) → report (radiologist approves) → dispatch.
+  {
+    key: 'radiology',
+    label: 'Radiology',
+    items: [
+      { key: 'radAcceptance', label: 'Radiology acceptance', path: '/radiology/acceptance', icon: IconDoorEnter, permission: 'radiology.acceptance.view', step: 9, description: 'Paid X-ray, USG, CT and MRI studies: call the patient, mark absent, take in (accession no.), out or reject.' },
+      { key: 'radResults', label: 'Radiology result entry', path: '/radiology/results', icon: IconScan, permission: 'radiology.results.view', step: 9, description: 'Write the report from a template with formatting, add images, approve with signature, hold or unapprove.' },
+      { key: 'radDispatch', label: 'Radiology dispatch', path: '/radiology/dispatch', icon: IconSend, permission: 'radiology.dispatch.view', step: 9, description: 'Print approved reports and record who took them, with contact and time.' },
+      { key: 'radReports', label: 'Radiology reports', path: '/radiology/reports', icon: IconFileDescription, permission: 'radiology.reports.view', step: 9, description: 'Test count, doctor-wise approved, study status, TAT and rejected studies.' },
+    ],
+  },
   {
     key: 'reports',
     label: 'Reports',
@@ -200,6 +215,8 @@ export const MENU: MenuGroup[] = [
       { key: 'manufacturers', label: 'Manufacturers', path: '/masters/manufacturers', icon: IconBuildingFactory2, permission: 'masters.manufacturers.view', step: 8, description: 'Makers of the items, chosen on the item master.' },
       { key: 'labTests', label: 'Lab tests', path: '/masters/lab-tests', icon: IconTestPipe, permission: 'masters.labTests.view', step: 9, description: 'Lab details of each investigation: section, sample, container, parameters, TAT and print.' },
       { key: 'labParameters', label: 'Lab parameters', path: '/masters/lab-parameters', icon: IconFlask, permission: 'masters.labTests.view', step: 9, description: 'Observations with units, normal ranges by gender and age, short keys and formulas.' },
+      { key: 'radTests', label: 'Radiology tests', path: '/masters/rad-tests', icon: IconScan, permission: 'masters.radTests.view', step: 9, description: 'Radiology details of each investigation: section (X-Ray, USG, CT, MRI), preparation, contrast and TAT.' },
+      { key: 'radTemplates', label: 'Radiology templates', path: '/masters/rad-templates', icon: IconTemplate, permission: 'masters.radTests.view', step: 9, description: 'Ready reports with formatting for a test or a whole section, with the impression.' },
       { key: 'valueLists', label: 'Value lists', path: '/masters/value-lists', icon: IconList, permission: 'masters.valueLists.view', step: 4, description: 'Small lists such as titles, ID proof types, payment modes and discount reasons.' },
     ],
   },

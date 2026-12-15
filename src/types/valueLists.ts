@@ -12,7 +12,7 @@ export type MetaField =
 export interface ValueListType {
   key: string
   label: string
-  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels' | 'Staff' | 'Laboratory'
+  group: 'Registration' | 'Visits & billing' | 'Clinical' | 'Panels' | 'Staff' | 'Laboratory' | 'Radiology'
   description: string
   fields: MetaField[]
 }
@@ -118,6 +118,9 @@ export const VALUE_LIST_TYPES: ValueListType[] = [
   },
   { key: 'labRejectReason', label: 'Sample reject reasons', group: 'Laboratory', description: 'Why the lab turned a sample away.', fields: [] },
   { key: 'labComment', label: 'Lab comments', group: 'Laboratory', description: 'Standard comments added to a lab report.', fields: [] },
+  // Radiology (15-Dec).
+  { key: 'radSection', label: 'Radiology sections', group: 'Radiology', description: 'Sections (modalities) of radiology: X-Ray, USG, CT, MRI…', fields: [] },
+  { key: 'radRejectReason', label: 'Radiology reject reasons', group: 'Radiology', description: 'Why a study could not be done.', fields: [] },
   { key: 'userDepartment', label: 'User departments', group: 'Staff', description: 'The department a staff member (user) works in.', fields: [] },
 ]
 

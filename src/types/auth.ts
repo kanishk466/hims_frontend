@@ -30,7 +30,7 @@ export interface Role {
   storeType?: 'medical' | 'general'
 }
 
-export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist' | 'labTechnician' | 'pathologist'
+export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist' | 'labTechnician' | 'pathologist' | 'radiographer' | 'radiologist'
 
 export const USER_STATUSES = ['invited', 'active', 'inactive'] as const
 export type UserStatus = (typeof USER_STATUSES)[number]

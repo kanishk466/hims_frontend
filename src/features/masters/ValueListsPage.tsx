@@ -10,7 +10,7 @@ import { isApiError } from '@/api/client'
 import { VALUE_LIST_TYPES, type MetaField, type ValueListItem, type ValueListType } from '@/types/valueLists'
 import { useMoveValueListItem, useSaveValueListItem, useSetValueListItemActive, useValueList, useValueListCounts } from './queries'
 
-const GROUPS = ['Registration', 'Visits & billing', 'Clinical', 'Panels', 'Laboratory'] as const
+const GROUPS = ['Registration', 'Visits & billing', 'Clinical', 'Panels', 'Laboratory', 'Radiology'] as const
 
 /** One screen for all small lists (salutations, visit types, frequencies…). */
 export function ValueListsPage() {

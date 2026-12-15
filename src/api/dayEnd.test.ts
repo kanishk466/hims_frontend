@@ -92,7 +92,8 @@ describe('day-end closing', () => {
 
   it('a bill from a closed day can be cancelled only by the Admin, and only with a supervisor PIN (BUG-049)', async () => {
     await loginAs('admin')
-    const old = (await listBills(addDays(today, -3))).rows.find((b) => b.status === 'paid')
+    // A bill with money paid (a free follow-up is "paid" too, with nothing to refund).
+    const old = (await listBills(addDays(today, -3))).rows.find((b) => b.status === 'paid' && b.paidPaise > 0)
     if (!old) return
     await loginAs('cashier')
     await expect(cancelBill(old.id, { reason: 'WRONG', refundTo: 'original' })).rejects.toMatchObject({ status: 403 })

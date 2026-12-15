@@ -10,6 +10,7 @@ import { formatDateTime, formatDay, todayIST } from '@/lib/dates'
 import { showApiError } from '@/lib/apiErrors'
 import { useIntegrationSettings } from '../setup/queries'
 import { LabReportsCard } from '@/features/lab/LabReportsCard'
+import { RadReportsCard } from '@/features/radiology/RadReportsCard'
 import { useValueList } from '../masters/queries'
 import { AccountStrip } from './AccountStrip'
 import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
@@ -203,6 +204,7 @@ export function PatientDetailPage() {
             </Card>
           ))}
         <LabReportsCard patientId={p.id} limit={20} />
+        <RadReportsCard patientId={p.id} limit={20} />
         <Card withBorder radius="md" p={0} mt="md">
           <Group justify="space-between" p="sm">
             <Text fw={600}>Visits ({p.visits.length})</Text>
