@@ -67,7 +67,7 @@ export function LabTestsPage() {
                     <Table.Td>
                       <Vial container={r.test.container} withLabel />
                     </Table.Td>
-                    <Table.Td>{r.test.reportType === 'text' ? 'Text report' : r.test.items.filter((i) => i.kind === 'parameter').length}</Table.Td>
+                    <Table.Td>{r.test.reportType === 'text' ? 'Text report' : r.test.reportType === 'culture' ? 'Culture' : r.test.items.filter((i) => i.kind === 'parameter').length}</Table.Td>
                     <Table.Td>{r.test.tatMinutes >= 60 ? `${Math.round((r.test.tatMinutes / 60) * 10) / 10} h` : `${r.test.tatMinutes} min`}</Table.Td>
                   </>
                 ) : (
@@ -168,6 +168,7 @@ function TestModal({ row, onClose }: { row: LabTestRow; onClose: () => void }) {
               data={[
                 { value: 'values', label: 'Values (parameters)' },
                 { value: 'text', label: 'Text (template)' },
+                { value: 'culture', label: 'Culture (organisms)' },
               ]}
             />
           </Stack>
@@ -252,6 +253,11 @@ function TestModal({ row, onClose }: { row: LabTestRow; onClose: () => void }) {
               </Button>
             </Group>
           </>
+        )}
+        {f.reportType === 'culture' && (
+          <Text size="sm" c="dimmed">
+            Culture & sensitivity: the bench marks microscopy, plating and incubation; the result is the organisms grown with the S / I / R and MIC of their mapped antibiotics (Microbiology master).
+          </Text>
         )}
         {f.reportType === 'text' && (
           <Textarea label="Template" description="The report starts from this text." autosize minRows={6} value={f.template ?? ''} onChange={(e) => setF({ ...f, template: e.currentTarget.value })} />

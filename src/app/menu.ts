@@ -47,6 +47,7 @@ import {
   IconDroplet,
   IconInbox,
   IconMicroscope,
+  IconVirus,
   IconSend,
   IconChartDots,
   IconTestPipe,
@@ -151,6 +152,7 @@ export const MENU: MenuGroup[] = [
     items: [
       { key: 'labCollection', label: 'Sample collection', path: '/lab/collection', icon: IconDroplet, permission: 'lab.collection.view', step: 9, description: 'Paid lab tests waiting for a sample: collect (one barcode per container) and print labels.' },
       { key: 'labReceiving', label: 'Sample receiving', path: '/lab/receiving', icon: IconInbox, permission: 'lab.receiving.view', step: 9, description: 'Receive collected samples in the lab by barcode, or reject one for a fresh sample.' },
+      { key: 'labCulture', label: 'Culture bench', path: '/lab/culture', icon: IconVirus, permission: 'lab.results.view', step: 9, description: 'Microbiology: microscopy (Gram stain), plating and incubation of each culture sample.' },
       { key: 'labResults', label: 'Result entry', path: '/lab/results', icon: IconMicroscope, permission: 'lab.results.view', step: 9, description: 'Enter results with ranges and flags; the pathologist approves, holds or sends back.' },
       { key: 'labDispatch', label: 'Report dispatch', path: '/lab/dispatch', icon: IconSend, permission: 'lab.dispatch.view', step: 9, description: 'Print approved reports and record who took them, with contact and time.' },
       { key: 'labReports', label: 'Lab reports', path: '/lab/reports', icon: IconChartDots, permission: 'lab.reports.view', step: 9, description: 'Sample collection, status, rejection, TAT, approvals, lab count and infection control.' },
@@ -214,6 +216,7 @@ export const MENU: MenuGroup[] = [
       { key: 'suppliers', label: 'Suppliers', path: '/masters/suppliers', icon: IconTruck, permission: 'masters.suppliers.view', step: 8, description: 'Distributors the pharmacy buys from, with GSTIN and drug licence.' },
       { key: 'manufacturers', label: 'Manufacturers', path: '/masters/manufacturers', icon: IconBuildingFactory2, permission: 'masters.manufacturers.view', step: 8, description: 'Makers of the items, chosen on the item master.' },
       { key: 'labTests', label: 'Lab tests', path: '/masters/lab-tests', icon: IconTestPipe, permission: 'masters.labTests.view', step: 9, description: 'Lab details of each investigation: section, sample, container, parameters, TAT and print.' },
+      { key: 'microMaster', label: 'Microbiology master', path: '/masters/micro', icon: IconVirus, permission: 'masters.labTests.view', step: 9, description: 'Organisms, antibiotics and antibiotic groups, and which antibiotics are tested against each organism.' },
       { key: 'labParameters', label: 'Lab parameters', path: '/masters/lab-parameters', icon: IconFlask, permission: 'masters.labTests.view', step: 9, description: 'Observations with units, normal ranges by gender and age, short keys and formulas.' },
       { key: 'radTests', label: 'Radiology tests', path: '/masters/rad-tests', icon: IconScan, permission: 'masters.radTests.view', step: 9, description: 'Radiology details of each investigation: section (X-Ray, USG, CT, MRI), preparation, contrast and TAT.' },
       { key: 'radTemplates', label: 'Radiology templates', path: '/masters/rad-templates', icon: IconTemplate, permission: 'masters.radTests.view', step: 9, description: 'Ready reports with formatting for a test or a whole section, with the impression.' },

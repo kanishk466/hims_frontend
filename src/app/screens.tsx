@@ -54,6 +54,8 @@ import { GenericsPage, ManufacturersPage, SuppliersPage } from '@/features/pharm
 import { PurchaseOrdersPage } from '@/features/pharmacy/PurchaseOrdersPage'
 import { PurchaseRequestsPage } from '@/features/pharmacy/PurchaseRequestsPage'
 import { StockTakePage } from '@/features/pharmacy/StockTakePage'
+import { CultureBenchPage } from '@/features/lab/CultureBenchPage'
+import { MicroMasterPage } from '@/features/lab/MicroMasterPage'
 
 /**
  * Real screens, keyed by menu item key. Menu items without an entry here show
@@ -112,6 +114,8 @@ export const SCREENS: Record<string, ReactNode> = {
   labReports: <LabReportsPage />,
   labTests: <LabTestsPage />,
   labParameters: <LabParametersPage />,
+  labCulture: <CultureBenchPage />,
+  microMaster: <MicroMasterPage />,
   radAcceptance: <AcceptancePage />,
   radResults: <RadResultsPage />,
   radDispatch: <RadDispatchPage />,

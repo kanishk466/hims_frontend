@@ -39,3 +39,13 @@ export const useDispatch = () => useLabMutation(api.dispatchReports)
 export const useLabReports = () => useQuery({ queryKey: ['lab', 'reports'], queryFn: api.labReports, staleTime: 300_000 })
 export const useLabReport = (key: string | null, q: { from: string; to: string; section?: string }) =>
   useQuery({ queryKey: ['lab', 'report', key, q], queryFn: () => api.runLabReport(key!, q), enabled: !!key, placeholderData: keepPreviousData })
+
+// Microbiology (17-Dec).
+export const useMicroItems = () => useQuery({ queryKey: ['lab', 'micro'], queryFn: api.listMicroItems, staleTime: 60_000 })
+export const useSaveMicroItem = () =>
+  useLabMutation(({ id, body }: { id?: string; body: Parameters<typeof api.createMicroItem>[0] }) => (id ? api.updateMicroItem(id, body) : api.createMicroItem(body)))
+export const useMapMicroItem = () => useLabMutation(({ id, antibioticIds }: { id: string; antibioticIds: string[] }) => api.mapMicroItem(id, antibioticIds))
+export const useCultureList = (q: LabListQuery) => useQuery({ queryKey: ['lab', 'culture', q], queryFn: () => api.cultureList(q), placeholderData: keepPreviousData, refetchInterval: 30_000 })
+export const useCultureStage = () => useLabMutation(({ id, body }: { id: string; body: Parameters<typeof api.cultureStage>[1] }) => api.cultureStage(id, body))
+export const useSaveCulture = () => useLabMutation(({ id, body }: { id: string; body: Parameters<typeof api.saveCultureResult>[1] }) => api.saveCultureResult(id, body))
+export const useCulturePrelim = () => useLabMutation(({ id, text }: { id: string; text: string }) => api.culturePrelim(id, text))

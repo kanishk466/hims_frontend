@@ -14,6 +14,11 @@ import type {
   LabVisitDetail,
   LabVisitRow,
   LabVisitStatus,
+  CultureResultInput,
+  CultureRow,
+  CultureStageInput,
+  MicroItem,
+  MicroItemInput,
 } from '@/types/lab'
 import { request } from './client'
 
@@ -55,4 +60,14 @@ export const dispatchList = (q: LabListQuery): Promise<LabVisitRow[]> => request
 export const dispatchReports = (body: { requestIds: string[]; to: string; contact?: string | null }): Promise<{ dispatched: number }> => request('/lab/dispatch', { method: 'POST', body })
 
 export const labReports = (): Promise<LabReportInfo[]> => request('/lab/reports')
+// Microbiology (17-Dec).
+export const listMicroItems = (): Promise<MicroItem[]> => request('/lab/micro/items')
+export const createMicroItem = (body: MicroItemInput): Promise<MicroItem> => request('/lab/micro/items', { method: 'POST', body })
+export const updateMicroItem = (id: string, body: MicroItemInput): Promise<MicroItem> => request(`/lab/micro/items/${id}`, { method: 'PATCH', body })
+export const mapMicroItem = (id: string, antibioticIds: string[]): Promise<MicroItem> => request(`/lab/micro/items/${id}/antibiotics`, { method: 'PUT', body: { antibioticIds } })
+export const cultureList = (q: LabListQuery): Promise<CultureRow[]> => request(`/lab/culture${qs(q)}`)
+export const cultureStage = (id: string, body: CultureStageInput): Promise<LabRequest> => request(`/lab/requests/${id}/culture/stage`, { method: 'POST', body })
+export const saveCultureResult = (id: string, body: CultureResultInput): Promise<LabRequest> => request(`/lab/requests/${id}/culture`, { method: 'PUT', body })
+export const culturePrelim = (id: string, text: string): Promise<LabRequest> => request(`/lab/requests/${id}/culture/prelim`, { method: 'POST', body: { text } })
+
 export const runLabReport = (key: string, q: { from: string; to: string; section?: string }): Promise<ReportResult> => request(`/lab/reports/${key}${qs(q)}`)

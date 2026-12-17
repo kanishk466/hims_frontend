@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/client'
 import { Letterhead } from '@/features/print/Letterhead'
@@ -52,18 +53,24 @@ export function LabReportPrint() {
   const separate = approved.filter((r) => r.printSeparate)
   const sections = [...new Set(shared.map((r) => r.section))]
   const sectionName = (c: string) => lists?.sections.find((s) => s.code === c)?.label ?? c
-  const pages: { title: string; tests: LabRequestDetail[] }[] = [...(shared.length ? [{ title: '', tests: shared }] : []), ...separate.map((r) => ({ title: r.testName, tests: [r] }))]
+  // Microbiology (17-Dec): a culture not yet final prints its preliminary report on its own page.
+  const prelims = (v?.requests ?? []).filter((r) => r.status !== 'approved' && r.culture?.prelim)
+  const pages: { title: string; tests: LabRequestDetail[]; prelim?: boolean }[] = [
+    ...(shared.length ? [{ title: '', tests: shared }] : []),
+    ...separate.map((r) => ({ title: r.testName, tests: [r] })),
+    ...prelims.map((r) => ({ title: r.testName, tests: [r], prelim: true })),
+  ]
   const approvers = [...new Map(approved.map((r) => [r.approvedByName, r.approvedByDesignation])).entries()]
-  const first = approved[0]
+  const first = approved[0] ?? prelims[0]
   return (
     <PrintSheet title={v ? `Lab report — ${v.patient.name}` : 'Lab report'} size="a4" ready={!!(v && lh && lists)} error={isApiError(error) ? error.message : undefined}>
-      {v && lh && !approved.length && <p>No approved results on this visit yet.</p>}
+      {v && lh && !approved.length && !prelims.length && <p>No approved results on this visit yet.</p>}
       {v &&
         lh &&
         pages.map((page, pi) => (
           <div key={pi} style={{ pageBreakAfter: pi < pages.length - 1 ? 'always' : undefined }}>
             <Letterhead c={lh} />
-            <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15, margin: '4px 0 6px' }}>LABORATORY REPORT</div>
+            <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15, margin: '4px 0 6px' }}>{page.prelim ? 'PRELIMINARY REPORT' : 'LABORATORY REPORT'}</div>
             <table>
               <tbody>
                 <tr>
@@ -87,14 +94,16 @@ export function LabReportPrint() {
                   <td>{first?.collectedAt ? formatDateTime(first.collectedAt) : ''}</td>
                   <td className="muted">Reported</td>
                   <td>
-                    {first?.approvedAt
-                      ? formatDateTime(
-                          approved
-                            .map((r) => r.approvedAt!)
-                            .sort()
-                            .at(-1)!,
-                        )
-                      : ''}
+                    {page.prelim
+                      ? formatDateTime(page.tests[0]!.culture!.prelim!.at)
+                      : first?.approvedAt
+                        ? formatDateTime(
+                            approved
+                              .map((r) => r.approvedAt!)
+                              .sort()
+                              .at(-1)!,
+                          )
+                        : ''}
                   </td>
                 </tr>
               </tbody>
@@ -105,14 +114,14 @@ export function LabReportPrint() {
                 {page.tests
                   .filter((r) => r.section === sec)
                   .map((r) => (
-                    <TestBlock key={r.id} r={r} />
+                    <TestBlock key={r.id} r={r} prelim={page.prelim} />
                   ))}
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 28, fontSize: 11 }}>
               <div className="muted">Results relate only to the sample tested. Please correlate clinically.</div>
               <div style={{ textAlign: 'right' }}>
-                {approvers.map(([name, des]) => (
+                {(page.prelim ? [[page.tests[0]!.culture!.prelim!.byName, null] as const] : approvers).map(([name, des]) => (
                   <div key={name} style={{ marginLeft: 24 }}>
                     <div style={{ height: 28 }} />
                     <b>{name}</b>
@@ -130,7 +139,7 @@ export function LabReportPrint() {
   )
 }
 
-function TestBlock({ r }: { r: LabRequestDetail }) {
+function TestBlock({ r, prelim }: { r: LabRequestDetail; prelim?: boolean }) {
   const all = r.values ?? r.rows
   // A heading prints only when a result under it does.
   const rows = all.filter((x, i) => {
@@ -185,7 +194,8 @@ function TestBlock({ r }: { r: LabRequestDetail }) {
         </table>
       )}
       {r.textReport && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{r.textReport}</div>}
-      {r.comment && (
+      {r.reportType === 'culture' && r.culture && <CultureBlock r={r} prelim={prelim} />}
+      {!prelim && r.comment && (
         <div style={{ marginTop: 4 }}>
           <b>Comment:</b> {r.comment}
         </div>
@@ -203,6 +213,92 @@ function TestBlock({ r }: { r: LabRequestDetail }) {
             .join(' · ')}
         </div>
       )}
+    </div>
+  )
+}
+
+const SIR: Record<string, string> = { S: 'Sensitive', I: 'Intermediate', R: 'Resistant' }
+
+/** Microbiology (17-Dec): microscopy, growth, and each organism's sensitivity by antibiotic group. */
+function CultureBlock({ r, prelim }: { r: LabRequestDetail; prelim?: boolean }) {
+  const c = r.culture!
+  if (prelim)
+    return (
+      <div style={{ marginTop: 4 }}>
+        <div style={{ whiteSpace: 'pre-wrap' }}>
+          <b>Preliminary:</b> {c.prelim!.text}
+        </div>
+        <div className="muted" style={{ marginTop: 4 }}>
+          This is not the final report. The final report follows when the culture is complete.
+        </div>
+      </div>
+    )
+  const m = c.microscopy
+  const seen = m
+    ? [m.gramStain && `Gram stain: ${m.gramStain}`, m.pusCells && `Pus cells: ${m.pusCells}`, m.epithelialCells && `Epithelial cells: ${m.epithelialCells}`, m.rbc && `RBC: ${m.rbc}`, m.other].filter(
+        Boolean,
+      )
+    : []
+  return (
+    <div style={{ marginTop: 4 }}>
+      {seen.length > 0 && (
+        <div>
+          <b>Microscopy:</b> {seen.join(' · ')}
+        </div>
+      )}
+      {c.growth === 'noGrowth' && (
+        <div style={{ marginTop: 4 }}>
+          <b>Culture:</b> {c.noGrowthText}
+        </div>
+      )}
+      {c.growth === 'growth' &&
+        c.isolates.map((iso, i) => {
+          const groups = [...new Set(iso.antibiotics.map((a) => a.group ?? 'Others'))]
+          const mic = iso.antibiotics.some((a) => a.mic)
+          return (
+            <div key={iso.organismId} style={{ marginTop: 6, breakInside: 'avoid' }}>
+              <div>
+                <b>Organism isolated{c.isolates.length > 1 ? ` (${i + 1})` : ''}:</b>{' '}
+                <b>
+                  <i>{iso.organismName}</i>
+                </b>
+                {iso.colonyCount ? ` · Colony count: ${iso.colonyCount}` : ''}
+              </div>
+              {iso.comment && <div className="muted">{iso.comment}</div>}
+              {iso.antibiotics.length > 0 && (
+                <table className="lines" style={{ marginTop: 2 }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '45%' }}>Antibiotic</th>
+                      <th>Interpretation</th>
+                      {mic && <th>MIC (µg/mL)</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {groups.map((g) => (
+                      <Fragment key={g}>
+                        <tr>
+                          <td colSpan={mic ? 3 : 2} style={{ fontWeight: 700 }}>
+                            {g}
+                          </td>
+                        </tr>
+                        {iso.antibiotics
+                          .filter((a) => (a.group ?? 'Others') === g)
+                          .map((a) => (
+                            <tr key={a.antibioticId}>
+                              <td style={{ paddingLeft: 8 }}>{a.name}</td>
+                              <td style={{ fontWeight: a.result === 'R' ? 700 : undefined }}>{a.result ? `${SIR[a.result]} (${a.result})` : ''}</td>
+                              {mic && <td>{a.mic ?? ''}</td>}
+                            </tr>
+                          ))}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )
+        })}
     </div>
   )
 }

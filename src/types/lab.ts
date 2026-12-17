@@ -40,7 +40,7 @@ export interface LabTest {
   id: string
   serviceId: string
   section: string
-  reportType: 'values' | 'text'
+  reportType: 'values' | 'text' | 'culture'
   method: string | null
   sampleType: string
   container: string
@@ -132,6 +132,8 @@ export interface LabRequest {
   recollect: number
   rejectReason: string | null
   values: LabValue[] | null
+  /** Microbiology (17-Dec): culture tests only. */
+  culture: LabCulture | null
   textReport: string | null
   comment: string | null
   collectedAt: string | null
@@ -192,7 +194,7 @@ export interface LabParamDef {
   previous: { value: string; date: string; flag: LabFlag } | null
 }
 export interface LabRequestDetail extends LabRequest {
-  reportType: 'values' | 'text'
+  reportType: 'values' | 'text' | 'culture'
   method: string | null
   interpretation: string | null
   template: string | null
@@ -227,6 +229,8 @@ export interface LabVisitStatus {
   sampleNo: string | null
   approvedAt: string | null
   abnormal: number
+  /** Microbiology (17-Dec): a culture with only its preliminary report out. */
+  prelim?: boolean
 }
 export interface LabListQuery {
   from?: string
@@ -239,4 +243,85 @@ export interface LabReportInfo {
   key: string
   title: string
   description: string
+}
+
+// ---------------------------------------------------------------- Microbiology (17-Dec)
+
+export type MicroKind = 'organism' | 'antibiotic' | 'antibioticGroup'
+export const MICRO_KIND_LABELS: Record<MicroKind, string> = { organism: 'Organisms', antibiotic: 'Antibiotics', antibioticGroup: 'Antibiotic groups' }
+export interface MicroItem {
+  id: string
+  kind: MicroKind
+  code: string
+  name: string
+  antibioticIds: string[]
+  sortOrder: number
+  active: boolean
+}
+export interface MicroItemInput {
+  kind: MicroKind
+  code: string
+  name: string
+  sortOrder?: number
+  active: boolean
+}
+
+export type CultureStage = 'pending' | 'microscopy' | 'plating' | 'incubation'
+export const CULTURE_STAGES: Record<CultureStage, { label: string; color: string }> = {
+  pending: { label: 'Pending', color: 'gray' },
+  microscopy: { label: 'Microscopy', color: 'pink' },
+  plating: { label: 'Plating', color: 'green' },
+  incubation: { label: 'Incubation', color: 'cyan' },
+}
+export type Sensitivity = 'S' | 'I' | 'R'
+export const SENSITIVITY_LABELS: Record<Sensitivity, string> = { S: 'Sensitive', I: 'Intermediate', R: 'Resistant' }
+export interface CultureAntibiotic {
+  antibioticId: string
+  name: string
+  group: string | null
+  result: Sensitivity | null
+  mic: string | null
+}
+export interface CultureIsolate {
+  organismId: string
+  organismName: string
+  colonyCount: string | null
+  comment: string | null
+  antibiotics: CultureAntibiotic[]
+}
+export interface CultureMicroscopy {
+  gramStain: string | null
+  pusCells: string | null
+  epithelialCells: string | null
+  rbc: string | null
+  other: string | null
+}
+export interface LabCulture {
+  stage: CultureStage
+  stageAt: string | null
+  stageByName: string | null
+  microscopy: CultureMicroscopy | null
+  plating: { plates: { no: string; media: string | null }[]; comment: string | null } | null
+  incubation: { startedAt: string; hours: number } | null
+  growth: 'growth' | 'noGrowth' | null
+  noGrowthText: string | null
+  isolates: CultureIsolate[]
+  prelim: { text: string; at: string; byName: string } | null
+}
+export interface CultureRow extends LabRequest {
+  patient: LabPatient
+  visitNo: string
+  culture: LabCulture
+}
+export interface CultureStageInput {
+  stage: CultureStage
+  microscopy?: Partial<CultureMicroscopy> | null
+  plating?: { plates: { no: string; media: string | null }[]; comment: string | null } | null
+  incubationHours?: number
+}
+export interface CultureResultInput {
+  growth: 'growth' | 'noGrowth'
+  noGrowthText?: string | null
+  isolates: { organismId: string; colonyCount?: string | null; comment?: string | null; antibiotics: { antibioticId: string; result: Sensitivity | null; mic?: string | null }[] }[]
+  comment?: string | null
 }

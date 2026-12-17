@@ -88,6 +88,12 @@ export function OrdersCard({ c }: { c: Consultation }) {
                       View report
                     </Anchor>
                   )}
+                  {/* Microbiology (17-Dec): a culture's preliminary report, before the final one. */}
+                  {l.prelim && (
+                    <Anchor size="xs" href={`/print/lab-report/${visitId}`} target="_blank">
+                      Preliminary report
+                    </Anchor>
+                  )}
                 </>
               )
             })()}

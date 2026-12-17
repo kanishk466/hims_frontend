@@ -7,6 +7,7 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, formatDay } from '@/lib/dates'
 import { ReasonModal } from '@/features/pharmacy/PurchaseRequestsPage'
 import type { LabParamDef, LabRequestDetail } from '@/types/lab'
+import { CultureCard } from './CultureCard'
 import { flagOf, withCalculated } from './lib'
 import { useApprove, useHold, useLabLists, useLabVisit, useSaveResult, useSendBack } from './queries'
 import { FlagBadge, LabStatusBadge, SectionName, TatBadge, Vial } from './shared'
@@ -75,9 +76,10 @@ export function ResultEntryPage() {
           )}
         </Group>
       </Group>
-      {ordered.map((r) => (
-        <TestCard key={`${r.id}-${r.status}-${r.enteredAt ?? ''}`} r={r} />
-      ))}
+      {ordered.map((r) =>
+        // Microbiology (17-Dec): a culture has its own card (organisms and sensitivity).
+        r.reportType === 'culture' ? <CultureCard key={`${r.id}-${r.status}-${r.enteredAt ?? ''}`} r={r} /> : <TestCard key={`${r.id}-${r.status}-${r.enteredAt ?? ''}`} r={r} />,
+      )}
       {!v.requests.length && <Alert color="gray">No lab tests on this visit yet.</Alert>}
     </Stack>
   )
