@@ -8,9 +8,12 @@ import { roleMenus } from '@/auth/rights'
 import { PageHeader } from '@/components/PageHeader'
 import { useRoleDetails } from './queries'
 import { RoleEditor } from './RoleEditor'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 /** Role & Menu Configuration: list of roles on the left, the selected role's menus on the right. */
 export function RolesPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const navigate = useNavigate()
   const { data: roles } = useRoleDetails()
   const [params, setParams] = useSearchParams()
@@ -50,8 +53,8 @@ export function RolesPage() {
           </Can>
         }
       />
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 3 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 3 }}>
           <Card withBorder radius="md" padding={6}>
             <Stack gap={2} component="nav" aria-label="Roles">
               {roles.map((r) => {
@@ -88,7 +91,7 @@ export function RolesPage() {
             </Stack>
           </Card>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 9 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 9 }}>
           <RoleEditor key={`${selected.id}:${selected.permissions.join()}:${selected.name}:${selected.active}:${selected.pharmacyStore}:${selected.storeType}`} role={selected} onCopy={(r) => navigate(`/admin/roles/new/${r.id}`)} onDirtyChange={onDirtyChange} />
         </Grid.Col>
       </Grid>

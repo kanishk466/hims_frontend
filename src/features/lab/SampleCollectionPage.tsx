@@ -10,12 +10,15 @@ import type { LabSample, LabVisitRow } from '@/types/lab'
 import { labelsUrl } from './lib'
 import { useCollect, useCollectionList } from './queries'
 import { LabFilters, LabStatusBadge, PatientCell, SectionName, Vial } from './shared'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 /**
  * Laboratory (14-Dec): Sample collection. Paid tests (emergencies at once) wait here; the
  * collector takes the samples — one barcode per container — and prints the labels.
  */
 export function SampleCollectionPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const [mode, setMode] = useState<'pending' | 'collected'>('pending')
   const [range, setRange] = useState({ from: todayIST(), to: todayIST() })
   const [section, setSection] = useState<string | null>(null)
@@ -49,8 +52,8 @@ export function SampleCollectionPage() {
           </Stack>
         </LabFilters>
       </Card>
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 5 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 5 }}>
           <Card withBorder radius="md" p={0}>
             <Table highlightOnHover verticalSpacing="xs">
               <Table.Thead>
@@ -112,7 +115,7 @@ export function SampleCollectionPage() {
             </Table>
           </Card>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 7 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 7 }}>
           {picked ? (
             <Tests key={picked.visitId} row={picked} collectedMode={mode === 'collected'} onCollected={setDone} />
           ) : (

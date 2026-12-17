@@ -24,6 +24,7 @@ import { DiagnosisInput } from './DiagnosisInput'
 import { OrdersCard } from './OrdersCard'
 import { PatientSummary } from './PatientSummary'
 import { RxEditor } from './RxEditor'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 const AUTOSAVE_MS = 30_000
 
@@ -60,6 +61,8 @@ function contentOf(n: NoteContent): NoteContent {
 }
 
 function ConsultationView({ c }: { c: Consultation }) {
+  // The patient summary and the note each scroll on their own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const navigate = useNavigate()
   const locked = !!c.note.lockedAt
   const canEdit = useCan('opd.workbench.edit') && !locked
@@ -295,11 +298,11 @@ function ConsultationView({ c }: { c: Consultation }) {
         </Alert>
       )}
 
-      <Grid gap="md">
-        <Grid.Col span={{ base: 12, md: 3 }}>
+      <Grid ref={panesRef} gap="md">
+        <Grid.Col style={pane} span={{ base: 12, md: 3 }}>
           <PatientSummary c={c} />
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 9 }} className="consult-scroll" data-testid="consult-scroll">
+        <Grid.Col style={pane} span={{ base: 12, md: 9 }} data-testid="consult-scroll">
           <Stack gap="md">
             <Section title="Complaints">
               <Chip.Group multiple value={note.complaints} onChange={(v) => canEdit && set('complaints', v)}>

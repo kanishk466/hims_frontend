@@ -18,6 +18,7 @@ import type { PrescriptionForSale, SaleInput, SaleSearchRow, WalkInInput } from 
 import { useCreateSale, useItemBatches, usePrescriptionsFor, useSaleSearch } from './queries'
 import { pharmacyPrintPath, useStoreChoice } from './lib'
 import { StoreSelect } from './shared'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 interface Line {
   itemId: string
@@ -33,6 +34,8 @@ interface Line {
 
 /** Patient Issue (10-Dec): the pharmacy counter. Sells to a registered patient or a walk-in. */
 export function PatientIssuePage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const [storeId, setStoreId] = useStoreChoice()
   const [mode, setMode] = useState<'patient' | 'walkIn'>('patient')
   const [patient, setPatientRaw] = useState<PatientBrief | null>(null)
@@ -123,8 +126,8 @@ export function PatientIssuePage() {
   return (
     <Stack gap="lg">
       <PageHeader title="Patient issue" actions={<StoreSelect value={storeId} onChange={setStoreId} />} />
-      <Grid gap="md">
-        <Grid.Col span={{ base: 12, md: 4 }}>
+      <Grid ref={panesRef} gap="md">
+        <Grid.Col style={pane} span={{ base: 12, md: 4 }}>
           <Card withBorder radius="md">
             <Stack gap="sm">
               <SegmentedControl
@@ -221,7 +224,7 @@ export function PatientIssuePage() {
             </Stack>
           </Card>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 8 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 8 }}>
           <Card withBorder radius="md">
             <Stack gap="sm">
               <SaleItemSearch storeId={storeId} onPick={(r) => addItem(r)} />

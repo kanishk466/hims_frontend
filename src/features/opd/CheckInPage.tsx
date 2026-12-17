@@ -18,9 +18,12 @@ import type { AppointmentRow } from '@/api/appointments'
 import { GuestArrivalModal } from './GuestArrivalModal'
 import { PatientPicker } from './PatientPicker'
 import { useAppointments, useCheckIn, useCheckInPreview, usePatient } from './queries'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 /** OPD Spec screen 4: create the visit, choose doctor and visit type, issue the token. */
 export function CheckInPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const patientId = params.get('patient')
@@ -50,8 +53,8 @@ export function CheckInPage() {
   return (
     <Stack gap="lg">
       <PageHeader title="Check-in" actions={<EmergencyButton />} />
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 5 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 5 }}>
           <Stack>
             <Card withBorder radius="md">
               <Text fw={600} mb="xs">
@@ -111,7 +114,7 @@ export function CheckInPage() {
             </Card>
           </Stack>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 7 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 7 }}>
           {patient ? (
             <CheckInForm key={`${patient.id}:${appointmentId ?? ''}`} patient={patient} appointmentId={appointmentId} doctorFromLink={params.get('doctor')} onDone={setDone} />
           ) : (

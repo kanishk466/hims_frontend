@@ -43,9 +43,12 @@ import { CreditNoteModal, DebitNoteModal } from './CreditDebitNoteModal'
 import { MlcBadge } from './MlcBadge'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 /** OPD Spec screen 5: consultation fee, ordered tests and procedures, payment, receipt. */
 export function BillingPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const [params, setParams] = useSearchParams()
   const visitId = params.get('visit')
   const patientId = visitId ? null : params.get('patient')
@@ -89,11 +92,11 @@ export function BillingPage() {
       ) : (
         <AllPatientsSearch onPick={(p) => setParams({ patient: p.id })} />
       )}
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 4 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 4 }}>
           <VisitList selected={visitId} onSelect={(id) => setParams({ visit: id })} />
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 8 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 8 }}>
           {visitId ? (
             <BillingPanel key={visitId} visitId={visitId} payBillId={payBillId} />
           ) : patientId ? (
@@ -292,7 +295,7 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
         </Tabs.List>
       </Tabs>
       <TextInput m="sm" placeholder="Name, UHID, token or mobile" value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Find a visit" autoFocus />
-      <Stack gap={0} mah={560} style={{ overflowY: 'auto' }}>
+      <Stack gap={0}>
         {tab === 'bills'
           ? bills?.rows
               .filter((b) => matchesText(q, b.patientName, b.uhid, b.billNo))

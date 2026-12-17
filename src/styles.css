@@ -51,10 +51,3 @@ button:focus-visible > .demo-user-card {
   border-bottom: 2px solid var(--mantine-color-red-6);
 }
 
-/* Consultation: the note / prescription column scrolls on its own; the patient summary stays in view. */
-@media (min-width: 62em) {
-  .consult-scroll {
-    max-height: calc(100vh - 200px);
-    overflow-y: auto;
-  }
-}

@@ -9,11 +9,14 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { isApiError } from '@/api/client'
 import { VALUE_LIST_TYPES, type MetaField, type ValueListItem, type ValueListType } from '@/types/valueLists'
 import { useMoveValueListItem, useSaveValueListItem, useSetValueListItemActive, useValueList, useValueListCounts } from './queries'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 const GROUPS = ['Registration', 'Visits & billing', 'Clinical', 'Panels', 'Laboratory', 'Radiology'] as const
 
 /** One screen for all small lists (salutations, visit types, frequencies…). */
 export function ValueListsPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const [params, setParams] = useSearchParams()
   const type = VALUE_LIST_TYPES.find((t) => t.key === params.get('list')) ?? VALUE_LIST_TYPES[0]!
   const { data: counts } = useValueListCounts()
@@ -21,8 +24,8 @@ export function ValueListsPage() {
   return (
     <Stack gap="lg">
       <PageHeader title="Value lists" />
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 3 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 3 }}>
           <Card withBorder radius="md" padding={6}>
             <Stack gap={8} component="nav" aria-label="Lists">
               {GROUPS.map((g) => (
@@ -57,7 +60,7 @@ export function ValueListsPage() {
             </Stack>
           </Card>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 9 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 9 }}>
           <ListEditor key={type.key} type={type} />
         </Grid.Col>
       </Grid>

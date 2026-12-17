@@ -20,11 +20,14 @@ import { useSaveVitals, useVisit, useVisitSearch, useVitals } from './queries'
 import { TriageBadge, VisitFilters } from './VisitFilters'
 import { VisitFlow } from './VisitFlow'
 import { VisitStatusBadge } from './VisitStatusBadge'
+import { useSplitPanes } from '@/lib/useSplitPanes'
 
 const VITALS_DEFAULTS = todayFilters({ vitals: 'pending' })
 
 /** OPD-06: the nurse records vitals; out-of-range values are highlighted for the doctor. */
 export function VitalsPage() {
+  // Each pane scrolls on its own on a wide screen.
+  const { ref: panesRef, pane } = useSplitPanes()
   const [params, setParams] = useSearchParams()
   const visitId = params.get('visit')
   // Client change (28-Nov): date range, department, doctor, patient, triage and status filters.
@@ -44,8 +47,8 @@ export function VitalsPage() {
     <Stack gap="lg">
       <PageHeader title="Vitals" />
       <VisitFilters mode="vitals" value={filters} onChange={setFilters} defaults={VITALS_DEFAULTS} />
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 4 }}>
+      <Grid ref={panesRef} gap="lg">
+        <Grid.Col style={pane} span={{ base: 12, md: 4 }}>
           <Card withBorder radius="md" p={0}>
             <Text size="sm" fw={600} px="sm" py={8}>
               Patients ({open.length}
@@ -98,7 +101,7 @@ export function VitalsPage() {
             </Stack>
           </Card>
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 8 }}>
+        <Grid.Col style={pane} span={{ base: 12, md: 8 }}>
           {selected ? (
             <VitalsForm
               key={selected.id}
