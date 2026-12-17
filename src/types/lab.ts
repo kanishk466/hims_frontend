@@ -268,6 +268,8 @@ export interface LabReportInfo {
   key: string
   title: string
   description: string
+  /** 17-Dec: who uses it and how often (older servers send none). */
+  audience?: string
 }
 
 // ---------------------------------------------------------------- Microbiology (17-Dec)
