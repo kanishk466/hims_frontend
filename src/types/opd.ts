@@ -96,6 +96,19 @@ const patientInputObject = z.object({
   panelPolicyNo: optionalText,
   panelCardName: optionalText,
   panelCardExpiry: z.string().optional().nullable(),
+  /** Multiple panels (17-Dec): the patient's other panels, each with its card. */
+  otherPanels: z
+    .array(
+      z.object({
+        panelId: z.string().min(1, 'Choose the panel'),
+        cardNo: z.string().trim().min(1, 'Enter the card no.').max(40),
+        policyNo: optionalText,
+        cardName: optionalText,
+        cardExpiry: z.string().optional().nullable(),
+      }),
+    )
+    .max(5, 'At most 5 more panels')
+    .optional(),
   guardianMobile: optionalMobile,
   birthPlace: optionalText,
   religion: z.string().optional().nullable(),
@@ -109,6 +122,12 @@ const patientInputObject = z.object({
 })
 
 type PatientShape = z.infer<typeof patientInputObject>
+/** A patient's other panel (17-Dec). */
+export type PatientPanel = NonNullable<PatientShape['otherPanels']>[number]
+const samePanelOnce = (ids: (string | null | undefined)[]) => {
+  const got = ids.filter(Boolean)
+  return new Set(got).size === got.length
+}
 /** Rules across fields, shared by the API input and the registration form. */
 const patientRules = <S extends z.ZodType<PatientShape>>(schema: S) =>
   schema
@@ -118,6 +137,8 @@ const patientRules = <S extends z.ZodType<PatientShape>>(schema: S) =>
     .refine((p) => !p.panelCardNo || !!p.panelId, { path: ['panelId'], message: 'Choose the panel for this card number' })
     .refine((p) => !p.panelType || p.panelType === 'cash' || !!p.panelId, { path: ['panelId'], message: 'Choose the panel' })
     .refine((p) => !p.panelId || !!p.panelCardNo?.trim(), { path: ['panelCardNo'], message: 'Enter the card no.' })
+    .refine((p) => !p.otherPanels?.length || !!p.panelId, { path: ['panelId'], message: 'Choose the default panel first' })
+    .refine((p) => samePanelOnce([p.panelId, ...(p.otherPanels ?? []).map((x) => x.panelId)]), { path: ['otherPanels'], message: 'The same panel is added twice' })
 
 export const patientInputSchema = patientRules(patientInputObject)
 export type PatientInput = z.infer<typeof patientInputSchema>
@@ -190,6 +211,8 @@ export interface PatientBrief {
   salutation?: string | null
   panelId?: string | null
   panelCardNo?: string | null
+  /** Multiple panels (17-Dec): the patient's other panels. */
+  otherPanels?: PatientPanel[]
   /** The patient's own panel, by name (search results). */
   panelName?: string | null
   photoDocId?: string | null

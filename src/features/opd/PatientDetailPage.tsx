@@ -11,7 +11,7 @@ import { showApiError } from '@/lib/apiErrors'
 import { useIntegrationSettings } from '../setup/queries'
 import { LabReportsCard } from '@/features/lab/LabReportsCard'
 import { RadReportsCard } from '@/features/radiology/RadReportsCard'
-import { useValueList } from '../masters/queries'
+import { usePanels, useValueList } from '../masters/queries'
 import { AccountStrip } from './AccountStrip'
 import { DepositAdvanceModal, RefundAdvanceModal } from './AdvanceModals'
 import { ageParts, formatAgeParts, patientAgeSex } from './format'
@@ -36,6 +36,8 @@ export function PatientDetailPage() {
   const [depositing, setDepositing] = useState(false)
   const [refunding, setRefunding] = useState(false)
   const [viewing, setViewing] = useState<VisitRow | null>(null)
+  const { data: panelList } = usePanels()
+  const panelName = (id: string) => panelList?.find((x) => x.id === id)?.name ?? 'Panel'
   if (isError) return <Alert color="red">Patient not found.</Alert>
   if (!p) return <Loader />
   // Client change (09-Dec): the patient's basic details sit at the top in two rows and the
@@ -110,10 +112,18 @@ export function PatientDetailPage() {
               {item('Alternate mobile', p.altMobile)}
               {item('Date of birth', `${formatDay(p.dob)}${p.dobApprox ? ' (approximate)' : ''}`)}
               {item('Age today', formatAgeParts(ageParts(p.dob, todayIST())))}
-              {item('Panel', p.panelId ? `${p.panelName ?? 'Panel'}${p.panelCardNo ? ` (${p.panelCardNo})` : ''}` : 'Cash')}
+              {item(p.otherPanels?.length ? 'Default panel' : 'Panel', p.panelId ? `${p.panelName ?? 'Panel'}${p.panelCardNo ? ` (${p.panelCardNo})` : ''}` : 'Cash')}
               {p.panelId && item('Policy no.', p.panelPolicyNo)}
               {p.panelId && item('Name on card', p.panelCardName)}
               {p.panelId && p.panelCardExpiry && item('Card expiry', formatDay(p.panelCardExpiry))}
+              {/* Multiple panels (17-Dec). */}
+              {!!p.otherPanels?.length &&
+                item(
+                  'Other panels',
+                  p.otherPanels
+                    .map((x) => `${panelName(x.panelId)} (${x.cardNo}${x.policyNo ? `, policy ${x.policyNo}` : ''}${x.cardExpiry ? `, expires ${formatDay(x.cardExpiry)}` : ''})`)
+                    .join('; '),
+                )}
               {item('Emergency contact', [p.emergencyName, p.emergencyMobile, p.emergencyAddress].filter(Boolean).join(', '))}
               {p.isInternational && item('International', [p.country, p.passportNo ? `passport ${p.passportNo}` : '', p.permanentAddress].filter(Boolean).join(', '))}
               {p.biometricCapturedAt && (

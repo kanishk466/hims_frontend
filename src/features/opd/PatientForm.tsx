@@ -36,6 +36,7 @@ import { todayIST } from '@/lib/dates'
 import { patientFormSchema, patientInputSchema, type Patient, type PatientBrief, type PatientDocument, type PatientInput } from '@/types/opd'
 import { usePanels, useValueList } from '../masters/queries'
 import { ageParts, dobFromParts, formatAgeParts, genderForTitle } from './format'
+import { OtherPanelsFields } from './OtherPanelsFields'
 import { PanelCardFields } from './PanelCardFields'
 import { PatientBadge } from './PatientBadge'
 import { BiometricCapture, DocumentsSection, PhotoCapture, type PendingDoc } from './PatientMedia'
@@ -175,6 +176,7 @@ function blank(prefill = ''): PatientInput {
     panelPolicyNo: '',
     panelCardName: '',
     panelCardExpiry: null,
+    otherPanels: [],
     guardianMobile: '',
     birthPlace: '',
     religion: null,
@@ -244,7 +246,7 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
   const { data: religions } = useValueList('religion')
   const { data: languages } = useValueList('language')
   const { data: panels } = usePanels()
-  const { register, control, handleSubmit, reset, setError, setValue, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientFormSchema) })
+  const { register, control, handleSubmit, reset, setError, setValue, getValues, formState } = useForm<PatientInput>({ resolver: zodResolverFor(patientFormSchema) })
   const [dob, dobApprox, isInternational, panelId, panelType, panelCardNo, panelPolicyNo, panelCardName, panelCardExpiry] = useWatch({
     control,
     name: ['dob', 'dobApprox', 'isInternational', 'panelId', 'panelType', 'panelCardNo', 'panelPolicyNo', 'panelCardName', 'panelCardExpiry'],
@@ -259,7 +261,15 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
     // Optional string fields come back `null` from the API when unset, but the schema only
     // accepts a string; filter those nulls out so blank()'s own "" defaults show through.
     const nonNull = patient ? (Object.fromEntries(Object.entries(patient).filter(([k, v]) => v !== null && (INPUT_KEYS as string[]).includes(k))) as Partial<PatientInput>) : null
-    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...nonNull, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : { ...blank(prefill), ...initial })
+    // Multiple panels (17-Dec): the other panels' empty details come back null too.
+    const otherPanels = (patient?.otherPanels ?? []).map((x) => ({
+      panelId: x.panelId,
+      cardNo: x.cardNo ?? '',
+      policyNo: x.policyNo ?? '',
+      cardName: x.cardName ?? '',
+      cardExpiry: x.cardExpiry ?? null,
+    }))
+    reset(patient ? toFormValues<PatientInput>({ ...blank(), ...nonNull, otherPanels, name: patient.temporary ? '' : patient.name }, PATIENT_TEXT_KEYS) : { ...blank(prefill), ...initial })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id, prefill])
 
@@ -605,7 +615,15 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                         <Badge variant="light" color="gray">
                           Cash
                         </Badge>
-                      ) : null
+                      ) : panelCardExpiry && panelCardExpiry < toYmd(new Date()) ? (
+                        <Badge variant="light" color="red">
+                          Default card expired
+                        </Badge>
+                      ) : (
+                        <Badge variant="light" color="teal">
+                          Default panel
+                        </Badge>
+                      )
                     }
                   >
                     <PanelCardFields
@@ -623,6 +641,8 @@ export function PatientForm({ patient, prefill, onSaved, onOpenExisting, onCance
                       errors={{ panelId: e.panelId?.message, panelCardNo: e.panelCardNo?.message, panelCardExpiry: e.panelCardExpiry?.message }}
                       cardRequired
                     />
+                    {/* Multiple panels (17-Dec). */}
+                    <OtherPanelsFields control={control} setValue={setValue} getValues={getValues} errors={e} panels={panels ?? []} validate={formState.isSubmitted} />
                   </Section>
                 </Grid.Col>
               </Grid>

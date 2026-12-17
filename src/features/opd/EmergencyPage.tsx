@@ -21,6 +21,7 @@ import { PatientPicker } from './PatientPicker'
 import { patientAgeSex } from './format'
 import { useAdmitKnown, useEmergencyContext, useMergeTemporaryPatient, usePatient, useRegisterEmergency } from './queries'
 import { VisitStatusBadge } from './VisitStatusBadge'
+import { patientPanelCard } from '@/lib/opd/patientPanels'
 
 const blank = (doctorId: string | null): EmergencyInput => ({
   name: '',
@@ -371,7 +372,15 @@ function KnownPatientAdmission({ ctx, onDone }: { ctx: EmergencyContext; onDone:
           panelId={payerId === 'cash' ? null : payerId}
           card={{ panelCardNo, panelPolicyNo, panelCardName, panelCardExpiry }}
           onTypeChange={(t) => setValue('panelType', t)}
-          onPanelChange={(id) => setValue('payerId', id ?? 'cash', { shouldValidate: formState.isSubmitted })}
+          onPanelChange={(id) => {
+            setValue('payerId', id ?? 'cash', { shouldValidate: formState.isSubmitted })
+            // Multiple panels (17-Dec): one of the patient's panels brings its card in.
+            const card = patientPanelCard(full, id)
+            setValue('panelCardNo', card?.cardNo ?? '')
+            setValue('panelPolicyNo', card?.policyNo ?? '')
+            setValue('panelCardName', card?.cardName ?? '')
+            setValue('panelCardExpiry', card?.cardExpiry ?? null)
+          }}
           onCardChange={(k, v) => setValue(k, v)}
           errors={{ panelId: e.payerId?.message }}
           span={3}

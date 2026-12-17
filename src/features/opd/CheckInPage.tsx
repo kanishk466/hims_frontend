@@ -19,6 +19,7 @@ import { GuestArrivalModal } from './GuestArrivalModal'
 import { PatientPicker } from './PatientPicker'
 import { useAppointments, useCheckIn, useCheckInPreview, usePatient } from './queries'
 import { useSplitPanes } from '@/lib/useSplitPanes'
+import { patientPanelNote, payerOptions } from '@/lib/opd/patientPanels'
 
 /** OPD Spec screen 4: create the visit, choose doctor and visit type, issue the token. */
 export function CheckInPage() {
@@ -202,8 +203,8 @@ function CheckInForm({ patient, appointmentId, doctorFromLink, onDone }: { patie
           <Grid.Col span={{ base: 12, sm: 7 }}>
             <Select
               label="Payer"
-              data={[{ value: 'cash', label: 'Cash (self-pay)' }, ...(panels ?? []).filter((p) => p.active || p.id === payerId).map((p) => ({ value: p.id, label: p.name }))]}
-              description={patient.panelId && payerId === patient.panelId ? 'The patient’s registered panel' : undefined}
+              data={payerOptions(panels, patient, payerId)}
+              description={patientPanelNote(patient, payerId)}
               value={payerId}
               onChange={(v) => {
                 setPayerId(v ?? 'cash')

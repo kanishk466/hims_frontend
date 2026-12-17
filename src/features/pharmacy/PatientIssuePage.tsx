@@ -19,6 +19,7 @@ import { useCreateSale, useItemBatches, usePrescriptionsFor, useSaleSearch } fro
 import { pharmacyPrintPath, useStoreChoice } from './lib'
 import { StoreSelect } from './shared'
 import { useSplitPanes } from '@/lib/useSplitPanes'
+import { patientPanelNote, payerOptions } from '@/lib/opd/patientPanels'
 
 interface Line {
   itemId: string
@@ -160,14 +161,14 @@ export function PatientIssuePage() {
                     </Group>
                     <Select
                       label="Payer"
-                      data={[{ value: 'cash', label: 'Cash (self-pay)' }, ...(panels ?? []).filter((x) => x.active).map((x) => ({ value: x.id, label: x.name }))]}
+                      data={payerOptions(panels, patient, payerId)}
                       value={payerId}
                       onChange={(v) => {
                         setPayerId(v ?? 'cash')
                         setApprovalNo('')
                       }}
                       allowDeselect={false}
-                      description={patient.panelId && payerId === patient.panelId ? 'The patient’s registered panel' : undefined}
+                      description={patientPanelNote(patient, payerId)}
                     />
                     {payerPanel?.requirements.priorApproval && <TextInput label="Approval no." required value={approvalNo} onChange={(e) => setApprovalNo(e.currentTarget.value)} />}
                     {patient.allergies.length > 0 && (
