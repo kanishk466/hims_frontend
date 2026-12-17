@@ -79,4 +79,18 @@ describe('reports (UI)', () => {
     await screen.findByText('Your access')
     expect(screen.queryByText('Hospital today')).not.toBeInTheDocument()
   })
+
+  it('dashboard "Go to" and "Your access" start folded and open one at a time', async () => {
+    await loginAs('frontOffice')
+    renderRoute('/dashboard')
+    const goTo = (await screen.findByText('Go to')).closest('button')!
+    const access = screen.getByText('Your access').closest('button')!
+    expect(goTo).toHaveAttribute('aria-expanded', 'false')
+    expect(access).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(access)
+    expect(access).toHaveAttribute('aria-expanded', 'true')
+    expect(goTo).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(goTo)
+    expect(goTo).toHaveAttribute('aria-expanded', 'true')
+  })
 })

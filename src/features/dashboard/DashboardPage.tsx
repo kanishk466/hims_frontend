@@ -1,5 +1,7 @@
-import { Badge, Button, Card, Group, Paper, SimpleGrid, Stack, Table, Text, ThemeIcon, UnstyledButton } from '@mantine/core'
-import { IconCalendarPlus, IconCashRegister, IconHeartbeat, IconUserPlus } from '@tabler/icons-react'
+import { Badge, Button, Card, Collapse, Group, Paper, SimpleGrid, Stack, Table, Text, ThemeIcon, UnstyledButton } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
+import { IconCalendarPlus, IconCashRegister, IconChevronDown, IconHeartbeat, IconUserPlus } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { ACTION_LABELS, ACTIONS, PERMISSION_CATALOGUE, type Permission } from '@/auth/permissions'
@@ -71,8 +73,7 @@ export function DashboardPage() {
 
       <MdDashboard />
 
-      <Stack gap="xs">
-        <Text fw={600}>Go to</Text>
+      <DashboardSection title="Go to" summary={`${shortcuts.length} screens`}>
         <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="sm">
           {shortcuts.map((item) => {
             const Icon = item.icon
@@ -92,15 +93,9 @@ export function DashboardPage() {
             )
           })}
         </SimpleGrid>
-      </Stack>
+      </DashboardSection>
 
-      <Card withBorder radius="md" padding="md">
-        <Group justify="space-between" mb="xs">
-          <Text fw={600}>Your access</Text>
-          <Text size="xs" c="dimmed">
-            {perms.size} permissions from {session.roles.map((r) => r.name).join(', ')}
-          </Text>
-        </Group>
+      <DashboardSection title="Your access" summary={`${perms.size} permissions from ${session.roles.map((r) => r.name).join(', ')}`}>
         <Table striped highlightOnHover verticalSpacing={6}>
           <Table.Thead>
             <Table.Tr>
@@ -127,7 +122,30 @@ export function DashboardPage() {
             ))}
           </Table.Tbody>
         </Table>
-      </Card>
+      </DashboardSection>
     </Stack>
+  )
+}
+
+/** A dashboard block that starts folded: only its title row shows until the user opens it. */
+function DashboardSection({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
+  const [opened, { toggle }] = useDisclosure(false)
+  return (
+    <Card withBorder radius="md" padding="md">
+      <UnstyledButton onClick={toggle} aria-expanded={opened} w="100%">
+        <Group justify="space-between" wrap="nowrap">
+          <Text fw={600}>{title}</Text>
+          <Group gap="xs" wrap="nowrap">
+            <Text size="xs" c="dimmed">
+              {summary}
+            </Text>
+            <IconChevronDown size={18} style={{ transform: opened ? 'rotate(180deg)' : undefined, transition: 'transform 150ms ease' }} />
+          </Group>
+        </Group>
+      </UnstyledButton>
+      <Collapse expanded={opened}>
+        <Stack pt="sm">{children}</Stack>
+      </Collapse>
+    </Card>
   )
 }
