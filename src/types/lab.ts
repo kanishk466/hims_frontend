@@ -132,6 +132,8 @@ export interface LabRequest {
   recollect: number
   rejectReason: string | null
   values: LabValue[] | null
+  /** 17-Dec: every change to an entered value, oldest first. */
+  amendments?: LabAmendment[]
   /** Microbiology (17-Dec): culture tests only. */
   culture: LabCulture | null
   textReport: string | null
@@ -191,7 +193,30 @@ export interface LabParamDef {
   formula: string | null
   range: string
   rangeFor: LabRange | null
-  previous: { value: string; date: string; flag: LabFlag } | null
+  previous: LabHistoryPoint | null
+  /** 17-Dec: earlier approved values, newest first (up to 20); older servers send none. */
+  history?: LabHistoryPoint[]
+  /** 17-Dec: the analyzer's reading for this test, when one has come in. */
+  machine?: LabMachineReading | null
+}
+export interface LabHistoryPoint {
+  value: string
+  date: string
+  flag: LabFlag
+}
+export interface LabMachineReading {
+  value: string
+  at: string
+  instrument: string
+}
+/** 17-Dec: one change to an already-entered value. */
+export interface LabAmendment {
+  parameterId: string
+  name: string
+  from: string | null
+  to: string | null
+  at: string
+  byName: string
 }
 export interface LabRequestDetail extends LabRequest {
   reportType: 'values' | 'text' | 'culture'

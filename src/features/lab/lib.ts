@@ -1,5 +1,5 @@
-import { todayIST } from '@/lib/dates'
-import type { LabFlag, LabParamDef, LabRange } from '@/types/lab'
+import { formatDay, todayIST } from '@/lib/dates'
+import type { LabAmendment, LabFlag, LabHistoryPoint, LabParamDef, LabRange } from '@/types/lab'
 
 /**
  * Laboratory (14-Dec): flags and formulas while typing. A copy of the backend's
@@ -128,3 +128,24 @@ export const labelsUrl = (ids: string[]) => `/print/lab-labels?ids=${ids.join(',
 
 /** Lab report filters from the URL. */
 export const labQueryFromParams = (p: URLSearchParams) => ({ from: p.get('from') ?? todayIST(), to: p.get('to') ?? todayIST(), ...(p.get('section') ? { section: p.get('section')! } : {}) })
+
+/** 17-Dec: the last few earlier values of a parameter, newest first (older servers send only one). */
+export function lastValues(p: Pick<LabParamDef, 'previous' | 'history'>, n = 3): LabHistoryPoint[] {
+  const all = p.history?.length ? p.history : p.previous ? [p.previous] : []
+  return all.slice(0, n)
+}
+
+/** 17-Dec: points for the trend chart, oldest first, with today's typed value last. */
+export function trendPoints(p: Pick<LabParamDef, 'previous' | 'history'>, current: string | null | undefined): { day: string; value: number }[] {
+  const all = p.history?.length ? p.history : p.previous ? [p.previous] : []
+  const pts = [...all].reverse().flatMap((h) => (Number.isFinite(Number(h.value)) && h.value.trim() !== '' ? [{ day: formatDay(h.date), value: Number(h.value) }] : []))
+  if (current?.trim() && Number.isFinite(Number(current))) pts.push({ day: 'Now', value: Number(current) })
+  return pts
+}
+
+/** 17-Dec: how many times each parameter's value was changed after it was first entered. */
+export function amendmentCounts(list: LabAmendment[] | undefined): Map<string, LabAmendment[]> {
+  const out = new Map<string, LabAmendment[]>()
+  for (const a of list ?? []) out.set(a.parameterId, [...(out.get(a.parameterId) ?? []), a])
+  return out
+}

@@ -1,14 +1,15 @@
-import { ActionIcon, Alert, Autocomplete, Badge, Button, Card, Center, Group, Loader, Menu, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
-import { IconArrowLeft, IconCheck, IconDeviceFloppy, IconHandStop, IconMessage, IconPlayerPlay, IconPrinter, IconRotate } from '@tabler/icons-react'
+import { LineChart } from '@mantine/charts'
+import { ActionIcon, Alert, Autocomplete, Badge, Button, Card, Center, Group, Loader, Menu, Modal, Popover, Stack, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core'
+import { IconArrowLeft, IconChartLine, IconCheck, IconCpu, IconDeviceFloppy, IconHandStop, IconHistory, IconMessage, IconPlayerPlay, IconPrinter, IconRotate } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, formatDay } from '@/lib/dates'
 import { ReasonModal } from '@/features/pharmacy/PurchaseRequestsPage'
-import type { LabParamDef, LabRequestDetail } from '@/types/lab'
+import type { LabAmendment, LabParamDef, LabRequestDetail } from '@/types/lab'
 import { CultureCard } from './CultureCard'
-import { flagOf, withCalculated } from './lib'
+import { amendmentCounts, flagOf, lastValues, trendPoints, withCalculated } from './lib'
 import { useApprove, useHold, useLabLists, useLabVisit, useSaveResult, useSendBack } from './queries'
 import { FlagBadge, LabStatusBadge, SectionName, TatBadge, Vial } from './shared'
 
@@ -105,9 +106,17 @@ function TestCard({ r }: { r: LabRequestDetail }) {
   const [comment, setComment] = useState(r.comment ?? '')
   const [backing, setBacking] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [trendOf, setTrendOf] = useState<LabParamDef | null>(null)
   const editable = canEnter && (r.status === 'received' || r.status === 'entered')
   const values = useMemo(() => withCalculated(r.params, typed), [r.params, typed])
   const byId = new Map(r.params.map((p) => [p.id, p]))
+  const amended = amendmentCounts(r.amendments)
+  // 17-Dec: analyzer readings that differ from what is typed, ready to copy in.
+  const machineToUse = editable ? r.params.filter((p) => !p.formula && p.machine && p.machine.value !== (typed[p.id] ?? '')) : []
+  const copyMachine = (list: LabParamDef[]) => {
+    setTyped((t) => ({ ...t, ...Object.fromEntries(list.map((p) => [p.id, p.machine!.value])) }))
+    setDirty(true)
+  }
   const set = (id: string, v: string) => {
     setTyped((t) => ({ ...t, [id]: v }))
     setDirty(true)
@@ -147,6 +156,11 @@ function TestCard({ r }: { r: LabRequestDetail }) {
               <Text fw={600}>{r.testName}</Text>
               <LabStatusBadge status={r.status} hold={r.hold} />
               <TatBadge due={r.tatDue} done={r.approvedAt} />
+              {!!r.amendments?.length && (
+                <Badge color="grape" variant="light" leftSection={<IconHistory size={12} />}>
+                  Amended {r.amendments.length}×
+                </Badge>
+              )}
             </Group>
             <Group gap={6} mt={2}>
               <Vial container={r.container} />
@@ -158,6 +172,11 @@ function TestCard({ r }: { r: LabRequestDetail }) {
             </Group>
           </div>
           <Group gap="xs">
+            {machineToUse.length > 0 && (
+              <Button variant="light" leftSection={<IconCpu size={16} />} onClick={() => copyMachine(machineToUse)}>
+                Use machine values ({machineToUse.length})
+              </Button>
+            )}
             {editable && (
               <Button variant={dirty || r.status === 'received' ? 'filled' : 'default'} leftSection={<IconDeviceFloppy size={16} />} loading={save.isPending} onClick={doSave}>
                 Save
@@ -215,12 +234,14 @@ function TestCard({ r }: { r: LabRequestDetail }) {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Parameter</Table.Th>
+                <Table.Th>Machine</Table.Th>
                 <Table.Th w={200}>Result</Table.Th>
                 <Table.Th>Flag</Table.Th>
                 <Table.Th>Unit</Table.Th>
                 <Table.Th>Normal range</Table.Th>
-                <Table.Th>Previous</Table.Th>
-                <Table.Th w={40} />
+                <Table.Th>Previous (last 3)</Table.Th>
+                <Table.Th>Amend.</Table.Th>
+                <Table.Th w={72} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -228,7 +249,7 @@ function TestCard({ r }: { r: LabRequestDetail }) {
                 if (row.kind === 'header')
                   return (
                     <Table.Tr key={`h${i}`}>
-                      <Table.Td colSpan={7}>
+                      <Table.Td colSpan={9}>
                         <Text size="sm" fw={700}>
                           {row.name}
                         </Text>
@@ -249,6 +270,9 @@ function TestCard({ r }: { r: LabRequestDetail }) {
                           Calculated
                         </Text>
                       )}
+                    </Table.Td>
+                    <Table.Td>
+                      <MachineCell p={p} onUse={editable && p && !p.formula && p.machine && p.machine.value !== val ? () => copyMachine([p]) : undefined} />
                     </Table.Td>
                     <Table.Td>
                       {!editable || !p ? (
@@ -291,24 +315,38 @@ function TestCard({ r }: { r: LabRequestDetail }) {
                     <Table.Td>{row.unit ?? ''}</Table.Td>
                     <Table.Td>{p?.range ?? row.range}</Table.Td>
                     <Table.Td>
-                      {p?.previous && (
-                        <Tooltip label={formatDay(p.previous.date)}>
-                          <Text size="xs" c={p.previous.flag ? 'orange' : 'dimmed'}>
-                            {p.previous.value}
-                          </Text>
-                        </Tooltip>
+                      {p && (
+                        <Group gap={6} wrap="nowrap">
+                          {lastValues(p).map((h, k) => (
+                            <Tooltip key={k} label={formatDay(h.date)}>
+                              <Text size="xs" c={h.flag ? 'orange' : 'dimmed'} fw={h.flag ? 600 : undefined}>
+                                {h.value}
+                              </Text>
+                            </Tooltip>
+                          ))}
+                        </Group>
                       )}
                     </Table.Td>
                     <Table.Td>
-                      {editable && p && !p.formula ? (
-                        <CommentButton value={comments[p.id] ?? ''} onChange={(x) => (setComments((c) => ({ ...c, [p.id]: x })), setDirty(true))} name={row.name} />
-                      ) : (
-                        row.comment && (
-                          <Tooltip label={row.comment}>
-                            <IconMessage size={16} />
-                          </Tooltip>
-                        )
-                      )}
+                      <AmendmentsCell list={row.parameterId ? amended.get(row.parameterId) : undefined} name={row.name} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={2} wrap="nowrap" justify="flex-end">
+                        {p && p.resultType === 'numeric' && trendPoints(p, val).length > 1 && (
+                          <ActionIcon variant="subtle" aria-label={`Trend of ${row.name}`} onClick={() => setTrendOf(p)}>
+                            <IconChartLine size={16} />
+                          </ActionIcon>
+                        )}
+                        {editable && p && !p.formula ? (
+                          <CommentButton value={comments[p.id] ?? ''} onChange={(x) => (setComments((c) => ({ ...c, [p.id]: x })), setDirty(true))} name={row.name} />
+                        ) : (
+                          row.comment && (
+                            <Tooltip label={row.comment}>
+                              <IconMessage size={16} />
+                            </Tooltip>
+                          )
+                        )}
+                      </Group>
                     </Table.Td>
                   </Table.Tr>
                 )
@@ -346,6 +384,7 @@ function TestCard({ r }: { r: LabRequestDetail }) {
           </Text>
         )}
       </Stack>
+      {trendOf && <TrendModal p={trendOf} current={values[trendOf.id] ?? ''} onClose={() => setTrendOf(null)} />}
       {backing && (
         <ReasonModal
           title={approved ? `Unapprove ${r.testName}` : `Send ${r.testName} back to the technician`}
@@ -390,5 +429,94 @@ function CommentButton({ value, onChange, name }: { value: string; onChange: (v:
         />
       </Menu.Dropdown>
     </Menu>
+  )
+}
+
+/** 17-Dec: the analyzer's reading (blank until a machine is interfaced), with a button to copy it in. */
+function MachineCell({ p, onUse }: { p: LabParamDef | undefined; onUse?: () => void }) {
+  if (!p?.machine)
+    return (
+      <Text size="xs" c="dimmed">
+        —
+      </Text>
+    )
+  return (
+    <Group gap={4} wrap="nowrap">
+      <Tooltip label={`${p.machine.instrument}, ${formatDateTime(p.machine.at)}`}>
+        <Text size="sm" ff="monospace">
+          {p.machine.value}
+        </Text>
+      </Tooltip>
+      {onUse && (
+        <Button size="compact-xs" variant="light" onClick={onUse} aria-label={`Use machine value for ${p.name}`}>
+          Use
+        </Button>
+      )}
+    </Group>
+  )
+}
+
+/** 17-Dec: how many times a value was changed after it was first entered, and the changes. */
+function AmendmentsCell({ list, name }: { list: LabAmendment[] | undefined; name: string }) {
+  if (!list?.length)
+    return (
+      <Text size="xs" c="dimmed">
+        0
+      </Text>
+    )
+  return (
+    <Popover position="bottom-end" withArrow shadow="md">
+      <Popover.Target>
+        <Badge component="button" color="grape" variant="light" style={{ cursor: 'pointer' }} aria-label={`${name}: amended ${list.length} times`}>
+          {list.length}
+        </Badge>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Text size="sm" fw={600} mb={4}>
+          {name}: changes
+        </Text>
+        <Table fz="xs" verticalSpacing={2}>
+          <Table.Tbody>
+            {list.map((a, i) => (
+              <Table.Tr key={i}>
+                <Table.Td>
+                  {a.from ?? '—'} → <b>{a.to ?? '—'}</b>
+                </Table.Td>
+                <Table.Td c="dimmed">{a.byName}</Table.Td>
+                <Table.Td c="dimmed">{formatDateTime(a.at)}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Popover.Dropdown>
+    </Popover>
+  )
+}
+
+/** 17-Dec: the patient's values of one parameter over time, against the normal range. */
+function TrendModal({ p, current, onClose }: { p: LabParamDef; current: string; onClose: () => void }) {
+  const data = trendPoints(p, current)
+  const low = p.rangeFor?.low ?? null
+  const high = p.rangeFor?.high ?? null
+  const nums = data.map((d) => d.value)
+  return (
+    <Modal opened onClose={onClose} title={`${p.name} — trend${p.unit ? ` (${p.unit})` : ''}`} size="lg">
+      <LineChart
+        h={260}
+        data={data}
+        dataKey="day"
+        series={[{ name: 'value', label: p.name, color: 'teal.6' }]}
+        curveType="linear"
+        strokeWidth={2}
+        gridAxis="y"
+        strokeDasharray="2 4"
+        valueFormatter={(v) => `${v}${p.unit ? ` ${p.unit}` : ''}`}
+        referenceLines={[...(low !== null ? [{ y: low, label: `Low ${low}`, color: 'orange.6' }] : []), ...(high !== null ? [{ y: high, label: `High ${high}`, color: 'red.6' }] : [])]}
+        yAxisProps={{ width: 48, domain: [Math.min(...nums, low ?? Infinity), Math.max(...nums, high ?? -Infinity)], tickFormatter: (v: number) => String(Math.round(v * 100) / 100) }}
+      />
+      <Text size="xs" c="dimmed" mt="xs">
+        {data.length - (current.trim() ? 1 : 0)} earlier value(s){current.trim() ? " and today's value (Now)" : ''}. Normal range: {p.range || '—'}
+      </Text>
+    </Modal>
   )
 }
