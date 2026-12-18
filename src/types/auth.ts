@@ -208,10 +208,12 @@ export interface SessionInfo {
   user: Pick<User, 'id' | 'name' | 'username' | 'designation' | 'isSuperAdmin' | 'clinicId' | 'doctorId' | 'tourDoneAt'>
   clinic: (Pick<Clinic, 'id' | 'code' | 'name' | 'city' | 'status' | 'plan'> & { setupComplete: boolean }) | null
   /** Each role's own permissions: the role picker shows one role's modules at a time. */
-  roles: (Pick<Role, 'id' | 'name'> & { permissions: Permission[] })[]
+  roles: (Pick<Role, 'id' | 'name'> & { permissions: Permission[]; locked?: Permission[] })[]
   permissions: Permission[]
   /** Set in "See as this user" mode: who is really logged in. `user` is then the previewed user. */
   preview: { realUser: { id: string; name: string } } | null
+  /** 18-Dec: the clinic's plan; `locked` = this user's rights the plan turns off. */
+  plan?: { key: string; name: string; features: string[]; maxUsers: number | null; locked: Permission[] } | null
 }
 
 /**

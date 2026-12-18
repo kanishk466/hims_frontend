@@ -9,9 +9,10 @@ import { PageHeader } from '@/components/PageHeader'
 import { StatusBadge } from '@/components/StatusBadge'
 import { formatDate } from '@/lib/dates'
 import { inviteUrl } from '@/lib/invite'
-import { PLAN_LABELS, type ClinicSummary, type ProvisionResult } from '@/types/clinic'
+import { planLabel, type ClinicSummary, type ProvisionResult } from '@/types/clinic'
 import { ClinicUsersModal, SuperAdminsCard } from './PlatformRecovery'
 import { ProvisionResultModal } from './ProvisionResultModal'
+import { useAllPlans } from '@/features/plans/queries'
 import { useClinics, useResendAdminInvite } from './queries'
 
 export function ClinicsPage() {
@@ -24,6 +25,8 @@ export function ClinicsPage() {
   const resend = useResendAdminInvite()
   const canEdit = useCan('platform.clinics.edit')
   const [loginsOf, setLoginsOf] = useState<ClinicSummary | null>(null)
+  const { data: plans } = useAllPlans()
+  const planName = (key: string) => plans?.plans.find((p) => p.key === key)?.name ?? planLabel(key)
 
   // Clear the one-time navigation state so a later refresh or back-nav doesn't replay the result.
   useEffect(() => {
@@ -113,7 +116,10 @@ export function ClinicsPage() {
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm">{PLAN_LABELS[c.plan]}</Text>
+                    <Text size="sm">
+                      {planName(c.plan)}
+                      {c.planAddOns?.length ? ` + ${c.planAddOns.length} add-on${c.planAddOns.length > 1 ? 's' : ''}` : ''}
+                    </Text>
                     {c.trialEndsAt && (
                       <Text size="xs" c="dimmed">
                         until {formatDate(c.trialEndsAt)}

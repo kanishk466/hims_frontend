@@ -7,7 +7,8 @@ import { useNavigate } from 'react-router-dom'
 import { FormPage } from '@/components/FormPage'
 import { showApiError } from '@/lib/apiErrors'
 import { INDIAN_STATES, suggestClinicCode } from '@/lib/india'
-import { createClinicSchema, PLAN_LABELS, PLANS, type CreateClinicInput, type ProvisionResult } from '@/types/clinic'
+import { PlanSelect } from '@/features/plans/PlanSelect'
+import { createClinicSchema, type CreateClinicInput, type ProvisionResult } from '@/types/clinic'
 import { useCreateClinic } from './queries'
 
 const LIST_PATH = '/platform/clinics'
@@ -94,13 +95,7 @@ export function CreateClinicFormPage() {
                 control={control}
                 name="plan"
                 render={({ field }) => (
-                  <Select
-                    label="Plan"
-                    description="Trial runs 14 days with full OPD"
-                    data={PLANS.map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
-                    allowDeselect={false}
-                    {...field}
-                  />
+                  <PlanSelect description="Trial runs 14 days with everything" value={field.value} onChange={field.onChange} />
                 )}
               />
             </Grid.Col>

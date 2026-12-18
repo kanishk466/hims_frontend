@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import type { Permission } from '@/auth/permissions'
 import { RequirePermission } from '@/auth/RequirePermission'
+import { UpgradePage } from '@/features/plans/UpgradePage'
 import { ChangePasswordPage } from '@/features/account/ChangePasswordPage'
 import { InvitePage } from '@/features/invite/InvitePage'
 import { ResetLinkPage } from '@/features/invite/ResetLinkPage'
@@ -99,6 +100,8 @@ const formRoutes: RouteObject[] = [
   guarded('/opd/emergency/identify/:tempId', 'opd.emergency.edit', <IdentifyEmergencyPatientPage />),
   // Self-service — any signed-in user, no permission to guard it by.
   { path: '/account/change-password', element: <ChangePasswordPage /> },
+  // 18-Dec: where a menu item the plan does not include leads.
+  { path: '/upgrade', element: <UpgradePage /> },
 ]
 
 /** Prints open without the app shell; the toolbar hides on paper. */

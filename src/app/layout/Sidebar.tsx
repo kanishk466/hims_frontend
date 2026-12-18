@@ -1,9 +1,9 @@
 import { Badge, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
-import { IconExternalLink } from '@tabler/icons-react'
+import { IconExternalLink, IconLock } from '@tabler/icons-react'
 import { NavLink as RouterNavLink } from 'react-router-dom'
-import { useMenuPermissions } from '@/auth/activeRole'
+import { useMenuLocked, useMenuPermissions } from '@/auth/activeRole'
 import { useApprovalsInbox } from '@/features/opd/queries'
-import { filterMenu, type MenuItem } from '../menu'
+import { filterMenu, itemPermissions, type MenuItem } from '../menu'
 import { READY_SCREENS } from '../screens'
 
 /** Count of items waiting in the Approvals inbox, shown as a badge on that menu entry.
@@ -35,7 +35,10 @@ function itemRightSection(item: MenuItem) {
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const perms = useMenuPermissions()
-  const groups = filterMenu((p) => perms.has(p))
+  // 18-Dec: screens the user has rights to but the clinic's plan does not include show locked.
+  const locked = useMenuLocked()
+  const groups = filterMenu((p) => perms.has(p) || locked.has(p))
+  const isLocked = (item: MenuItem) => !itemPermissions(item).some((p) => perms.has(p))
 
   return (
     <ScrollArea type="never" style={{ flex: 1 }}>
@@ -47,6 +50,22 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </Text>
             {group.items.map((item) => {
               const Icon = item.icon
+              if (isLocked(item))
+                return (
+                  <NavLink
+                    key={item.key}
+                    component={RouterNavLink}
+                    to={`/upgrade?screen=${item.key}`}
+                    label={item.label}
+                    c="dimmed"
+                    leftSection={<Icon size={18} stroke={1.6} />}
+                    rightSection={<IconLock size={14} stroke={1.6} aria-label="Not in your plan" />}
+                    title="Not in your plan: click to see the plans"
+                    data-tour={`nav-${item.key}`}
+                    onClick={onNavigate}
+                    styles={{ root: { borderRadius: 'var(--mantine-radius-sm)' } }}
+                  />
+                )
               return (
                 <NavLink
                   key={item.key}

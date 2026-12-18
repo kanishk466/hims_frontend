@@ -32,7 +32,48 @@ function summarise(db: DbShape, c: Clinic): ClinicSummary {
   }
 }
 
+/** 18-Dec: the starting plans catalogue (the server seeds the same). */
+const ALL = ['emergency', 'pharmacy', 'lab', 'radiology', 'advancedReports', 'labMachine']
+const CATALOGUE = {
+  plans: [
+    { key: 'trial', name: 'Trial (14 days)', description: 'Everything, for 14 days.', pricePaise: 0, features: ALL, maxUsers: null, sortOrder: 0, active: true },
+    { key: 'starter', name: 'Starter', description: 'Clinic: OPD, appointments, billing, basic reports.', pricePaise: 199900, features: [], maxUsers: 5, sortOrder: 1, active: true },
+    {
+      key: 'standard',
+      name: 'Standard',
+      description: 'Nursing home / diagnostic: + pharmacy, laboratory, emergency.',
+      pricePaise: 599900,
+      features: ['emergency', 'pharmacy', 'lab'],
+      maxUsers: 15,
+      sortOrder: 2,
+      active: true,
+    },
+    { key: 'premium', name: 'Premium', description: 'Hospital: + radiology, MIS reports, lab analyzer integration.', pricePaise: 1199900, features: ALL, maxUsers: 40, sortOrder: 3, active: true },
+    { key: 'business', name: 'Business', description: 'Chains: everything, no user limit, custom price.', pricePaise: 0, features: ALL, maxUsers: null, sortOrder: 4, active: true },
+  ],
+  features: [
+    { key: 'emergency', label: 'Emergency / casualty' },
+    { key: 'pharmacy', label: 'Pharmacy and stores' },
+    { key: 'lab', label: 'Laboratory (incl. microbiology)' },
+    { key: 'radiology', label: 'Radiology' },
+    { key: 'advancedReports', label: 'MIS reports (MD dashboard, doctor revenue, panel dues…)' },
+    { key: 'labMachine', label: 'Lab analyzer integration' },
+  ],
+}
+
 export const platformHandlers: HttpHandler[] = [
+  http.get(url('/plans'), ({ request }) =>
+    respond(() => {
+      authenticateFromRequest(request)
+      return CATALOGUE
+    }),
+  ),
+  http.get(url('/platform/plans'), ({ request }) =>
+    respond(() => {
+      requirePermission(authenticateFromRequest(request), 'platform.clinics.view')
+      return CATALOGUE
+    }),
+  ),
   http.get(url('/platform/clinics'), ({ request }) =>
     respond(() => {
       const ctx = authenticateFromRequest(request)

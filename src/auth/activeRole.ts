@@ -52,3 +52,10 @@ export function useMenuPermissions(): ReadonlySet<Permission> {
   const { active } = useActiveRole()
   return useMemo(() => (active ? new Set(active.permissions.filter((p) => all.has(p))) : all), [active, all])
 }
+
+/** 18-Dec: rights the clinic's plan turns off, for the same role choice (shown locked in the menu). */
+export function useMenuLocked(): ReadonlySet<Permission> {
+  const { data: session } = useSession()
+  const { active } = useActiveRole()
+  return useMemo(() => new Set(active ? (active.locked ?? []) : (session?.plan?.locked ?? [])), [active, session])
+}

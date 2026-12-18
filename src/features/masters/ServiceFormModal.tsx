@@ -8,13 +8,13 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { GST_RATES, SAMPLE_TYPES, SERVICE_GROUP_LABELS, SERVICE_GROUPS, serviceInputSchema, type Service, type ServiceInput } from '@/types/masters'
-import { useDepartments, useSaveService, useServices } from './queries'
+import { ServiceDepartmentField } from './ServiceDepartmentField'
+import { useSaveService, useServices } from './queries'
 
-const blank: ServiceInput = { code: '', name: '', group: 'procedure', departmentId: null, defaultRatePaise: 0, gstPercent: 0, sac: '999316', openPrice: false, sampleType: null, includedServiceIds: [] }
+const blank: ServiceInput = { code: '', name: '', group: 'procedure', departmentId: null, section: null, defaultRatePaise: 0, gstPercent: 0, sac: '999316', openPrice: false, sampleType: null, includedServiceIds: [] }
 
 export function ServiceFormModal({ opened, onClose, service }: { opened: boolean; onClose: () => void; service: Service | null }) {
   const save = useSaveService()
-  const { data: departments } = useDepartments()
   const { data: services } = useServices()
   const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolverFor(serviceInputSchema) })
   const group = useWatch({ control, name: 'group' })
@@ -71,13 +71,7 @@ export function ServiceFormModal({ opened, onClose, service }: { opened: boolean
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <Controller
-                control={control}
-                name="departmentId"
-                render={({ field }) => (
-                  <Select label="Department (optional)" data={(departments ?? []).map((d) => ({ value: d.id, label: d.name }))} clearable value={field.value ?? null} onChange={field.onChange} />
-                )}
-              />
+              <ServiceDepartmentField control={control} group={group} />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>
               <Controller

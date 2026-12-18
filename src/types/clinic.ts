@@ -3,9 +3,12 @@ import { CLINIC_CODE_RE, GSTIN_RE, PAN_RE, mobileSchema, optionalEmail, optional
 import type { IsoDateTime } from './common'
 import type { OpdSettings } from './opd'
 
-export const PLANS = ['trial', 'starter', 'pro'] as const
-export type Plan = (typeof PLANS)[number]
-export const PLAN_LABELS: Record<Plan, string> = { trial: 'Trial (14 days)', starter: 'OPD Starter', pro: 'OPD Pro' }
+/** 18-Dec: a key of the plans catalogue (Platform → Plans); these are the starting ones. */
+export const PLANS = ['trial', 'starter', 'standard', 'premium', 'business'] as const
+export type Plan = string
+/** Names of the starting plans, for when the catalogue has not loaded (and old keys). */
+export const PLAN_LABELS: Record<string, string> = { trial: 'Trial (14 days)', starter: 'Starter', standard: 'Standard', premium: 'Premium', business: 'Business', pro: 'OPD Pro' }
+export const planLabel = (key: string) => PLAN_LABELS[key] ?? key
 
 export const CLINIC_STATUSES = ['trial', 'active', 'suspended'] as const
 export type ClinicStatus = (typeof CLINIC_STATUSES)[number]
@@ -118,7 +121,7 @@ export const createClinicSchema = z.object({
     .regex(CLINIC_CODE_RE, '3–20 lowercase letters, numbers or hyphens, starting with a letter'),
   city: z.string().trim().min(2, 'Enter the city'),
   state: z.string().min(2, 'Choose the state'),
-  plan: z.enum(PLANS),
+  plan: z.string().min(1, 'Choose a plan'),
   beds: z.number({ error: 'Enter the number of beds' }).int().min(0).max(1000),
   adminName: z.string().trim().min(3, 'Enter the admin’s full name'),
   adminMobile: mobileSchema,
@@ -128,9 +131,12 @@ export type CreateClinicInput = z.infer<typeof createClinicSchema>
 
 export const updateClinicSchema = z.object({
   name: z.string().trim().min(3),
-  plan: z.enum(PLANS),
+  plan: z.string().min(1, 'Choose a plan'),
   status: z.enum(CLINIC_STATUSES),
   beds: z.number().int().min(0).max(1000),
+  /** 18-Dec: features on top of the plan, and this clinic's own user limit (null = the plan's). */
+  planAddOns: z.array(z.string()).optional(),
+  planMaxUsers: z.number().int().min(1).max(10000).nullable().optional(),
 })
 export type UpdateClinicInput = z.infer<typeof updateClinicSchema>
 
@@ -142,6 +148,8 @@ export interface ClinicSummary {
   city: string
   state: string
   plan: Plan
+  planAddOns?: string[]
+  planMaxUsers?: number | null
   status: ClinicStatus
   beds: number
   trialEndsAt?: IsoDateTime

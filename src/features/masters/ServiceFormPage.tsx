@@ -10,11 +10,12 @@ import { FormPage } from '@/components/FormPage'
 import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { GST_RATES, SAMPLE_TYPES, SERVICE_GROUP_LABELS, SERVICE_GROUPS, serviceInputSchema, type ServiceInput } from '@/types/masters'
-import { useDepartments, useSaveService, useServices } from './queries'
+import { ServiceDepartmentField } from './ServiceDepartmentField'
+import { useSaveService, useServices } from './queries'
 
 const LIST_PATH = '/masters/services'
 
-const blank: ServiceInput = { code: '', name: '', group: 'procedure', departmentId: null, defaultRatePaise: 0, gstPercent: 0, sac: '999316', openPrice: false, sampleType: null, includedServiceIds: [] }
+const blank: ServiceInput = { code: '', name: '', group: 'procedure', departmentId: null, section: null, defaultRatePaise: 0, gstPercent: 0, sac: '999316', openPrice: false, sampleType: null, includedServiceIds: [] }
 
 /** Stage 7a: Add/Edit service, converted from ServiceFormModal to its own route. */
 export function ServiceFormPage() {
@@ -23,7 +24,6 @@ export function ServiceFormPage() {
   const { data: services } = useServices(true)
   const service = id ? (services ?? []).find((s) => s.id === id) : null
   const save = useSaveService()
-  const { data: departments } = useDepartments()
   const { register, control, handleSubmit, reset, setError, formState } = useForm<ServiceInput>({ resolver: zodResolverFor(serviceInputSchema) })
   const group = useWatch({ control, name: 'group' })
 
@@ -84,13 +84,7 @@ export function ServiceFormPage() {
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <Controller
-                control={control}
-                name="departmentId"
-                render={({ field }) => (
-                  <Select label="Department (optional)" data={(departments ?? []).map((d) => ({ value: d.id, label: d.name }))} clearable value={field.value ?? null} onChange={field.onChange} />
-                )}
-              />
+              <ServiceDepartmentField control={control} group={group} />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>
               <Controller

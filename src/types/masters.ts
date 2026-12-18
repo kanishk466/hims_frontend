@@ -172,12 +172,17 @@ export const SERVICE_GROUP_LABELS: Record<ServiceGroup, string> = {
 export const GST_RATES = [0, 5, 12, 18] as const
 export const SAMPLE_TYPES = ['Blood', 'Urine', 'Stool', 'Swab', 'Sputum', 'Imaging', 'Other'] as const
 
+/** 18-Dec: the section of radiology investigations (lab sections come from the labSection list). */
+export const RADIOLOGY_SECTION = 'RADIOLOGY'
+
 export const serviceInputSchema = z
   .object({
     code: z.string().trim().regex(/^[A-Z0-9-]{2,12}$/, '2–12 capital letters, numbers or hyphens, e.g. ECG'),
     name: z.string().trim().min(2, 'Enter the service name'),
     group: z.enum(SERVICE_GROUPS),
     departmentId: z.string().nullable().optional(),
+    /** 18-Dec: investigations only — lab section code or RADIOLOGY, shown as the department. */
+    section: z.string().nullable().optional(),
     defaultRatePaise: z.number({ error: 'Enter the default rate' }).int().min(0),
     gstPercent: z.number().refine((v) => (GST_RATES as readonly number[]).includes(v), 'Choose a GST rate'),
     sac: optionalText,

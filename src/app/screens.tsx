@@ -25,6 +25,7 @@ import { TvPage } from '@/features/opd/TvPage'
 import { VitalsPage } from '@/features/opd/VitalsPage'
 import { WorkbenchPage } from '@/features/opd/workbench/WorkbenchPage'
 import { ClinicsPage } from '@/features/platform/ClinicsPage'
+import { PlansPage } from '@/features/plans/PlansPage'
 import { RolesPage } from '@/features/roles/RolesPage'
 import { SetupWizardPage } from '@/features/setup/SetupWizardPage'
 import { UsersPage } from '@/features/users/UsersPage'
@@ -64,6 +65,7 @@ import { MicroMasterPage } from '@/features/lab/MicroMasterPage'
 export const SCREENS: Record<string, ReactNode> = {
   dashboard: <DashboardPage />,
   clinics: <ClinicsPage />,
+  plans: <PlansPage />,
   setup: <SetupWizardPage />,
   users: <UsersPage />,
   roles: <RolesPage />,

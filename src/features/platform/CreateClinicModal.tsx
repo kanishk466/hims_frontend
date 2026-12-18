@@ -5,7 +5,8 @@ import { useEffect, useRef } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { showApiError } from '@/lib/apiErrors'
 import { INDIAN_STATES, suggestClinicCode } from '@/lib/india'
-import { createClinicSchema, PLAN_LABELS, PLANS, type CreateClinicInput, type ProvisionResult } from '@/types/clinic'
+import { PlanSelect } from '@/features/plans/PlanSelect'
+import { createClinicSchema, type CreateClinicInput, type ProvisionResult } from '@/types/clinic'
 import { useCreateClinic } from './queries'
 
 const EMPTY: CreateClinicInput = {
@@ -87,13 +88,7 @@ export function CreateClinicModal({ opened, onClose, onCreated }: Props) {
                 control={control}
                 name="plan"
                 render={({ field }) => (
-                  <Select
-                    label="Plan"
-                    description="Trial runs 14 days with full OPD"
-                    data={PLANS.map((p) => ({ value: p, label: PLAN_LABELS[p] }))}
-                    allowDeselect={false}
-                    {...field}
-                  />
+                  <PlanSelect description="Trial runs 14 days with everything" value={field.value} onChange={field.onChange} />
                 )}
               />
             </Grid.Col>

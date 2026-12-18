@@ -4,6 +4,7 @@ import {
   IconFileInvoice,
   IconShoppingCart,
   IconBuildingHospital,
+  IconPackages,
   IconCalendarEvent,
   IconCash,
   IconCategory,
@@ -238,6 +239,7 @@ export const MENU: MenuGroup[] = [
     label: 'Platform',
     items: [
       { key: 'clinics', label: 'Clinics', path: '/platform/clinics', icon: IconBuildingHospital, permission: 'platform.clinics.view', step: 2, description: 'Create clinics and send the admin their invite.' },
+      { key: 'plans', label: 'Plans', path: '/platform/plans', icon: IconPackages, permission: 'platform.clinics.view', step: 2, description: 'Subscription plans: price, what each unlocks, user limit.' },
     ],
   },
 ]
