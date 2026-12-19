@@ -32,10 +32,10 @@ export function ReceiptReprintPage() {
       <Card withBorder radius="md">
         <Grid align="end">
           <Grid.Col span={{ base: 6, sm: 2 }}>
-            <DatePickerInput label="From date" value={from} onChange={(v) => setFrom(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" maxDate={to ?? undefined} />
+            <DatePickerInput label="From date" clearButtonProps={{ 'aria-label': 'Clear From date' }} value={from} onChange={(v) => setFrom(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" maxDate={to ?? undefined} />
           </Grid.Col>
           <Grid.Col span={{ base: 6, sm: 2 }}>
-            <DatePickerInput label="To date" value={to} onChange={(v) => setTo(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" minDate={from ?? undefined} error={badRange ? 'Before From date' : undefined} />
+            <DatePickerInput label="To date" clearButtonProps={{ 'aria-label': 'Clear To date' }} value={to} onChange={(v) => setTo(typeof v === 'string' ? v.slice(0, 10) : null)} clearable valueFormat="DD-MM-YYYY" minDate={from ?? undefined} error={badRange ? 'Before From date' : undefined} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 3 }}>
             <TextInput label="UHID" placeholder="e.g. UH00123" value={uhid} onChange={(e) => setUhid(e.currentTarget.value)} data-autofocus />

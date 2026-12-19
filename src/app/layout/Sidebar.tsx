@@ -1,6 +1,6 @@
 import { Badge, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
 import { IconExternalLink, IconLock } from '@tabler/icons-react'
-import { NavLink as RouterNavLink } from 'react-router-dom'
+import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom'
 import { useMenuLocked, useMenuPermissions } from '@/auth/activeRole'
 import { useApprovalsInbox } from '@/features/opd/queries'
 import { filterMenu, itemPermissions, type MenuItem } from '../menu'
@@ -39,6 +39,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const locked = useMenuLocked()
   const groups = filterMenu((p) => perms.has(p) || locked.has(p))
   const isLocked = (item: MenuItem) => !itemPermissions(item).some((p) => perms.has(p))
+  // Every locked item leads to /upgrade, so only the one being shown there is marked active.
+  const { pathname, search } = useLocation()
+  const upgradeFor = pathname === '/upgrade' ? new URLSearchParams(search).get('screen') : null
 
   return (
     <ScrollArea type="never" style={{ flex: 1 }}>
@@ -54,8 +57,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 return (
                   <NavLink
                     key={item.key}
-                    component={RouterNavLink}
+                    component={Link}
                     to={`/upgrade?screen=${item.key}`}
+                    active={upgradeFor === item.key}
                     label={item.label}
                     c="dimmed"
                     leftSection={<Icon size={18} stroke={1.6} />}

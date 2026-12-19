@@ -70,8 +70,13 @@ describe('prints (UI)', () => {
     const receipt = bill.receipts[0]!
 
     renderRoute('/opd/receipts')
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Bill no.' }), paid.billNo)
-    expect(await screen.findByText(receipt.receiptNo)).toBeInTheDocument()
+    // The dates start at today; a bill number search is across all dates, so clear them first
+    // (the seeded receipt is not necessarily from today).
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear From date' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear To date' }))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Bill no.' }))
+    await userEvent.paste(paid.billNo)
+    expect(await screen.findByText(receipt.receiptNo, undefined, { timeout: 10_000 })).toBeInTheDocument()
 
     renderRoute(`/print/receipt-slip/${receipt.id}?size=a5&duplicate=1`)
     expect(await screen.findByText('DUPLICATE COPY')).toBeInTheDocument()

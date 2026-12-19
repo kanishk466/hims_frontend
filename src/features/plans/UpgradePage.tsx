@@ -22,6 +22,9 @@ export function UpgradePage() {
   if (!data) return <Alert color="red">Could not load the plans.</Alert>
   const label = (k: string) => data.features.find((f) => f.key === k)?.label ?? k
   const plans = data.plans.filter((p) => p.key !== 'trial')
+  // Features the clinic has on top of its plan (session features = plan + add-ons).
+  const ownPlan = data.plans.find((p) => p.key === current?.key)
+  const addOns = (current?.features ?? []).filter((f) => !ownPlan?.features.includes(f))
 
   return (
     <Stack maw={1100}>
@@ -64,7 +67,16 @@ export function UpgradePage() {
                     {label(f)}
                   </List.Item>
                 ))}
-                <List.Item>{p.maxUsers ? `Up to ${p.maxUsers} users` : 'No user limit'}</List.Item>
+                {isCurrent &&
+                  addOns.map((f) => (
+                    <List.Item key={f}>
+                      {label(f)}{' '}
+                      <Badge size="xs" variant="light">
+                        add-on
+                      </Badge>
+                    </List.Item>
+                  ))}
+                <List.Item>{(isCurrent ? current?.maxUsers : p.maxUsers) ? `Up to ${isCurrent ? current?.maxUsers : p.maxUsers} users` : 'No user limit'}</List.Item>
               </List>
             </Card>
           )
