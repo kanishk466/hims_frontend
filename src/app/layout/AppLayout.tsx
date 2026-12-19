@@ -6,6 +6,7 @@ import { Ojas1SidebarBrand } from '@/components/Ojas1Brand'
 import { EmergencyHotkey } from '@/features/opd/EmergencyButton'
 import { Tour } from '@/features/tour/Tour'
 import { GlobalSearch } from './GlobalSearch'
+import { PlanBanner } from './PlanBanner'
 import { PreviewBanner } from './PreviewBanner'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -51,6 +52,7 @@ export function AppLayout() {
       </AppShell.Navbar>
       <AppShell.Main bg="var(--app-page-bg)">
         <PreviewBanner />
+        <PlanBanner />
         <Outlet />
       </AppShell.Main>
       <GlobalSearch />

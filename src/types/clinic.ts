@@ -1,3 +1,4 @@
+import type { PlanStatus } from './plans'
 import { z } from 'zod'
 import { CLINIC_CODE_RE, GSTIN_RE, PAN_RE, mobileSchema, optionalEmail, optionalPattern, optionalText, phoneSchema, pinCodeSchema } from '@/lib/validators'
 import type { IsoDateTime } from './common'
@@ -137,6 +138,8 @@ export const updateClinicSchema = z.object({
   /** 18-Dec: features on top of the plan, and this clinic's own user limit (null = the plan's). */
   planAddOns: z.array(z.string()).optional(),
   planMaxUsers: z.number().int().min(1).max(10000).nullable().optional(),
+  /** 19-Dec: last day of the paid period (YYYY-MM-DD); null = no end date. */
+  planExpiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').nullable().optional(),
 })
 export type UpdateClinicInput = z.infer<typeof updateClinicSchema>
 
@@ -150,6 +153,8 @@ export interface ClinicSummary {
   plan: Plan
   planAddOns?: string[]
   planMaxUsers?: number | null
+  /** 19-Dec: where the clinic stands in its paid period. */
+  planStatus?: PlanStatus
   status: ClinicStatus
   beds: number
   trialEndsAt?: IsoDateTime

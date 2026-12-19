@@ -9,6 +9,8 @@ import { FormPage } from '@/components/FormPage'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { updateClinicSchema, type UpdateClinicInput } from '@/types/clinic'
 import { AddOnsSelect, PlanSelect } from '@/features/plans/PlanSelect'
+import { PlanEndDateField } from '@/features/plans/planStatus'
+import { isoDayIndia } from '@/types/plans'
 import { useClinics, useUpdateClinic } from './queries'
 
 const LIST_PATH = '/platform/clinics'
@@ -24,17 +26,18 @@ export function EditClinicFormPage() {
   const { register, control, handleSubmit, reset, setError, formState } = useForm<UpdateClinicInput>({ resolver: zodResolverFor(updateClinicSchema) })
 
   useEffect(() => {
-    if (clinic) reset({ name: clinic.name, plan: clinic.plan, status: clinic.status, beds: clinic.beds, planAddOns: clinic.planAddOns ?? [], planMaxUsers: clinic.planMaxUsers ?? null })
+    if (clinic) reset({ name: clinic.name, plan: clinic.plan, status: clinic.status, beds: clinic.beds, planAddOns: clinic.planAddOns ?? [], planMaxUsers: clinic.planMaxUsers ?? null, planExpiresOn: clinic.planStatus?.expiresAt ? isoDayIndia(clinic.planStatus.expiresAt) : null })
   }, [clinic, reset])
 
   const status = useWatch({ control, name: 'status' })
   const plan = useWatch({ control, name: 'plan' })
-  const onSubmit = handleSubmit((input) =>
+  // 19-Dec: the end date goes only when it was changed, so a renewal's exact time is kept.
+  const onSubmit = handleSubmit(({ planExpiresOn, ...rest }) =>
     update.mutate(
-      { id: clinic!.id, input },
+      { id: clinic!.id, input: formState.dirtyFields.planExpiresOn ? { ...rest, planExpiresOn } : rest },
       {
         onSuccess: () => {
-          notifySaved(`${input.name} updated.`)
+          notifySaved(`${rest.name} updated.`)
           back()
         },
         onError: (e) => showApiError(e, setError),
@@ -78,6 +81,14 @@ export function EditClinicFormPage() {
                 />
               )}
             />
+          </Group>
+          <Group grow align="flex-start">
+            <Controller
+              control={control}
+              name="planExpiresOn"
+              render={({ field }) => <PlanEndDateField value={field.value} onChange={field.onChange} error={formState.errors.planExpiresOn?.message} />}
+            />
+            <div />
           </Group>
           <Stack gap={4}>
             <Text size="sm" fw={500}>

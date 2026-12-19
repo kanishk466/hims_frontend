@@ -1,6 +1,6 @@
 import { ActionIcon, Anchor, Badge, Button, Card, Group, Menu, Progress, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconDots, IconMail, IconPencil, IconPlus, IconSearch, IconUserShield } from '@tabler/icons-react'
+import { IconCalendarPlus, IconDots, IconMail, IconPencil, IconPlus, IconSearch, IconUserShield } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Can } from '@/auth/Can'
@@ -13,6 +13,8 @@ import { planLabel, type ClinicSummary, type ProvisionResult } from '@/types/cli
 import { ClinicUsersModal, SuperAdminsCard } from './PlatformRecovery'
 import { ProvisionResultModal } from './ProvisionResultModal'
 import { useAllPlans } from '@/features/plans/queries'
+import { PlanStatusLine } from '@/features/plans/planStatus'
+import { RenewPlanModal } from './RenewPlanModal'
 import { useClinics, useResendAdminInvite } from './queries'
 
 export function ClinicsPage() {
@@ -25,6 +27,7 @@ export function ClinicsPage() {
   const resend = useResendAdminInvite()
   const canEdit = useCan('platform.clinics.edit')
   const [loginsOf, setLoginsOf] = useState<ClinicSummary | null>(null)
+  const [renewOf, setRenewOf] = useState<ClinicSummary | null>(null)
   const { data: plans } = useAllPlans()
   const planName = (key: string) => plans?.plans.find((p) => p.key === key)?.name ?? planLabel(key)
 
@@ -120,10 +123,14 @@ export function ClinicsPage() {
                       {planName(c.plan)}
                       {c.planAddOns?.length ? ` + ${c.planAddOns.length} add-on${c.planAddOns.length > 1 ? 's' : ''}` : ''}
                     </Text>
-                    {c.trialEndsAt && (
-                      <Text size="xs" c="dimmed">
-                        until {formatDate(c.trialEndsAt)}
-                      </Text>
+                    {c.planStatus ? (
+                      <PlanStatusLine status={c.planStatus} />
+                    ) : (
+                      c.trialEndsAt && (
+                        <Text size="xs" c="dimmed">
+                          until {formatDate(c.trialEndsAt)}
+                        </Text>
+                      )
                     )}
                   </Table.Td>
                   <Table.Td>
@@ -184,6 +191,9 @@ export function ClinicsPage() {
                           <Menu.Item leftSection={<IconPencil size={16} />} onClick={() => navigate(`/platform/clinics/${c.id}/edit`)}>
                             Edit plan or status
                           </Menu.Item>
+                          <Menu.Item leftSection={<IconCalendarPlus size={16} />} onClick={() => setRenewOf(c)}>
+                            Renew plan / record payment
+                          </Menu.Item>
                           {c.admin?.status === 'invited' && (
                             <Menu.Item leftSection={<IconMail size={16} />} onClick={() => resendInvite(c)}>
                               Re-send admin invite
@@ -205,6 +215,7 @@ export function ClinicsPage() {
 
       {canEdit && <SuperAdminsCard />}
       <ClinicUsersModal clinic={loginsOf} onClose={() => setLoginsOf(null)} />
+      <RenewPlanModal clinic={renewOf} onClose={() => setRenewOf(null)} />
       <ProvisionResultModal result={result} onClose={() => setResult(null)} />
     </Stack>
   )

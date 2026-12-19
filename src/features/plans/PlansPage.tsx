@@ -34,6 +34,7 @@ export function PlansPage() {
                 <Table.Th ta="right">Price / month</Table.Th>
                 <Table.Th>Unlocks</Table.Th>
                 <Table.Th ta="right">Users</Table.Th>
+                <Table.Th ta="right">Grace</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
@@ -66,6 +67,7 @@ export function PlansPage() {
                     </Group>
                   </Table.Td>
                   <Table.Td ta="right">{p.maxUsers ?? 'No limit'}</Table.Td>
+                  <Table.Td ta="right">{p.graceDays ?? 15} days</Table.Td>
                   <Table.Td>
                     {canEdit && (
                       <Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />} onClick={() => setEditing(p)}>
@@ -86,7 +88,15 @@ export function PlansPage() {
 
 function PlanEditModal({ plan, features, onClose }: { plan: PlanInfo; features: PlanFeatureInfo[]; onClose: () => void }) {
   const update = useUpdatePlan()
-  const [form, setForm] = useState<PlanInput>({ name: plan.name, description: plan.description, pricePaise: plan.pricePaise, features: plan.features, maxUsers: plan.maxUsers, active: plan.active })
+  const [form, setForm] = useState<PlanInput>({
+    name: plan.name,
+    description: plan.description,
+    pricePaise: plan.pricePaise,
+    features: plan.features,
+    maxUsers: plan.maxUsers,
+    graceDays: plan.graceDays ?? 15,
+    active: plan.active,
+  })
   const set = (patch: Partial<PlanInput>) => setForm((f) => ({ ...f, ...patch }))
   const save = () =>
     update.mutate(
@@ -122,6 +132,15 @@ function PlanEditModal({ plan, features, onClose }: { plan: PlanInfo; features: 
             allowDecimal={false}
             value={form.maxUsers ?? ''}
             onChange={(v) => set({ maxUsers: v === '' ? null : Number(v) })}
+          />
+          <NumberInput
+            label="Grace days"
+            description="After the end date, before read-only"
+            min={0}
+            max={90}
+            allowDecimal={false}
+            value={form.graceDays ?? 15}
+            onChange={(v) => set({ graceDays: v === '' ? 0 : Number(v) })}
           />
           <Switch label="Clinics can be put on this plan" checked={form.active} onChange={(e) => set({ active: e.currentTarget.checked })} />
         </Group>

@@ -1,3 +1,4 @@
+import type { PlanStatus } from './plans'
 import { z } from 'zod'
 import type { Permission } from '@/auth/permissions'
 import { mobileSchema, optionalEmail, optionalPattern, optionalText } from '@/lib/validators'
@@ -213,7 +214,8 @@ export interface SessionInfo {
   /** Set in "See as this user" mode: who is really logged in. `user` is then the previewed user. */
   preview: { realUser: { id: string; name: string } } | null
   /** 18-Dec: the clinic's plan; `locked` = this user's rights the plan turns off. */
-  plan?: { key: string; name: string; features: string[]; maxUsers: number | null; locked: Permission[] } | null
+  /** 19-Dec: + where the clinic stands in its paid period (absent from older servers). */
+  plan?: ({ key: string; name: string; features: string[]; maxUsers: number | null; locked: Permission[]; graceDays?: number } & Partial<PlanStatus>) | null
 }
 
 /**

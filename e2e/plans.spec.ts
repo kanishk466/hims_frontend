@@ -79,7 +79,13 @@ async function pickPlan(page: Page, name: RegExp) {
   await page.getByRole('option', { name }).click()
 }
 
-test('plans lock menus and APIs, add-ons unlock them, prices are editable', async ({ page, browser }) => {
+test('plans lock menus and APIs, add-ons unlock them, prices are editable; end dates, grace, read-only and renewals', async ({ page, browser }) => {
+  test.setTimeout(300_000)
+  let platformToken = ''
+  page.on('request', (r) => {
+    const h = r.headers()['authorization']
+    if (h) platformToken = h
+  })
   // 1. Platform admin: catalogue, then Sunrise → Starter.
   await loginPlatform(page)
   await page.getByRole('navigation', { name: 'Main menu' }).getByText('Plans', { exact: true }).click()
@@ -177,4 +183,94 @@ test('plans lock menus and APIs, add-ons unlock them, prices are editable', asyn
   await lab.goto('/')
   await expect(labNav).toBeVisible()
   await expect(labNav.getByLabel('Not in your plan')).toHaveCount(0)
+
+  // ---- Phase 2 (19-Dec): renewals, end date, grace, read-only ----
+  const openRenew = async () => {
+    await page.goto('/platform/clinics')
+    await page.getByRole('button', { name: `Actions for ${CLINIC}` }).click()
+    await page.getByRole('menuitem', { name: 'Renew plan / record payment' }).click()
+    const modal = page.getByRole('dialog', { name: `Renew ${CLINIC}` })
+    await expect(modal).toBeVisible()
+    return modal
+  }
+
+  // 6. Record a yearly payment: the plan runs a year from today, and the payment is listed.
+  let modal = await openRenew()
+  await expect(modal.getByText('No end date')).toBeVisible()
+  await modal.getByLabel('Amount received (₹)').fill('71988')
+  await modal.getByLabel('Reference').fill('UTR-E2E-1')
+  await expect(modal.getByText(/The plan will run until/)).toBeVisible()
+  await page.screenshot({ path: `${shots}/9-renew.png` })
+  await modal.getByRole('button', { name: 'Record payment and renew' }).click()
+  await expect(page.getByText(new RegExp(`${CLINIC} renewed until`))).toBeVisible()
+  await expect(row.getByText(/Ends .* · 36[456] days left/)).toBeVisible()
+  modal = await openRenew()
+  const payments = modal.getByRole('table', { name: 'Payments recorded' })
+  await expect(payments.getByText('₹71,988.00')).toBeVisible()
+  await expect(payments.getByText('UTR-E2E-1')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // 7. End date set back past the grace days → read-only for the whole clinic.
+  await editClinic(
+    page,
+    async (p) => {
+      // Cleared first, the calendar opens on this month; then a date in last month.
+      await p.getByRole('button', { name: 'Clear plan end date' }).click()
+      await p.getByRole('button', { name: 'Plan ends on' }).click()
+      await p.locator('[data-direction="previous"]').first().click()
+      await p.locator('table button:not([data-outside])').filter({ hasText: /^1$/ }).first().click()
+    },
+    '10-end-date.png',
+  )
+  await expect(row.getByText('Read-only')).toBeVisible()
+
+  const desk = await loginStaff(browser, 'priya.patil')
+  const banner = desk.getByRole('alert', { name: 'Plan status' })
+  await expect(banner).toContainText('Read-only')
+  await expect(banner).toContainText('You can view and print')
+  // Reading still works; saving does not, and says why.
+  await desk.goto('/opd/registration')
+  await desk.getByRole('combobox', { name: 'Title' }).click()
+  await desk.getByRole('option', { name: 'Mrs', exact: true }).click()
+  await desk.getByLabel('Full name').fill('Read Only Test')
+  await desk.getByText('Female', { exact: true }).click()
+  await desk.getByRole('textbox', { name: /^Age/ }).fill('30')
+  await desk.getByLabel('Mobile number').fill(`9${Date.now().toString().slice(-9)}`)
+  await desk.getByRole('textbox', { name: 'Guardian / next of kin' }).fill('Test Guardian')
+  await desk.getByRole('button', { name: 'Register', exact: true }).click()
+  await expect(desk.getByText(/The app is read-only/).first()).toBeVisible()
+  await desk.screenshot({ path: `${shots}/11-read-only.png` })
+
+  // 8. Ended yesterday → grace: everything works, the banner says until when.
+  const clinics = (await (await page.request.get(`${api}/platform/clinics`, { headers: { authorization: platformToken } })).json()) as {
+    id: string
+    name: string
+    plan: string
+    status: string
+    beds: number
+  }[]
+  const sunrise = clinics.find((c) => c.name === CLINIC)!
+  const yesterday = new Date(Date.now() + 5.5 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
+  const patched = await page.request.patch(`${api}/platform/clinics/${sunrise.id}`, {
+    headers: { authorization: platformToken },
+    data: { name: sunrise.name, plan: sunrise.plan, status: sunrise.status, beds: sunrise.beds, planExpiresOn: yesterday },
+  })
+  expect(patched.status()).toBe(200)
+  await desk.goto('/')
+  const grace = desk.getByRole('status', { name: 'Plan status' })
+  await expect(grace).toContainText('Everything works until')
+  await desk.screenshot({ path: `${shots}/12-grace.png` })
+
+  // 9. Renewal unlocks at once; clear the end date to leave the demo as it was.
+  modal = await openRenew()
+  await modal.getByLabel('Months paid for').fill('1')
+  await modal.getByRole('button', { name: 'Record payment and renew' }).click()
+  await expect(page.getByText(new RegExp(`${CLINIC} renewed until`))).toBeVisible()
+  await desk.goto('/')
+  await expect(desk.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
+  await expect(desk.getByLabel('Plan status')).toHaveCount(0)
+  await editClinic(page, async (p) => {
+    await p.getByRole('button', { name: 'Clear plan end date' }).click()
+  })
+  await expect(row.getByText('No end date')).toBeVisible()
 })
