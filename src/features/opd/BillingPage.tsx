@@ -590,6 +590,9 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
   const due = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
   // Optical (21-Dec): an optical order is paid as a deposit first (asked at booking), the rest at delivery.
   const optical = bill.details?.pharmacy?.optical
+  // IVF (21-Dec): a package bill is paid in instalments, so a part payment needs no reason.
+  const ivf = bill.details?.ivf
+  const instalments = !!optical || !!ivf
   const firstAmount = optical && bill.paidPaise === 0 && optical.depositPaise > 0 ? Math.min(optical.depositPaise, due) : due
   const [rows, setRows] = useState<{ mode: string; amountPaise: number; reference: string }[]>([{ mode: 'cash', amountPaise: firstAmount, reference: '' }])
   const [tendered, setTendered] = useState<number | undefined>(undefined)
@@ -626,7 +629,7 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         input: {
           lines: rows.filter((r) => r.amountPaise > 0).map((r) => ({ mode: r.mode, amountPaise: r.amountPaise, reference: r.reference || undefined })),
           ...(fromAdvance ? { useAdvancePaise: fromAdvance } : {}),
-          ...(remaining > 0 && !optical ? { keepOutstanding: { reason: keepReason } } : {}),
+          ...(remaining > 0 && !instalments ? { keepOutstanding: { reason: keepReason } } : {}),
           ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
         },
       },
@@ -745,7 +748,12 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
             Optical order {optical.orderNo}: {formatINR(remaining)} is paid at delivery.
           </Alert>
         )}
-        {!optical && remaining > 0 && entered > 0 && (
+        {ivf && remaining > 0 && entered > 0 && (
+          <Alert color="blue" p="xs">
+            IVF package {ivf.packageName} ({ivf.ivfNo}): {formatINR(remaining)} stays due for the next instalments.
+          </Alert>
+        )}
+        {!instalments && remaining > 0 && entered > 0 && (
           <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
             <Stack gap="xs">
               <TextInput
@@ -834,12 +842,18 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
             disabled={
               entered === 0 ||
               entered > due ||
-              (remaining > 0 && !optical && !keepReason.trim()) ||
+              (remaining > 0 && !instalments && !keepReason.trim()) ||
               rows.some((r) => r.amountPaise > 0 && needsRef(r.mode) && !r.reference) ||
               (!!fromAdvance && fromAdvance > (advance?.advancePaise ?? 0))
             }
           >
-            {remaining > 0 ? (optical ? `Collect deposit ${formatINR(entered)}` : `Collect ${formatINR(entered)}, keep ${formatINR(remaining)} outstanding`) : `Confirm ${formatINR(due)} received`}
+            {remaining > 0
+              ? optical
+                ? `Collect deposit ${formatINR(entered)}`
+                : ivf
+                  ? `Collect instalment ${formatINR(entered)}`
+                  : `Collect ${formatINR(entered)}, keep ${formatINR(remaining)} outstanding`
+              : `Confirm ${formatINR(due)} received`}
           </Button>
         </Group>
       </Stack>

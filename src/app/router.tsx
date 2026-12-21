@@ -1,4 +1,7 @@
 import { EyeEstimatePrint, GlassRxPrint } from '@/features/eye/EyePrints'
+import { IvfCouplePage } from '@/features/ivf/IvfCouplePage'
+import { IvfCyclePage } from '@/features/ivf/IvfCyclePage'
+import { IvfConsentPrint, IvfCyclePrint, IvfReportPrint } from '@/features/ivf/IvfPrints'
 import { OpticalOrderPrint, OpticalReportPrint } from '@/features/optical/OpticalPrints'
 import { OptometryPage } from '@/features/eye/OptometryPage'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
@@ -68,6 +71,8 @@ const menuRoute = (fullScreen: boolean) =>
 /** Screens reached from inside a menu screen (detail pages). */
 const detailRoutes: RouteObject[] = [
   guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />),
+  guarded('/ivf/couples/:id', ['ivf.couples.view', 'ivf.cycles.view', 'ivf.enrolment.view', 'ivf.consents.view'], <IvfCouplePage />),
+  guarded('/ivf/cycles/:id', ['ivf.cycles.view', 'ivf.lab.view'], <IvfCyclePage />),
   guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
   guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />),
   guarded('/eye/workup/:visitId', ['eye.optometry.view', 'eye.optometry.create'], <OptometryPage />),
@@ -120,6 +125,9 @@ const printRoutes: RouteObject[] = [
   guarded('/print/glass-rx/:visitId', ['eye.glassRx.print', 'eye.glassRx.view', 'optical.prescriptions.print', 'optical.orders.view'], <GlassRxPrint />),
   guarded('/print/optical-order/:id', ['optical.orders.print', 'optical.orders.view'], <OpticalOrderPrint />),
   guarded('/print/optical-report/:key', 'optical.reports.print', <OpticalReportPrint />),
+  guarded('/print/ivf-consent/:coupleId/:key', ['ivf.consents.print', 'ivf.consents.view'], <IvfConsentPrint />),
+  guarded('/print/ivf-cycle/:id', ['ivf.cycles.print', 'ivf.cycles.view', 'ivf.lab.view'], <IvfCyclePrint />),
+  guarded('/print/ivf-report/:key', 'ivf.reports.print', <IvfReportPrint />),
   guarded('/print/eye-estimate/:id', ['eye.estimates.print', 'eye.estimates.view'], <EyeEstimatePrint />),
   guarded('/print/day-end/:date', 'opd.dayEnd.print', <DayEndPrint />),
   guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),

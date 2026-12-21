@@ -629,6 +629,8 @@ export interface BillDetails extends BillDetailsInput {
   doctorName?: string
   /** Pharmacy bills (10-Dec). */
   pharmacy?: PharmacyBillDetails
+  /** IVF (21-Dec): the package bill of an enrolled couple, paid in instalments. */
+  ivf?: { coupleId: string; ivfNo: string; packageName: string }
 }
 
 export interface PharmacyBillDetails {

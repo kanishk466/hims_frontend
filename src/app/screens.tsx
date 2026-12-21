@@ -1,4 +1,6 @@
 import { CounsellingPage } from '@/features/eye/CounsellingPage'
+import { IvfCouplesPage } from '@/features/ivf/IvfCouplesPage'
+import { IvfCryoPage, IvfCyclesPage, IvfPackagesPage, IvfReportsPage } from '@/features/ivf/IvfListPages'
 import { OpticalBookingPage } from '@/features/optical/OpticalBookingPage'
 import { OpticalOrdersPage } from '@/features/optical/OpticalOrdersPage'
 import { OpticalPrescriptionsPage } from '@/features/optical/OpticalPrescriptionsPage'
@@ -138,6 +140,11 @@ export const SCREENS: Record<string, ReactNode> = {
   opticalStockTake: <OpticalStockTakePage />,
   opticalRequisitions: <OpticalRequisitionsPage />,
   opticalReports: <OpticalReportsPage />,
+  ivfCouples: <IvfCouplesPage />,
+  ivfCycles: <IvfCyclesPage />,
+  ivfCryo: <IvfCryoPage />,
+  ivfReports: <IvfReportsPage />,
+  ivfPackages: <IvfPackagesPage />,
   surgeryPackages: <SurgeryPackagesPage />,
   radResults: <RadResultsPage />,
   radDispatch: <RadDispatchPage />,

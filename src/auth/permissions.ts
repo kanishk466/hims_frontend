@@ -137,6 +137,21 @@ export const PERMISSION_CATALOGUE = [
       { key: 'requisitions', label: 'Optical internal requisition (to the main store)', actions: ['view', 'create', 'approve'] },
     ],
   },
+  // IVF (21-Dec).
+  {
+    module: 'ivf',
+    label: 'IVF',
+    platformOnly: false,
+    screens: [
+      { key: 'couples', label: 'Couples (registration and history)', actions: ['view', 'create', 'edit', 'print'] },
+      { key: 'enrolment', label: 'Package prescription (IVF No. and package bill)', actions: ['view', 'create'] },
+      { key: 'cycles', label: 'Cycles (stimulation, transfer, outcome)', actions: ['view', 'create', 'edit', 'cancel', 'print'] },
+      { key: 'lab', label: 'Embryology lab', actions: ['view', 'edit'] },
+      { key: 'cryo', label: 'Cryo storage (tanks and straws)', actions: ['view', 'edit', 'cancel'] },
+      { key: 'consents', label: 'IVF consents (print and file signed copies)', actions: ['view', 'create', 'print'] },
+      { key: 'reports', label: 'IVF reports', actions: ['view', 'print'] },
+    ],
+  },
   {
     module: 'reports',
     label: 'Reports',
@@ -179,6 +194,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'labTests', label: 'Lab tests and parameters', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'radTests', label: 'Radiology tests and templates', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'surgeryPackages', label: 'Surgery packages', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'ivfPackages', label: 'IVF packages', actions: ['view', 'create', 'edit'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],

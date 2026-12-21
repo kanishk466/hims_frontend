@@ -1,5 +1,10 @@
 import {
   IconEye,
+  IconBabyCarriage,
+  IconSnowflake,
+  IconDna2,
+  IconUsersGroup,
+  IconPackage,
   IconEyeglass,
   IconTruckDelivery,
   IconFileCertificate,
@@ -201,6 +206,17 @@ export const MENU: MenuGroup[] = [
       { key: 'opticalReports', label: 'Optical reports', path: '/optical/reports', icon: IconClipboardData, permission: 'optical.reports.view', step: 9, description: 'Stock, bin card, issues, adjustments, refraction, CBM margin, order tracking, recommended patients.' },
     ],
   },
+  // IVF (21-Dec): couple → package (IVF No., bill) → cycle → embryology lab → transfer / freezing → outcome.
+  {
+    key: 'ivf',
+    label: 'IVF',
+    items: [
+      { key: 'ivfCouples', label: 'IVF couples', path: '/ivf/couples', icon: IconUsersGroup, permission: 'ivf.couples.view', step: 9, description: 'Register a couple (both partners as patients), history, package and IVF No., cycles and consents.' },
+      { key: 'ivfCycles', label: 'IVF cycles', path: '/ivf/cycles', icon: IconBabyCarriage, permission: 'ivf.cycles.view', anyOf: ['ivf.lab.view'], step: 9, description: 'Running IVF, ICSI and FET cycles: stimulation, egg pick-up, embryology lab, transfer and outcome.' },
+      { key: 'ivfCryo', label: 'Cryo storage', path: '/ivf/cryo', icon: IconSnowflake, permission: 'ivf.cryo.view', step: 9, description: 'Frozen embryos, eggs and sperm by tank and canister; storage expiry; discard with consent.' },
+      { key: 'ivfReports', label: 'IVF reports', path: '/ivf/reports', icon: IconDna2, permission: 'ivf.reports.view', step: 9, description: 'Pregnancy and success rates, embryology KPIs, cryo inventory and couples.' },
+    ],
+  },
   {
     key: 'reports',
     label: 'Reports',
@@ -252,6 +268,7 @@ export const MENU: MenuGroup[] = [
       { key: 'labParameters', label: 'Lab parameters', path: '/masters/lab-parameters', icon: IconFlask, permission: 'masters.labTests.view', step: 9, description: 'Observations with units, normal ranges by gender and age, short keys and formulas.' },
       { key: 'radTests', label: 'Radiology tests', path: '/masters/rad-tests', icon: IconScan, permission: 'masters.radTests.view', step: 9, description: 'Radiology details of each investigation: section (X-Ray, USG, CT, MRI), preparation, contrast and TAT.' },
       { key: 'surgeryPackages', label: 'Surgery packages', path: '/masters/surgery-packages', icon: IconScissors, permission: 'masters.surgeryPackages.view', step: 9, description: 'Eye surgeries and their usual charges head by head; the surgery estimate starts from these.' },
+      { key: 'ivfPackages', label: 'IVF packages', path: '/masters/ivf-packages', icon: IconPackage, permission: 'masters.ivfPackages.view', step: 9, description: 'IVF, ICSI, FET, IUI and donor packages with price and inclusions; prescribing one bills it.' },
       { key: 'radTemplates', label: 'Radiology templates', path: '/masters/rad-templates', icon: IconTemplate, permission: 'masters.radTests.view', step: 9, description: 'Ready reports with formatting for a test or a whole section, with the impression.' },
       { key: 'valueLists', label: 'Value lists', path: '/masters/value-lists', icon: IconList, permission: 'masters.valueLists.view', step: 4, description: 'Small lists such as titles, ID proof types, payment modes and discount reasons.' },
     ],

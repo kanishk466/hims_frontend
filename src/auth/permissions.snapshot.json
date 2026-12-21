@@ -168,6 +168,132 @@
     "action": "view"
   },
   {
+    "code": "ivf.consents.create",
+    "module": "ivf",
+    "screen": "consents",
+    "action": "create"
+  },
+  {
+    "code": "ivf.consents.print",
+    "module": "ivf",
+    "screen": "consents",
+    "action": "print"
+  },
+  {
+    "code": "ivf.consents.view",
+    "module": "ivf",
+    "screen": "consents",
+    "action": "view"
+  },
+  {
+    "code": "ivf.couples.create",
+    "module": "ivf",
+    "screen": "couples",
+    "action": "create"
+  },
+  {
+    "code": "ivf.couples.edit",
+    "module": "ivf",
+    "screen": "couples",
+    "action": "edit"
+  },
+  {
+    "code": "ivf.couples.print",
+    "module": "ivf",
+    "screen": "couples",
+    "action": "print"
+  },
+  {
+    "code": "ivf.couples.view",
+    "module": "ivf",
+    "screen": "couples",
+    "action": "view"
+  },
+  {
+    "code": "ivf.cryo.cancel",
+    "module": "ivf",
+    "screen": "cryo",
+    "action": "cancel"
+  },
+  {
+    "code": "ivf.cryo.edit",
+    "module": "ivf",
+    "screen": "cryo",
+    "action": "edit"
+  },
+  {
+    "code": "ivf.cryo.view",
+    "module": "ivf",
+    "screen": "cryo",
+    "action": "view"
+  },
+  {
+    "code": "ivf.cycles.cancel",
+    "module": "ivf",
+    "screen": "cycles",
+    "action": "cancel"
+  },
+  {
+    "code": "ivf.cycles.create",
+    "module": "ivf",
+    "screen": "cycles",
+    "action": "create"
+  },
+  {
+    "code": "ivf.cycles.edit",
+    "module": "ivf",
+    "screen": "cycles",
+    "action": "edit"
+  },
+  {
+    "code": "ivf.cycles.print",
+    "module": "ivf",
+    "screen": "cycles",
+    "action": "print"
+  },
+  {
+    "code": "ivf.cycles.view",
+    "module": "ivf",
+    "screen": "cycles",
+    "action": "view"
+  },
+  {
+    "code": "ivf.enrolment.create",
+    "module": "ivf",
+    "screen": "enrolment",
+    "action": "create"
+  },
+  {
+    "code": "ivf.enrolment.view",
+    "module": "ivf",
+    "screen": "enrolment",
+    "action": "view"
+  },
+  {
+    "code": "ivf.lab.edit",
+    "module": "ivf",
+    "screen": "lab",
+    "action": "edit"
+  },
+  {
+    "code": "ivf.lab.view",
+    "module": "ivf",
+    "screen": "lab",
+    "action": "view"
+  },
+  {
+    "code": "ivf.reports.print",
+    "module": "ivf",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "ivf.reports.view",
+    "module": "ivf",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
     "code": "lab.collection.create",
     "module": "lab",
     "screen": "collection",
@@ -357,6 +483,24 @@
     "code": "masters.formTemplates.view",
     "module": "masters",
     "screen": "formTemplates",
+    "action": "view"
+  },
+  {
+    "code": "masters.ivfPackages.create",
+    "module": "masters",
+    "screen": "ivfPackages",
+    "action": "create"
+  },
+  {
+    "code": "masters.ivfPackages.edit",
+    "module": "masters",
+    "screen": "ivfPackages",
+    "action": "edit"
+  },
+  {
+    "code": "masters.ivfPackages.view",
+    "module": "masters",
+    "screen": "ivfPackages",
     "action": "view"
   },
   {
