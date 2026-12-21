@@ -14,11 +14,14 @@ export const departmentInputSchema = z.object({
   queueColor: z.string().min(1),
   /** Casualty / emergency: its doctors take emergency registrations with E-tokens (OPD-14). */
   casualty: z.boolean().optional(),
+  /** 20-Dec: 'eye' = Ophthalmology: its paid patients go to the Eye worksheet. */
+  specialty: z.enum(['eye']).nullable().optional(),
 })
 export type DepartmentInput = z.infer<typeof departmentInputSchema>
 
-export interface Department extends Required<Omit<DepartmentInput, 'casualty'>> {
+export interface Department extends Required<Omit<DepartmentInput, 'casualty' | 'specialty'>> {
   casualty?: boolean
+  specialty?: 'eye' | null
   id: string
   clinicId: string
   sortOrder: number
@@ -317,9 +320,9 @@ export const DRUG_SCHEDULE_LABELS: Record<(typeof DRUG_SCHEDULES)[number], strin
   X: 'Schedule X',
 }
 
-export const ITEM_TYPES = ['medicine', 'consumable', 'general'] as const
+export const ITEM_TYPES = ['medicine', 'consumable', 'general', 'optical'] as const
 export type ItemType = (typeof ITEM_TYPES)[number]
-export const ITEM_TYPE_LABELS: Record<ItemType, string> = { medicine: 'Medicine', consumable: 'Consumable', general: 'General item' }
+export const ITEM_TYPE_LABELS: Record<ItemType, string> = { medicine: 'Medicine', consumable: 'Consumable', general: 'General item', optical: 'Optical item' }
 export const ITEM_GST_RATES = [0, 5, 12, 18, 28] as const
 export const ITEM_UNITS = ['Tablet', 'Capsule', 'Strip', 'Bottle', 'Vial', 'Ampoule', 'Tube', 'Sachet', 'Pair', 'Piece', 'Box', 'Pack', 'ml', 'Each'] as const
 

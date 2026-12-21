@@ -1,3 +1,6 @@
+import { EyeEstimatePrint, GlassRxPrint } from '@/features/eye/EyePrints'
+import { OpticalOrderPrint, OpticalReportPrint } from '@/features/optical/OpticalPrints'
+import { OptometryPage } from '@/features/eye/OptometryPage'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import type { Permission } from '@/auth/permissions'
 import { RequirePermission } from '@/auth/RequirePermission'
@@ -67,6 +70,7 @@ const detailRoutes: RouteObject[] = [
   guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />),
   guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
   guarded('/opd/workbench/:visitId', 'opd.workbench.view', <ConsultationPage />),
+  guarded('/eye/workup/:visitId', ['eye.optometry.view', 'eye.optometry.create'], <OptometryPage />),
   guarded('/opd/checkin', 'opd.checkin.view', <CheckInRedirect />),
   guarded('/lab/results/:visitId', 'lab.results.view', <ResultEntryPage />),
   guarded('/radiology/results/:id', 'radiology.results.view', <RadReportEntryPage />),
@@ -113,6 +117,10 @@ const printRoutes: RouteObject[] = [
   guarded('/print/note/:noteId', 'opd.billing.print', <NotePrint />),
   guarded('/print/form/:responseId', 'opd.forms.print', <FormPrintPage />),
   guarded('/print/rx/:visitId', 'opd.prescription.print', <RxPrint />),
+  guarded('/print/glass-rx/:visitId', ['eye.glassRx.print', 'eye.glassRx.view', 'optical.prescriptions.print', 'optical.orders.view'], <GlassRxPrint />),
+  guarded('/print/optical-order/:id', ['optical.orders.print', 'optical.orders.view'], <OpticalOrderPrint />),
+  guarded('/print/optical-report/:key', 'optical.reports.print', <OpticalReportPrint />),
+  guarded('/print/eye-estimate/:id', ['eye.estimates.print', 'eye.estimates.view'], <EyeEstimatePrint />),
   guarded('/print/day-end/:date', 'opd.dayEnd.print', <DayEndPrint />),
   guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),
   // Each report checks its own permission.

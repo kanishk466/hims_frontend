@@ -9,10 +9,11 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, formatDay, todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import type { StockTake } from '@/types/pharmacy'
-import { itemLabel } from './lib'
+import { itemLabel, useScopedStores } from './lib'
 import { ReasonModal } from './PurchaseRequestsPage'
 import { useCreateStockTake, useDecideStockTake, useStockTakes } from './queries'
-import { DateRange, ItemSearch, LocationSelect } from './shared'
+import { DateRange, ItemSearch, LocationSelect, StoreSelect } from './shared'
+import { useStoreScope } from './storeScope'
 
 type Line = { batchId: string; name: string; batchNo: string; expiry: string; systemQty: number; countedQty: number | null; costPaise: number }
 
@@ -21,11 +22,12 @@ type Line = { batchId: string; name: string; batchNo: string; expiry: string; sy
  * changes nothing; on approval each batch is set to what was counted.
  */
 export function StockTakePage() {
-  const canCount = useCan('pharmacy.stockTake.create')
-  const canApprove = useCan('pharmacy.stockTake.approve')
+  const scope = useStoreScope()
+  const canCount = useCan(scope.stockTakeCreate)
+  const canApprove = useCan(scope.stockTakeApprove)
   return (
     <Stack gap="lg">
-      <PageHeader title="Stock take" />
+      <PageHeader title={`${scope.titlePrefix}Stock take`} />
       <Tabs defaultValue={canCount ? 'count' : canApprove ? 'approve' : 'list'} keepMounted={false}>
         <Tabs.List>
           {canCount && <Tabs.Tab value="count">Stock take (count)</Tabs.Tab>}
@@ -47,6 +49,7 @@ export function StockTakePage() {
 }
 
 function Count() {
+  const scope = useStoreScope()
   const [storeId, setStoreId] = useState<string | null>(null)
   const [lines, setLines] = useState<Line[]>([])
   const [loading, setLoading] = useState(false)
@@ -83,14 +86,25 @@ function Count() {
       )}
       <Card withBorder radius="md">
         <Group align="flex-end">
-          <LocationSelect
-            label="Store or role counted"
-            value={storeId}
-            onChange={(v) => {
-              setStoreId(v)
-              setLines([])
-            }}
-          />
+          {scope.storeType ? (
+            <StoreSelect
+              label="Store counted"
+              value={storeId}
+              onChange={(v) => {
+                setStoreId(v)
+                setLines([])
+              }}
+            />
+          ) : (
+            <LocationSelect
+              label="Store or role counted"
+              value={storeId}
+              onChange={(v) => {
+                setStoreId(v)
+                setLines([])
+              }}
+            />
+          )}
           <ItemSearch w={380} disabled={!storeId} label="Add an item's batches" onPick={(d) => void addBatches(d.id, itemLabel(d))} />
           <Button variant="light" leftSection={<IconListCheck size={16} />} disabled={!storeId} loading={loading} onClick={() => void loadAll()}>
             Add every item in stock
@@ -182,7 +196,10 @@ function TakeList({ pending = false }: { pending?: boolean }) {
   const today = todayIST()
   const [range, setRange] = useState({ from: today.slice(0, 8) + '01', to: today })
   const [status, setStatus] = useState<string | null>(null)
-  const { data } = useStockTakes(pending ? { status: 'pending' } : { ...range, ...(status ? { status } : {}) })
+  const { data: all } = useStockTakes(pending ? { status: 'pending' } : { ...range, ...(status ? { status } : {}) })
+  const scope = useStoreScope()
+  const stores = useScopedStores()
+  const data = scope.storeType ? all?.filter((t) => stores?.some((s) => s.id === t.storeId)) : all
   const { data: session } = useSession()
   const decide = useDecideStockTake()
   const [open, setOpen] = useState<string | null>(null)

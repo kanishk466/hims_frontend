@@ -25,6 +25,7 @@ import { OrdersCard } from './OrdersCard'
 import { PatientSummary } from './PatientSummary'
 import { RxEditor } from './RxEditor'
 import { useSplitPanes } from '@/lib/useSplitPanes'
+import { EyeExamPanel } from '@/features/eye/EyeExamPanel'
 
 const AUTOSAVE_MS = 30_000
 
@@ -81,6 +82,9 @@ function ConsultationView({ c }: { c: Consultation }) {
   const { data: complaintList } = useValueList('complaint')
   const visitId = c.visit.id
   const waiting = ['checkedIn', 'billed', 'vitalsDone'].includes(c.visit.status)
+  // Eye (20-Dec): visits of an Ophthalmology department get the eye examination.
+  const canSeeEye = useCan('eye.exam.view')
+  const isEyeVisit = canSeeEye && c.visit.departmentSpecialty === 'eye'
 
   const set = <K extends keyof NoteContent>(k: K, v: NoteContent[K]) => {
     dirty.current = true
@@ -391,6 +395,8 @@ function ConsultationView({ c }: { c: Consultation }) {
               />
               <ExamSystemicPanel visitId={c.visit.id} vitals={c.vitals} />
             </Section>
+
+            {isEyeVisit && <EyeExamPanel visitId={c.visit.id} diagnosisHint={note.diagnoses.map((d) => `${d.name} (${d.code})`).join(', ')} />}
 
             <Section title="Diagnosis" id="section-diagnosis">
               <DiagnosisInput

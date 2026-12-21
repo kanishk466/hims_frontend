@@ -66,6 +66,102 @@
     "action": "view"
   },
   {
+    "code": "eye.counselling.create",
+    "module": "eye",
+    "screen": "counselling",
+    "action": "create"
+  },
+  {
+    "code": "eye.counselling.edit",
+    "module": "eye",
+    "screen": "counselling",
+    "action": "edit"
+  },
+  {
+    "code": "eye.counselling.view",
+    "module": "eye",
+    "screen": "counselling",
+    "action": "view"
+  },
+  {
+    "code": "eye.estimates.cancel",
+    "module": "eye",
+    "screen": "estimates",
+    "action": "cancel"
+  },
+  {
+    "code": "eye.estimates.create",
+    "module": "eye",
+    "screen": "estimates",
+    "action": "create"
+  },
+  {
+    "code": "eye.estimates.print",
+    "module": "eye",
+    "screen": "estimates",
+    "action": "print"
+  },
+  {
+    "code": "eye.estimates.view",
+    "module": "eye",
+    "screen": "estimates",
+    "action": "view"
+  },
+  {
+    "code": "eye.exam.create",
+    "module": "eye",
+    "screen": "exam",
+    "action": "create"
+  },
+  {
+    "code": "eye.exam.edit",
+    "module": "eye",
+    "screen": "exam",
+    "action": "edit"
+  },
+  {
+    "code": "eye.exam.view",
+    "module": "eye",
+    "screen": "exam",
+    "action": "view"
+  },
+  {
+    "code": "eye.glassRx.print",
+    "module": "eye",
+    "screen": "glassRx",
+    "action": "print"
+  },
+  {
+    "code": "eye.glassRx.view",
+    "module": "eye",
+    "screen": "glassRx",
+    "action": "view"
+  },
+  {
+    "code": "eye.optometry.create",
+    "module": "eye",
+    "screen": "optometry",
+    "action": "create"
+  },
+  {
+    "code": "eye.optometry.edit",
+    "module": "eye",
+    "screen": "optometry",
+    "action": "edit"
+  },
+  {
+    "code": "eye.optometry.view",
+    "module": "eye",
+    "screen": "optometry",
+    "action": "view"
+  },
+  {
+    "code": "eye.worksheet.view",
+    "module": "eye",
+    "screen": "worksheet",
+    "action": "view"
+  },
+  {
     "code": "home.dashboard.view",
     "module": "home",
     "screen": "dashboard",
@@ -429,6 +525,30 @@
     "code": "masters.suppliers.view",
     "module": "masters",
     "screen": "suppliers",
+    "action": "view"
+  },
+  {
+    "code": "masters.surgeryPackages.cancel",
+    "module": "masters",
+    "screen": "surgeryPackages",
+    "action": "cancel"
+  },
+  {
+    "code": "masters.surgeryPackages.create",
+    "module": "masters",
+    "screen": "surgeryPackages",
+    "action": "create"
+  },
+  {
+    "code": "masters.surgeryPackages.edit",
+    "module": "masters",
+    "screen": "surgeryPackages",
+    "action": "edit"
+  },
+  {
+    "code": "masters.surgeryPackages.view",
+    "module": "masters",
+    "screen": "surgeryPackages",
     "action": "view"
   },
   {
@@ -819,6 +939,126 @@
     "code": "opd.workbench.view",
     "module": "opd",
     "screen": "workbench",
+    "action": "view"
+  },
+  {
+    "code": "optical.orders.create",
+    "module": "optical",
+    "screen": "orders",
+    "action": "create"
+  },
+  {
+    "code": "optical.orders.edit",
+    "module": "optical",
+    "screen": "orders",
+    "action": "edit"
+  },
+  {
+    "code": "optical.orders.print",
+    "module": "optical",
+    "screen": "orders",
+    "action": "print"
+  },
+  {
+    "code": "optical.orders.view",
+    "module": "optical",
+    "screen": "orders",
+    "action": "view"
+  },
+  {
+    "code": "optical.prescriptions.edit",
+    "module": "optical",
+    "screen": "prescriptions",
+    "action": "edit"
+  },
+  {
+    "code": "optical.prescriptions.print",
+    "module": "optical",
+    "screen": "prescriptions",
+    "action": "print"
+  },
+  {
+    "code": "optical.prescriptions.view",
+    "module": "optical",
+    "screen": "prescriptions",
+    "action": "view"
+  },
+  {
+    "code": "optical.reports.print",
+    "module": "optical",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "optical.reports.view",
+    "module": "optical",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "optical.requisitions.approve",
+    "module": "optical",
+    "screen": "requisitions",
+    "action": "approve"
+  },
+  {
+    "code": "optical.requisitions.create",
+    "module": "optical",
+    "screen": "requisitions",
+    "action": "create"
+  },
+  {
+    "code": "optical.requisitions.view",
+    "module": "optical",
+    "screen": "requisitions",
+    "action": "view"
+  },
+  {
+    "code": "optical.returns.cancel",
+    "module": "optical",
+    "screen": "returns",
+    "action": "cancel"
+  },
+  {
+    "code": "optical.returns.create",
+    "module": "optical",
+    "screen": "returns",
+    "action": "create"
+  },
+  {
+    "code": "optical.returns.view",
+    "module": "optical",
+    "screen": "returns",
+    "action": "view"
+  },
+  {
+    "code": "optical.stock.edit",
+    "module": "optical",
+    "screen": "stock",
+    "action": "edit"
+  },
+  {
+    "code": "optical.stock.view",
+    "module": "optical",
+    "screen": "stock",
+    "action": "view"
+  },
+  {
+    "code": "optical.stockTake.approve",
+    "module": "optical",
+    "screen": "stockTake",
+    "action": "approve"
+  },
+  {
+    "code": "optical.stockTake.create",
+    "module": "optical",
+    "screen": "stockTake",
+    "action": "create"
+  },
+  {
+    "code": "optical.stockTake.view",
+    "module": "optical",
+    "screen": "stockTake",
     "action": "view"
   },
   {

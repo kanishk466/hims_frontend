@@ -6,8 +6,8 @@ type IsoDate = string
 
 /** Pharmacy (10-Dec). Shapes mirror the backend's src/pharmacy services. */
 
-export type StoreType = 'medical' | 'general'
-export const STORE_TYPE_LABELS: Record<StoreType, string> = { medical: 'Medical store', general: 'General store' }
+export type StoreType = 'medical' | 'general' | 'optical'
+export const STORE_TYPE_LABELS: Record<StoreType, string> = { medical: 'Medical store', general: 'General store', optical: 'Optical store' }
 
 export interface Store {
   id: string
@@ -70,6 +70,8 @@ export interface StockRow {
   code: string | null
   generic: string
   itemType: string
+  /** Optical (21-Dec): Frame, Lens, Sunglass… for optical items. */
+  form?: string
   unit: string
   rackName: string | null
   shelfName: string | null

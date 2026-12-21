@@ -588,7 +588,10 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
   const pay = useTakePayment()
   // P1 §5.1 — the balance an approved credit/debit note may already have moved.
   const due = bill.patientNetPaise + (bill.adjustmentPaise ?? 0) - bill.paidPaise
-  const [rows, setRows] = useState<{ mode: string; amountPaise: number; reference: string }[]>([{ mode: 'cash', amountPaise: due, reference: '' }])
+  // Optical (21-Dec): an optical order is paid as a deposit first (asked at booking), the rest at delivery.
+  const optical = bill.details?.pharmacy?.optical
+  const firstAmount = optical && bill.paidPaise === 0 && optical.depositPaise > 0 ? Math.min(optical.depositPaise, due) : due
+  const [rows, setRows] = useState<{ mode: string; amountPaise: number; reference: string }[]>([{ mode: 'cash', amountPaise: firstAmount, reference: '' }])
   const [tendered, setTendered] = useState<number | undefined>(undefined)
   const [result, setResult] = useState<PaymentResult | null>(null)
   const [keepReason, setKeepReason] = useState('')
@@ -604,10 +607,10 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
   useEffect(() => {
     if (!advance || advanceInitialized) return
     setAdvanceInitialized(true)
-    const use = Math.min(advance.advancePaise, due)
+    const use = Math.min(advance.advancePaise, firstAmount)
     if (use > 0) {
       setFromAdvance(use)
-      setRows((rs) => (rs.length === 1 && rs[0] ? [{ ...rs[0], amountPaise: Math.max(0, due - use) }] : rs))
+      setRows((rs) => (rs.length === 1 && rs[0] ? [{ ...rs[0], amountPaise: Math.max(0, firstAmount - use) }] : rs))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [advance, advanceInitialized])
@@ -623,7 +626,7 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         input: {
           lines: rows.filter((r) => r.amountPaise > 0).map((r) => ({ mode: r.mode, amountPaise: r.amountPaise, reference: r.reference || undefined })),
           ...(fromAdvance ? { useAdvancePaise: fromAdvance } : {}),
-          ...(remaining > 0 ? { keepOutstanding: { reason: keepReason } } : {}),
+          ...(remaining > 0 && !optical ? { keepOutstanding: { reason: keepReason } } : {}),
           ...(overrideOpen && supUsername && supPin ? { supervisorOverride: { username: supUsername, pin: supPin } } : {}),
         },
       },
@@ -737,7 +740,12 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
             Entered {formatINR(entered)}: {formatINR(entered - due)} more than the balance.
           </Text>
         )}
-        {remaining > 0 && entered > 0 && (
+        {optical && remaining > 0 && entered > 0 && (
+          <Alert color="blue" p="xs">
+            Optical order {optical.orderNo}: {formatINR(remaining)} is paid at delivery.
+          </Alert>
+        )}
+        {!optical && remaining > 0 && entered > 0 && (
           <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
             <Stack gap="xs">
               <TextInput
@@ -826,12 +834,12 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
             disabled={
               entered === 0 ||
               entered > due ||
-              (remaining > 0 && !keepReason.trim()) ||
+              (remaining > 0 && !optical && !keepReason.trim()) ||
               rows.some((r) => r.amountPaise > 0 && needsRef(r.mode) && !r.reference) ||
               (!!fromAdvance && fromAdvance > (advance?.advancePaise ?? 0))
             }
           >
-            {remaining > 0 ? `Collect ${formatINR(entered)}, keep ${formatINR(remaining)} outstanding` : `Confirm ${formatINR(due)} received`}
+            {remaining > 0 ? (optical ? `Collect deposit ${formatINR(entered)}` : `Collect ${formatINR(entered)}, keep ${formatINR(remaining)} outstanding`) : `Confirm ${formatINR(due)} received`}
           </Button>
         </Group>
       </Stack>

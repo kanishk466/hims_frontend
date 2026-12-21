@@ -7,11 +7,11 @@ import { useDrugs } from '@/features/masters/queries'
 import { formatDay } from '@/lib/dates'
 import type { Drug } from '@/types/masters'
 import { REQUISITION_STATUS_COLORS, REQUISITION_STATUS_LABELS, STOCK_STATUS_COLORS, STOCK_STATUS_LABELS, type RequisitionStatus, type StockStatus } from '@/types/pharmacy'
-import { itemLabel } from './lib'
-import { useLocations, useStores } from './queries'
+import { itemLabel, useScopedStores } from './lib'
+import { useLocations } from './queries'
 
 export function StoreSelect({ value, onChange, ...rest }: { value: string | null; onChange: (id: string | null) => void } & Omit<SelectProps, 'value' | 'onChange' | 'data'>) {
-  const { data: stores } = useStores()
+  const stores = useScopedStores()
   return <Select label="Store" data={(stores ?? []).map((s) => ({ value: s.id, label: s.name }))} value={value} onChange={onChange} allowDeselect={false} w={200} {...rest} />
 }
 

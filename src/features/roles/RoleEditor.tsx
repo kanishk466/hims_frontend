@@ -39,7 +39,7 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
   const initial = useMemo(() => new Set<Permission>(roleMenus(role.permissions)), [role.permissions])
   const [perms, setPerms] = useState<Set<Permission>>(() => new Set(initial))
   const [store, setStore] = useState(!!role.pharmacyStore)
-  const [storeType, setStoreType] = useState<'medical' | 'general'>(role.storeType ?? 'medical')
+  const [storeType, setStoreType] = useState<'medical' | 'general' | 'optical'>(role.storeType ?? 'medical')
   const [nameError, setNameError] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
 
@@ -114,13 +114,14 @@ export function RoleEditor({ role, onCopy, onDirtyChange }: Props) {
             {store && (
               <SegmentedControl
                 aria-label="Store type"
-                w={320}
+                w={420}
                 value={storeType}
-                onChange={(v) => setStoreType(v as 'medical' | 'general')}
+                onChange={(v) => setStoreType(v as 'medical' | 'general' | 'optical')}
                 disabled={!canEdit || !role.active}
                 data={[
                   { value: 'medical', label: 'Medical store' },
                   { value: 'general', label: 'General store' },
+                  { value: 'optical', label: 'Optical store' },
                 ]}
               />
             )}

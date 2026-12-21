@@ -36,7 +36,7 @@ function StoreTypeAndStore({ type, onType, storeId, onStore }: { type: StoreType
           onType(v as StoreType)
           onStore(null)
         }}
-        data={(['medical', 'general'] as const).map((t) => ({ value: t, label: STORE_TYPE_LABELS[t] }))}
+        data={(['medical', 'general', 'optical'] as const).map((t) => ({ value: t, label: STORE_TYPE_LABELS[t] }))}
       />
       <Select
         label="Store"
@@ -249,6 +249,7 @@ function ApprovalList({ level }: { level: 'hod' | 'final' }) {
               { value: 'all', label: 'All' },
               { value: 'medical', label: 'Medical store' },
               { value: 'general', label: 'General store' },
+              { value: 'optical', label: 'Optical store' },
             ]}
           />
           <Button size="xs" color="red" variant="light" leftSection={<IconX size={14} />} disabled={!ids.length} onClick={() => setRejecting(true)}>

@@ -88,6 +88,7 @@ export const FEATURE_PREFIXES: Record<string, string[]> = {
   pharmacy: ['pharmacy.', 'masters.drugs.', 'masters.suppliers.', 'masters.manufacturers.'],
   lab: ['lab.', 'masters.labTests.'],
   radiology: ['radiology.', 'masters.radTests.'],
+  eye: ['eye.', 'masters.surgeryPackages.', 'optical.'],
   advancedReports: [
     'reports.mdDashboard.',
     'reports.doctorRevenue.',

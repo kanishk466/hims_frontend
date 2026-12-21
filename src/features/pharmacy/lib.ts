@@ -7,6 +7,7 @@ import type { BillView } from '@/types/opd'
 import type { PharmacyReportQuery, PharmacyReportResult } from '@/types/pharmacy'
 import { todayIST } from '@/lib/dates'
 import { useStores } from './queries'
+import { useStoreScope } from './storeScope'
 
 /** Helpers shared by the pharmacy screens (kept apart from components for fast refresh). */
 
@@ -17,23 +18,34 @@ export const poPrintPath = (id: string) => `/print/purchase-order/${id}`
 export const itemLabel = (d: Pick<Drug, 'brand' | 'strength'>) => `${d.brand}${d.strength ? ` ${d.strength}` : ''}`
 
 const STORE_KEY = 'hims.pharmacy.store'
-const remembered = () => {
+const remembered = (key: string) => {
   try {
-    return localStorage.getItem(STORE_KEY)
+    return localStorage.getItem(key)
   } catch {
     return null
   }
 }
 
+/** The stores this screen offers (Optical, 21-Dec: only optical stores on the optical screens). */
+export function useScopedStores() {
+  const { data } = useStores()
+  const { storeType } = useStoreScope()
+  // The pharmacy screens list optical stores last, so the pharmacy's own store is the default.
+  return storeType ? data?.filter((s) => s.storeType === storeType) : data && [...data.filter((s) => s.storeType !== 'optical'), ...data.filter((s) => s.storeType === 'optical')]
+}
+
 /** The counter's store: the one used last on this computer, else the first. */
 export function useStoreChoice(): [string | null, (id: string | null) => void] {
-  const { data: stores } = useStores()
-  const [chosen, setChosen] = useState<string | null>(remembered)
+  const stores = useScopedStores()
+  // Optical (21-Dec): the optical screens remember their own store.
+  const { storeType } = useStoreScope()
+  const key = storeType ? `${STORE_KEY}.${storeType}` : STORE_KEY
+  const [chosen, setChosen] = useState<string | null>(() => remembered(key))
   const storeId = stores?.some((s) => s.id === chosen) ? chosen : (stores?.[0]?.id ?? null)
   const choose = (id: string | null) => {
     setChosen(id)
     try {
-      if (id) localStorage.setItem(STORE_KEY, id)
+      if (id) localStorage.setItem(key, id)
     } catch {
       /* private mode */
     }

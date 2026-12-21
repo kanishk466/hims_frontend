@@ -23,6 +23,9 @@ const PERSONA_COLOR: Record<DemoPersona, string> = {
   pathologist: 'grape',
   radiographer: 'indigo',
   radiologist: 'blue',
+  optometrist: 'cyan',
+  counsellor: 'orange',
+  optician: 'lime',
 }
 
 export function DemoLoginPage() {

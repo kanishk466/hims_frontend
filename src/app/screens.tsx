@@ -1,3 +1,12 @@
+import { CounsellingPage } from '@/features/eye/CounsellingPage'
+import { OpticalBookingPage } from '@/features/optical/OpticalBookingPage'
+import { OpticalOrdersPage } from '@/features/optical/OpticalOrdersPage'
+import { OpticalPrescriptionsPage } from '@/features/optical/OpticalPrescriptionsPage'
+import { OpticalReportsPage } from '@/features/optical/OpticalReportsPage'
+import { OpticalReturnsPage } from '@/features/optical/OpticalReturnsPage'
+import { OpticalRequisitionsPage, OpticalStockPage, OpticalStockTakePage } from '@/features/optical/OpticalStockPages'
+import { EyeWorksheetPage } from '@/features/eye/EyeWorksheetPage'
+import { SurgeryPackagesPage } from '@/features/eye/SurgeryPackagesPage'
 import type { ReactNode } from 'react'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -119,6 +128,17 @@ export const SCREENS: Record<string, ReactNode> = {
   labCulture: <CultureBenchPage />,
   microMaster: <MicroMasterPage />,
   radAcceptance: <AcceptancePage />,
+  eyeWorksheet: <EyeWorksheetPage />,
+  eyeCounselling: <CounsellingPage />,
+  opticalBooking: <OpticalBookingPage />,
+  opticalOrders: <OpticalOrdersPage />,
+  opticalReturns: <OpticalReturnsPage />,
+  opticalRx: <OpticalPrescriptionsPage />,
+  opticalStock: <OpticalStockPage />,
+  opticalStockTake: <OpticalStockTakePage />,
+  opticalRequisitions: <OpticalRequisitionsPage />,
+  opticalReports: <OpticalReportsPage />,
+  surgeryPackages: <SurgeryPackagesPage />,
   radResults: <RadResultsPage />,
   radDispatch: <RadDispatchPage />,
   radReports: <RadReportsPage />,

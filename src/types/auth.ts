@@ -28,10 +28,10 @@ export interface Role {
   /** Runs a pharmacy store (role-wise stores, 12-Dec). */
   pharmacyStore?: boolean
   /** Main Drug Store (13-Dec): Medical or General store. */
-  storeType?: 'medical' | 'general'
+  storeType?: 'medical' | 'general' | 'optical'
 }
 
-export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist' | 'labTechnician' | 'pathologist' | 'radiographer' | 'radiologist'
+export type DemoPersona = 'superAdmin' | 'admin' | 'frontOffice' | 'cashier' | 'nurse' | 'doctor' | 'accounts' | 'md' | 'pharmacist' | 'labTechnician' | 'pathologist' | 'radiographer' | 'radiologist' | 'optometrist' | 'counsellor' | 'optician'
 
 export const USER_STATUSES = ['invited', 'active', 'inactive'] as const
 export type UserStatus = (typeof USER_STATUSES)[number]
@@ -342,7 +342,7 @@ export const roleInputSchema = z.object({
   permissions: z.array(z.string()),
   /** Runs a pharmacy store (role-wise stores, 12-Dec). */
   pharmacyStore: z.boolean().optional(),
-  storeType: z.enum(['medical', 'general']).optional(),
+  storeType: z.enum(['medical', 'general', 'optical']).optional(),
 })
 export type RoleInput = z.input<typeof roleInputSchema>
 
@@ -359,6 +359,6 @@ export interface RoleDetail {
   permissions: Permission[]
   /** Runs a pharmacy store: stock sits with it and requisitions are sent to it (12-Dec). */
   pharmacyStore?: boolean
-  storeType?: 'medical' | 'general'
+  storeType?: 'medical' | 'general' | 'optical'
   users: { id: string; name: string; status: UserStatus }[]
 }

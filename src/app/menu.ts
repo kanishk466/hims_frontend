@@ -1,4 +1,11 @@
 import {
+  IconEye,
+  IconEyeglass,
+  IconTruckDelivery,
+  IconFileCertificate,
+  IconClipboardData,
+  IconMessageCircle2,
+  IconScissors,
   IconBuildingFactory2,
   IconChecklist,
   IconFileInvoice,
@@ -170,6 +177,30 @@ export const MENU: MenuGroup[] = [
       { key: 'radReports', label: 'Radiology reports', path: '/radiology/reports', icon: IconFileDescription, permission: 'radiology.reports.view', step: 9, description: 'Test count, doctor-wise approved, study status, TAT and rejected studies.' },
     ],
   },
+  // Eye (20-Dec): worksheet → optometrist → doctor's eye exam → counselling → estimate.
+  {
+    key: 'eye',
+    label: 'Eye',
+    items: [
+      { key: 'eyeWorksheet', label: 'Eye worksheet', path: '/eye/worksheet', icon: IconEye, permission: 'eye.worksheet.view', step: 9, description: 'Paid eye patients with optometrist, doctor, glasses and surgery status; open the workup or the consultation.' },
+      { key: 'eyeCounselling', label: 'Surgery counselling', path: '/eye/counselling', icon: IconMessageCircle2, permission: 'eye.counselling.view', step: 9, description: 'Explain advised eye surgery, record lens choice, consent and decision, and give the estimate.' },
+    ],
+  },
+  // Optical store (21-Dec): booking → deposit at the cashier → tracking → delivery; returns; stock.
+  {
+    key: 'optical',
+    label: 'Optical',
+    items: [
+      { key: 'opticalBooking', label: 'Optical booking', path: '/optical/booking', icon: IconEyeglass, permission: 'optical.orders.create', step: 9, description: 'Book glasses or sunglasses from the patient’s glass prescription: frame, lenses, deposit.' },
+      { key: 'opticalOrders', label: 'Order tracking', path: '/optical/orders', icon: IconTruckDelivery, permission: 'optical.orders.view', step: 9, description: 'Each order from confirmed to delivered: store, lab, quality, fitting, ready, free items, delivery.' },
+      { key: 'opticalReturns', label: 'Return & reverse', path: '/optical/returns', icon: IconArrowBackUp, permission: 'optical.returns.view', anyOf: ['optical.returns.create', 'optical.returns.cancel'], step: 9, description: 'Take back delivered items with a refund, or reverse an order that is not delivered.' },
+      { key: 'opticalRx', label: 'Glass Rx reprint', path: '/optical/prescriptions', icon: IconFileCertificate, permission: 'optical.prescriptions.view', step: 9, description: 'Reprint spectacle prescriptions; a change made here is saved as a new version under your name.' },
+      { key: 'opticalStock', label: 'Optical stock & tools', path: '/optical/stock', icon: IconBuildingWarehouse, permission: 'optical.stock.view', step: 9, description: 'Optical stock, selling and unit price changes, adjustments and expiry corrections.' },
+      { key: 'opticalStockTake', label: 'Optical stock take', path: '/optical/stock-take', icon: IconChecklist, permission: 'optical.stockTake.view', anyOf: ['optical.stockTake.create', 'optical.stockTake.approve'], step: 9, description: 'Count the optical store; stock changes when the count is approved.' },
+      { key: 'opticalRequisitions', label: 'Internal requisition', path: '/optical/requisitions', icon: IconClipboardList, permission: 'optical.requisitions.view', anyOf: ['optical.requisitions.create', 'optical.requisitions.approve'], step: 9, description: 'Ask the main store for frames, lenses and accessories; approve; follow the status to issue.' },
+      { key: 'opticalReports', label: 'Optical reports', path: '/optical/reports', icon: IconClipboardData, permission: 'optical.reports.view', step: 9, description: 'Stock, bin card, issues, adjustments, refraction, CBM margin, order tracking, recommended patients.' },
+    ],
+  },
   {
     key: 'reports',
     label: 'Reports',
@@ -220,6 +251,7 @@ export const MENU: MenuGroup[] = [
       { key: 'microMaster', label: 'Microbiology master', path: '/masters/micro', icon: IconVirus, permission: 'masters.labTests.view', step: 9, description: 'Organisms, antibiotics and antibiotic groups, and which antibiotics are tested against each organism.' },
       { key: 'labParameters', label: 'Lab parameters', path: '/masters/lab-parameters', icon: IconFlask, permission: 'masters.labTests.view', step: 9, description: 'Observations with units, normal ranges by gender and age, short keys and formulas.' },
       { key: 'radTests', label: 'Radiology tests', path: '/masters/rad-tests', icon: IconScan, permission: 'masters.radTests.view', step: 9, description: 'Radiology details of each investigation: section (X-Ray, USG, CT, MRI), preparation, contrast and TAT.' },
+      { key: 'surgeryPackages', label: 'Surgery packages', path: '/masters/surgery-packages', icon: IconScissors, permission: 'masters.surgeryPackages.view', step: 9, description: 'Eye surgeries and their usual charges head by head; the surgery estimate starts from these.' },
       { key: 'radTemplates', label: 'Radiology templates', path: '/masters/rad-templates', icon: IconTemplate, permission: 'masters.radTests.view', step: 9, description: 'Ready reports with formatting for a test or a whole section, with the impression.' },
       { key: 'valueLists', label: 'Value lists', path: '/masters/value-lists', icon: IconList, permission: 'masters.valueLists.view', step: 4, description: 'Small lists such as titles, ID proof types, payment modes and discount reasons.' },
     ],

@@ -376,6 +376,8 @@ export interface VisitRow extends Visit {
   patient: PatientBrief
   doctorName: string
   departmentName: string
+  /** 20-Dec: 'eye' for an Ophthalmology department (absent from older servers). */
+  departmentSpecialty?: string | null
   room?: string
   visitTypeLabel: string
   payerName: string
@@ -636,6 +638,8 @@ export interface PharmacyBillDetails {
   prescriptionNoteId?: string
   prescribedBy?: string
   dispenserName: string
+  /** Optical (21-Dec): the optical order this bill is for, and the deposit asked at booking. */
+  optical?: { orderId: string; orderNo: string; depositPaise: number }
 }
 
 export interface DiscountRequest {

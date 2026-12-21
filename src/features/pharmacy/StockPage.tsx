@@ -12,11 +12,13 @@ import { formatINR } from '@/lib/money'
 import type { BatchRow, StockRow } from '@/types/pharmacy'
 import { useAdjustStock, useChangeBatchPrice, useItemBatches, useRenewExpiry, useReorder, useSetLevels, useStock } from './queries'
 import { useStoreChoice } from './lib'
+import { useStoreScope } from './storeScope'
 import { ExpiryText, StockStatusBadge, StoreSelect } from './shared'
 import { StoreSetupNotes } from './StoreSetupNotes'
 
 /** Stock & tools (10-Dec): what is on the shelf, and the tools that correct it. */
 export function StockPage() {
+  const scope = useStoreScope()
   const [storeId, setStoreId] = useStoreChoice()
   const [q, setQ] = useState('')
   const [debounced] = useDebouncedValue(q, 200)
@@ -34,7 +36,7 @@ export function StockPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Stock & tools"
+        title={`${scope.titlePrefix}Stock & tools`}
         actions={
           <Group align="flex-end">
             <StoreSelect value={storeId} onChange={setStoreId} />
@@ -44,7 +46,7 @@ export function StockPage() {
           </Group>
         }
       />
-      <StoreSetupNotes />
+      {!scope.storeType && <StoreSetupNotes />}
       <Card withBorder radius="md" p={0}>
         <Group p="sm" justify="space-between">
           <Group>
@@ -65,7 +67,7 @@ export function StockPage() {
             <Text size="sm" c="dimmed">
               {rows.length} items · {formatINR(value)} at cost
             </Text>
-            <Can permission="pharmacy.stock.edit">
+            <Can permission={scope.stockEdit}>
               <Button size="xs" variant="light" leftSection={<IconAdjustments size={16} />} disabled={!picked.length} onClick={() => setLevelsOpen(true)}>
                 Set levels ({picked.length})
               </Button>
@@ -264,6 +266,7 @@ function ReorderModal({ storeId, onClose }: { storeId: string | null; onClose: (
 }
 
 function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
+  const scope = useStoreScope()
   const { data } = useItemBatches(storeId, item.itemId)
   const [renew, setRenew] = useState<BatchRow | null>(null)
   const [price, setPrice] = useState<BatchRow | null>(null)
@@ -302,7 +305,7 @@ function BatchesPanel({ storeId, item }: { storeId: string; item: StockRow }) {
               <Table.Td ta="right">{formatINR(b.costPaise)}</Table.Td>
               <Table.Td ta="right">{formatINR(b.mrpPaise)}</Table.Td>
               <Table.Td>
-                <Can permission="pharmacy.stock.edit">
+                <Can permission={scope.stockEdit}>
                   <Group gap={4} wrap="nowrap" justify="flex-end">
                     <ActionIcon variant="subtle" aria-label={`Change expiry of ${b.batchNo}`} title="Change expiry" onClick={() => setRenew(b)}>
                       <IconCalendarRepeat size={16} />

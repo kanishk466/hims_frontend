@@ -14,7 +14,7 @@ export function DepartmentFormModal({ opened, onClose, department }: { opened: b
   const { register, control, handleSubmit, reset, setError, formState } = useForm<DepartmentInput>({ resolver: zodResolverFor(departmentInputSchema) })
 
   useEffect(() => {
-    if (opened) reset(department ? toFormValues<DepartmentInput>({ name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty }, ['code']) : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false })
+    if (opened) reset(department ? toFormValues<DepartmentInput>({ name: department.name, code: department.code, type: department.type, queueColor: department.queueColor, casualty: !!department.casualty, specialty: department.specialty ?? null }, ['code']) : { name: '', code: undefined, type: 'clinical', queueColor: 'teal', casualty: false, specialty: null })
   }, [opened, department, reset])
 
   const onSubmit = handleSubmit((input) =>
@@ -64,6 +64,18 @@ export function DepartmentFormModal({ opened, onClose, department }: { opened: b
             label="Casualty / emergency department"
             description="Its doctors receive emergency registrations, with E-tokens (E1, E2…) ahead of everyone"
             {...register('casualty')}
+          />
+          <Controller
+            control={control}
+            name="specialty"
+            render={({ field }) => (
+              <Checkbox
+                label="Ophthalmology (eye) department"
+                description="Its patients go to the Eye worksheet: optometrist workup, eye exam, glass Rx and surgery counselling"
+                checked={field.value === 'eye'}
+                onChange={(e) => field.onChange(e.currentTarget.checked ? 'eye' : null)}
+              />
+            )}
           />
           <Controller
             control={control}

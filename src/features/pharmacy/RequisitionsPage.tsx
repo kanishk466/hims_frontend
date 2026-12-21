@@ -2,32 +2,39 @@ import { ActionIcon, Alert, Badge, Button, Card, Group, Modal, NumberInput, Segm
 import { IconCheck, IconTrash, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Can } from '@/auth/Can'
+import { useSession } from '@/auth/queries'
 import { useCan } from '@/auth/useCan'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, todayIST } from '@/lib/dates'
 import type { Requisition } from '@/types/pharmacy'
 import { NewDeptReturn, ReturnRequestList } from './DeptIssuePage'
-import { useCancelRequisition, useCreateRequisition, useDecideRequisition, useRequisitions } from './queries'
-import { itemLabel, useStoreChoice } from './lib'
+import { useCancelRequisition, useCreateRequisition, useDecideRequisition, useRequisitions, useStores } from './queries'
+import { useStoreScope } from './storeScope'
+import { itemLabel, useScopedStores, useStoreChoice } from './lib'
 import { useDefaultRequestingRole } from './lib'
 import { DateRange, ItemSearch, MyRoleSelect, RequisitionStatusBadge, StoreSelect } from './shared'
 
 /** Requisitions (10-Dec; role-wise 12-Dec): a role asks a pharmacy store for items; an approver passes it. */
 export function RequisitionsPage() {
+  const scope = useStoreScope()
+  // Optical (21-Dec): the optical menu's "Internal requisition" asks the main store, returns stay with the pharmacy.
+  const optical = !!scope.storeType
   return (
     <Stack gap="lg">
-      <PageHeader title="Requisitions" />
+      <PageHeader title={optical ? 'Optical internal requisition' : 'Requisitions'} />
       <Tabs defaultValue="list" keepMounted={false}>
         <Tabs.List>
-          <Tabs.Tab value="list">Requisitions</Tabs.Tab>
-          <Can permission="pharmacy.requisitions.create">
-            <Tabs.Tab value="new">New requisition</Tabs.Tab>
-            <Tabs.Tab value="return">Return to pharmacy</Tabs.Tab>
+          <Tabs.Tab value="list">{optical ? 'Requisition status' : 'Requisitions'}</Tabs.Tab>
+          <Can permission={scope.requisitionCreate}>
+            <Tabs.Tab value="new">{optical ? 'Create requisition' : 'New requisition'}</Tabs.Tab>
+            {!optical && <Tabs.Tab value="return">Return to pharmacy</Tabs.Tab>}
           </Can>
-          <Can permission="pharmacy.returnRequests.create">
-            <Tabs.Tab value="returnRequest">Return requisition</Tabs.Tab>
-          </Can>
+          {!optical && (
+            <Can permission="pharmacy.returnRequests.create">
+              <Tabs.Tab value="returnRequest">Return requisition</Tabs.Tab>
+            </Can>
+          )}
         </Tabs.List>
         <Tabs.Panel value="returnRequest" pt="md">
           <Stack>
@@ -50,10 +57,19 @@ export function RequisitionsPage() {
 }
 
 function NewRequisition() {
-  const [storeId, setStoreId] = useStoreChoice()
+  const scope = useStoreScope()
+  const { data: allStores } = useStores()
+  const { data: session } = useSession()
+  const [choice, setChoice] = useStoreChoice()
   const defaultRole = useDefaultRequestingRole()
+  // Optical: the optical store (one of the user's roles) asks a store that is not optical.
+  const opticalRoles = scope.storeType ? (session?.roles ?? []).filter((r) => allStores?.some((s) => s.id === r.id && s.storeType === scope.storeType)) : null
+  const sources = scope.storeType ? (allStores ?? []).filter((s) => s.storeType !== scope.storeType) : null
+  const [sourcePick, setSourcePick] = useState<string | null>(null)
+  const storeId = sources ? (sourcePick ?? sources[0]?.id ?? null) : choice
+  const setStoreId = sources ? setSourcePick : setChoice
   const [picked, setDepartmentId] = useState<string | null>(null)
-  const departmentId = picked ?? defaultRole
+  const departmentId = picked ?? (opticalRoles ? (opticalRoles.find((r) => r.id === defaultRole)?.id ?? opticalRoles[0]?.id ?? null) : defaultRole)
   const [priority, setPriority] = useState<'normal' | 'urgent'>('normal')
   const [narration, setNarration] = useState('')
   const [lines, setLines] = useState<{ itemId: string; name: string; unit: string; qty: number; remarks: string }[]>([])
@@ -70,8 +86,24 @@ function NewRequisition() {
       <Card withBorder radius="md">
         <Stack>
           <Group align="flex-end">
-            <MyRoleSelect withAsterisk value={departmentId} onChange={setDepartmentId} />
-            <StoreSelect label="From store" value={storeId} onChange={setStoreId} />
+            {opticalRoles ? (
+              <Select
+                label="Requesting store"
+                withAsterisk
+                data={opticalRoles.map((r) => ({ value: r.id, label: r.name }))}
+                value={departmentId}
+                onChange={setDepartmentId}
+                allowDeselect={false}
+                w={240}
+              />
+            ) : (
+              <MyRoleSelect withAsterisk value={departmentId} onChange={setDepartmentId} />
+            )}
+            {sources ? (
+              <Select label="From store" data={sources.map((s) => ({ value: s.id, label: s.name }))} value={storeId} onChange={setStoreId} allowDeselect={false} w={220} />
+            ) : (
+              <StoreSelect label="From store" value={storeId} onChange={setStoreId} />
+            )}
             <SegmentedControl
               value={priority}
               onChange={(v) => setPriority(v as 'normal' | 'urgent')}
@@ -251,9 +283,12 @@ function RequisitionList() {
   const today = todayIST()
   const [range, setRange] = useState({ from: today.slice(0, 8) + '01', to: today })
   const [status, setStatus] = useState<string | null>(null)
-  const { data } = useRequisitions({ ...range, status: status ?? undefined })
-  const canApprove = useCan('pharmacy.requisitions.approve')
-  const canCreate = useCan('pharmacy.requisitions.create')
+  const { data: all } = useRequisitions({ ...range, status: status ?? undefined })
+  const scope = useStoreScope()
+  const optical = useScopedStores()
+  const data = scope.storeType ? all?.filter((r) => optical?.some((s) => s.id === r.departmentId)) : all
+  const canApprove = useCan(scope.requisitionApprove)
+  const canCreate = useCan(scope.requisitionCreate)
   const [deciding, setDeciding] = useState<Requisition | null>(null)
   const cancel = useCancelRequisition()
   return (

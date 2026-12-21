@@ -236,7 +236,7 @@ function TestCard({ r }: { r: LabRequestDetail }) {
                 <Table.Th>Parameter</Table.Th>
                 <Table.Th>Machine</Table.Th>
                 <Table.Th w={200}>Result</Table.Th>
-                <Table.Th>Flag</Table.Th>
+                <Table.Th miw={92}>Flag</Table.Th>
                 <Table.Th>Unit</Table.Th>
                 <Table.Th>Normal range</Table.Th>
                 <Table.Th>Previous (last 3)</Table.Th>

@@ -8,8 +8,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { exportReport } from '@/features/reports/excel'
 import { ReportBody } from '@/features/reports/ReportViewPage'
 import { showApiError } from '@/lib/apiErrors'
-import { usePharmacyReport, usePharmacyReports, useStores } from './queries'
-import { asReport, itemLabel, queryFromParams } from './lib'
+import { usePharmacyReport, usePharmacyReports } from './queries'
+import { asReport, itemLabel, queryFromParams, useScopedStores } from './lib'
 import { DateRange, ItemSearch, LocationSelect, StoreSelect } from './shared'
 
 /** Pharmacy reports (10-Dec). Filters live in the URL so a report can be bookmarked or printed. */
@@ -18,7 +18,7 @@ export function PharmacyReportsPage() {
   const [params, setParams] = useSearchParams()
   const key = params.get('report')
   const info = reports?.find((r) => r.key === key)
-  const { data: stores } = useStores()
+  const stores = useScopedStores()
   const parsed = queryFromParams(params)
   // A per-store report (stock, bin card, expiry…) starts on the first store, never "all stores" mixed.
   const q = info?.needs?.includes('store') && !parsed.storeId && stores?.[0] ? { ...parsed, storeId: stores[0].id } : parsed

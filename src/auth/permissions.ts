@@ -108,6 +108,35 @@ export const PERMISSION_CATALOGUE = [
       { key: 'reports', label: 'Radiology MIS reports', actions: ['view', 'print'] },
     ],
   },
+  // Eye (20-Dec).
+  {
+    module: 'eye',
+    label: 'Eye',
+    platformOnly: false,
+    screens: [
+      { key: 'worksheet', label: 'Eye worksheet', actions: ['view'] },
+      { key: 'optometry', label: 'Optometrist workup', actions: ['view', 'create', 'edit'] },
+      { key: 'exam', label: 'Eye examination, glass Rx and surgery advice (doctor)', actions: ['view', 'create', 'edit'] },
+      { key: 'glassRx', label: 'Spectacle prescription', actions: ['view', 'print'] },
+      { key: 'counselling', label: 'Surgery counselling', actions: ['view', 'create', 'edit'] },
+      { key: 'estimates', label: 'Surgery estimates', actions: ['view', 'create', 'cancel', 'print'] },
+    ],
+  },
+  // Optical store (21-Dec).
+  {
+    module: 'optical',
+    label: 'Optical store',
+    platformOnly: false,
+    screens: [
+      { key: 'orders', label: 'Optical orders (booking, tracking, delivery)', actions: ['view', 'create', 'edit', 'print'] },
+      { key: 'returns', label: 'Optical return (create) and order reverse (cancel)', actions: ['view', 'create', 'cancel'] },
+      { key: 'prescriptions', label: 'Glass prescription reprint and changes', actions: ['view', 'edit', 'print'] },
+      { key: 'stock', label: 'Optical stock, prices and adjustments', actions: ['view', 'edit'] },
+      { key: 'stockTake', label: 'Optical stock take', actions: ['view', 'create', 'approve'] },
+      { key: 'reports', label: 'Optical reports', actions: ['view', 'print'] },
+      { key: 'requisitions', label: 'Optical internal requisition (to the main store)', actions: ['view', 'create', 'approve'] },
+    ],
+  },
   {
     module: 'reports',
     label: 'Reports',
@@ -149,6 +178,7 @@ export const PERMISSION_CATALOGUE = [
       { key: 'beds', label: 'Room master (wards, rooms, beds)', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'labTests', label: 'Lab tests and parameters', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'radTests', label: 'Radiology tests and templates', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'surgeryPackages', label: 'Surgery packages', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'valueLists', label: 'Value lists', actions: ['view', 'create', 'edit', 'cancel'] },
       { key: 'formTemplates', label: 'Form templates', actions: ['view', 'edit'] },
     ],
