@@ -1,4 +1,11 @@
 import { EyeEstimatePrint, GlassRxPrint } from '@/features/eye/EyePrints'
+import { IpdPatientPage } from '@/features/ipd/IpdPatientPage'
+import { IpdAdmissionPrint, IpdBillPrint, IpdDischargePrint, IpdReportPrint } from '@/features/ipd/IpdPrints'
+import { OtCasePage } from '@/features/ot/OtCasePage'
+import { OtNotePrint, OtReportPrint } from '@/features/ot/OtPrints'
+import { CombinedBillPrint } from '@/features/hospital/CombinedBillPrint'
+import { RoomBookingSlip, VisitPassPrint } from '@/features/hospital/IpdDeskPages'
+import { CorpsePage } from '@/features/hospital/MortuaryPages'
 import { IvfCouplePage } from '@/features/ivf/IvfCouplePage'
 import { IvfCyclePage } from '@/features/ivf/IvfCyclePage'
 import { IvfConsentPrint, IvfCyclePrint, IvfReportPrint } from '@/features/ivf/IvfPrints'
@@ -71,6 +78,24 @@ const menuRoute = (fullScreen: boolean) =>
 /** Screens reached from inside a menu screen (detail pages). */
 const detailRoutes: RouteObject[] = [
   guarded('/opd/patients/:id', 'opd.registration.view', <PatientDetailPage />),
+  guarded(
+    '/ipd/patients/:id',
+    [
+      'ipd.patients.view',
+      'ipd.admission.view',
+      'ipd.nursing.view',
+      'ipd.doctorNotes.view',
+      'ipd.billing.view',
+      'ipd.medication.view',
+      'ipd.discharge.view',
+      'ipd.occupancy.view',
+      'ot.patients.view',
+      'ot.booking.view',
+    ],
+    <IpdPatientPage />,
+  ),
+  guarded('/mortuary/:id', ['mortuary.corpses.view', 'mortuary.charges.view'], <CorpsePage />),
+  guarded('/ot/cases/:id', ['ot.patients.view', 'ot.flowsheet.view', 'ot.anaesthesia.view', 'ot.notes.view'], <OtCasePage />),
   guarded('/ivf/couples/:id', ['ivf.couples.view', 'ivf.cycles.view', 'ivf.enrolment.view', 'ivf.consents.view'], <IvfCouplePage />),
   guarded('/ivf/cycles/:id', ['ivf.cycles.view', 'ivf.lab.view'], <IvfCyclePage />),
   guarded('/opd/patients/:id/account', 'opd.settlement.view', <AccountPage />),
@@ -128,6 +153,15 @@ const printRoutes: RouteObject[] = [
   guarded('/print/ivf-consent/:coupleId/:key', ['ivf.consents.print', 'ivf.consents.view'], <IvfConsentPrint />),
   guarded('/print/ivf-cycle/:id', ['ivf.cycles.print', 'ivf.cycles.view', 'ivf.lab.view'], <IvfCyclePrint />),
   guarded('/print/ivf-report/:key', 'ivf.reports.print', <IvfReportPrint />),
+  guarded('/print/ipd-admission/:id', ['ipd.patients.print', 'ipd.admission.view'], <IpdAdmissionPrint />),
+  guarded('/print/ipd-bill/:id', ['ipd.patients.print', 'ipd.billing.view'], <IpdBillPrint />),
+  guarded('/print/ipd-discharge/:id', ['ipd.discharge.print', 'ipd.patients.print'], <IpdDischargePrint />),
+  guarded('/print/room-booking/:id', ['ipd.roomBooking.view', 'ipd.roomBooking.create'], <RoomBookingSlip />),
+  guarded('/print/visit-pass/:id', ['ipd.visitPass.view', 'ipd.visitPass.create'], <VisitPassPrint />),
+  guarded('/print/combined-bill', 'opd.billing.print', <CombinedBillPrint />),
+  guarded('/print/ot-note/:id', ['ot.notes.print', 'ot.booking.print'], <OtNotePrint />),
+  guarded('/print/ot-report/:key', 'ot.reports.print', <OtReportPrint />),
+  guarded('/print/ipd-report/:key', 'ipd.reports.print', <IpdReportPrint />),
   guarded('/print/eye-estimate/:id', ['eye.estimates.print', 'eye.estimates.view'], <EyeEstimatePrint />),
   guarded('/print/day-end/:date', 'opd.dayEnd.print', <DayEndPrint />),
   guarded('/print/statement/:patientId', 'opd.settlement.view', <StatementPrint />),
@@ -138,11 +172,11 @@ const printRoutes: RouteObject[] = [
   guarded('/print/purchase-order/:id', ['pharmacy.purchaseOrders.print', 'pharmacy.purchaseOrders.view'], <PurchaseOrderPrint />),
   guarded('/print/grn/:id', ['pharmacy.stock.view', 'pharmacy.stock.create'], <GrnPrint />),
   guarded('/print/lab-labels', ['lab.collection.print', 'lab.collection.create', 'lab.receiving.view'], <LabLabelsPrint />),
-  guarded('/print/lab-report/:visitId', ['lab.results.print', 'lab.dispatch.view', 'opd.workbench.view', 'opd.registration.view', 'opd.emergency.view'], <LabReportPrint />),
+  guarded('/print/lab-report/:visitId', ['lab.results.print', 'lab.dispatch.view', 'opd.workbench.view', 'opd.registration.view', 'opd.emergency.view', 'ipd.investigations.view'], <LabReportPrint />),
   guarded('/print/lab-report-list/:key', 'lab.reports.print', <LabReportListPrint />),
   guarded(
     '/print/rad-report/:id',
-    ['radiology.results.print', 'radiology.results.view', 'radiology.dispatch.view', 'opd.workbench.view', 'opd.registration.view', 'opd.emergency.view'],
+    ['radiology.results.print', 'radiology.results.view', 'radiology.dispatch.view', 'opd.workbench.view', 'opd.registration.view', 'opd.emergency.view', 'ipd.investigations.view'],
     <RadReportPrint />,
   ),
   guarded('/print/rad-report-list/:key', 'radiology.reports.print', <RadReportListPrint />),

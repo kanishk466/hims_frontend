@@ -7,6 +7,7 @@ import { useLogout, useSession, useStopPreview } from '@/auth/queries'
 import { useActiveRole } from '@/auth/activeRole'
 import { useCan } from '@/auth/useCan'
 import { RolePicker } from './RolePicker'
+import { CircularBell } from '@/features/ot/MessagingPages'
 import { AppearanceModal } from '@/features/account/AppearanceModal'
 import { MfaSettingsModal } from '@/features/account/MfaSettingsModal'
 import { useShowGettingStarted } from '@/features/gettingStarted/queries'
@@ -86,6 +87,7 @@ export function TopBar({ navOpened, toggleNav, desktopNavOpened, toggleDesktopNa
       </UnstyledButton>
 
       <Group gap="md" wrap="nowrap">
+        {session.clinic && <CircularBell />}
         <RolePicker />
         <Menu position="bottom-end" width={240} withinPortal>
           <Menu.Target>

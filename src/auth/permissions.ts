@@ -137,6 +137,101 @@ export const PERMISSION_CATALOGUE = [
       { key: 'requisitions', label: 'Optical internal requisition (to the main store)', actions: ['view', 'create', 'approve'] },
     ],
   },
+  // Nursing ward / IPD (22-Dec).
+  {
+    module: 'ipd',
+    label: 'IPD / nursing ward',
+    platformOnly: false,
+    screens: [
+      { key: 'admission', label: 'Patient admission and room shift', actions: ['view', 'create', 'edit', 'cancel'] },
+      { key: 'patients', label: 'IPD patient list and nursing frame', actions: ['view', 'print'] },
+      { key: 'nursing', label: 'Nursing charts (vitals, notes, intake/output, medicines given)', actions: ['view', 'edit'] },
+      { key: 'doctorNotes', label: 'Doctor progress notes', actions: ['view', 'edit'] },
+      { key: 'services', label: 'IPD services and minor procedures', actions: ['view', 'create', 'cancel'] },
+      { key: 'investigations', label: 'Lab / radiology prescription', actions: ['view', 'create'] },
+      { key: 'medication', label: 'Medication orders (indents to the pharmacy)', actions: ['view', 'create', 'approve'] },
+      { key: 'indents', label: 'IPD indents at the pharmacy (issue)', actions: ['view', 'edit'] },
+      { key: 'diagnosis', label: 'Final diagnosis and discharge summary', actions: ['view', 'edit'] },
+      { key: 'discharge', label: 'Discharge advice and discharge', actions: ['view', 'create', 'print'] },
+      { key: 'billing', label: 'IPD running bill and final bill', actions: ['view', 'create'] },
+      { key: 'occupancy', label: 'Ward occupancy', actions: ['view'] },
+      { key: 'reports', label: 'IPD reports', actions: ['view', 'print'] },
+      { key: 'returns', label: 'IPD medicine return (ward sends, pharmacy accepts)', actions: ['view', 'create', 'approve'] },
+      // Billing manual (22-Dec).
+      { key: 'roomBooking', label: 'Advance room booking', actions: ['view', 'create', 'cancel'] },
+      { key: 'visitPass', label: 'IPD visit pass', actions: ['view', 'create'] },
+      { key: 'tools', label: 'Tools: correct admit / discharge date and discharge type', actions: ['view', 'edit'] },
+    ],
+  },
+  // Billing manual (22-Dec): ticketing between departments, transport, mortuary.
+  {
+    module: 'ticketing',
+    label: 'Ticketing',
+    platformOnly: false,
+    screens: [
+      { key: 'tickets', label: 'Raise and follow tickets to other departments', actions: ['view', 'create'] },
+      { key: 'desk', label: 'Ticket desk of my department: assign, process, forward', actions: ['view', 'edit'] },
+    ],
+  },
+  {
+    module: 'transport',
+    label: 'Transport',
+    platformOnly: false,
+    screens: [
+      { key: 'requests', label: 'Vehicle / ambulance requests', actions: ['view', 'create', 'cancel'] },
+      { key: 'desk', label: 'Transport desk: send out, record the trip', actions: ['view', 'edit'] },
+      { key: 'vehicles', label: 'Vehicle master (rate per KM)', actions: ['view', 'edit'] },
+      { key: 'payment', label: 'Transport payment (bill the trip)', actions: ['view', 'create'] },
+    ],
+  },
+  {
+    module: 'mortuary',
+    label: 'Mortuary',
+    platformOnly: false,
+    screens: [
+      { key: 'corpses', label: 'Bodies: receive, deposit, release', actions: ['view', 'create', 'edit'] },
+      { key: 'charges', label: 'Mortuary services and settlement', actions: ['view', 'create', 'cancel'] },
+      { key: 'freezers', label: 'Freezer master (rate per day)', actions: ['view', 'edit'] },
+    ],
+  },
+  // Operation theatre (22-Dec).
+  {
+    module: 'ot',
+    label: 'Operation theatre',
+    platformOnly: false,
+    screens: [
+      { key: 'master', label: 'OT master, surgeon slots and procedure templates', actions: ['view', 'edit'] },
+      { key: 'booking', label: 'OT booking / request (approve, reschedule, cancel)', actions: ['view', 'create', 'edit', 'approve', 'cancel', 'print'] },
+      { key: 'patients', label: 'OT patient search and receiving', actions: ['view', 'edit'] },
+      { key: 'flowsheet', label: 'OT flowsheet (checklists, TAT, count sheet, images, transfusion)', actions: ['view', 'edit'] },
+      { key: 'anaesthesia', label: 'Anaesthesia (pre-op assessment, technique, drugs, intra-op vitals)', actions: ['view', 'edit'] },
+      { key: 'notes', label: 'Operation notes (marks the surgery done)', actions: ['view', 'edit', 'print'] },
+      { key: 'issue', label: 'Patient issue from the OT store and IPD sales', actions: ['view', 'create'] },
+      { key: 'board', label: 'OT status display for relatives', actions: ['view'] },
+      { key: 'reports', label: 'OT reports', actions: ['view', 'print'] },
+    ],
+  },
+  // CSSD (22-Dec).
+  {
+    module: 'cssd',
+    label: 'CSSD',
+    platformOnly: false,
+    screens: [
+      { key: 'sets', label: 'CSSD instrument sets', actions: ['view', 'create', 'edit'] },
+      { key: 'requests', label: 'CSSD request / return and count sheet (OT side)', actions: ['view', 'create', 'cancel'] },
+      { key: 'desk', label: 'CSSD desk: issue, receive back, sterilise', actions: ['view', 'edit'] },
+    ],
+  },
+  // Messaging (22-Dec).
+  {
+    module: 'messaging',
+    label: 'Messaging',
+    platformOnly: false,
+    screens: [
+      { key: 'circulars', label: 'Circulars (send needs Create)', actions: ['view', 'create'] },
+      { key: 'landline', label: 'Landline directory', actions: ['view', 'edit'] },
+    ],
+  },
   // IVF (21-Dec).
   {
     module: 'ivf',

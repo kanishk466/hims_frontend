@@ -1,4 +1,19 @@
 import { CounsellingPage } from '@/features/eye/CounsellingPage'
+import { AdmissionOrdersPage, DischargeTrackerPage, IpdToolsPage, RoomBookingPage } from '@/features/hospital/IpdDeskPages'
+import { FreezersPage, MortuaryPage } from '@/features/hospital/MortuaryPages'
+import { TicketDeskPage, TicketsPage } from '@/features/hospital/TicketingPages'
+import { TransportDeskPage, TransportPaymentPage, TransportRequestsPage, VehiclesPage } from '@/features/hospital/TransportPages'
+import { IpdAdmitPage } from '@/features/ipd/IpdAdmitPage'
+import { IpdIndentsPage, IpdOccupancyPage, IpdReportsPage } from '@/features/ipd/IpdListPages'
+import { IpdReturnsPage, IpdSalesPage } from '@/features/ipd/IpdReturns'
+import { CssdDeskPage, CssdRequestsPage, CssdSetsPage } from '@/features/ot/CssdPages'
+import { CircularsPage, LandlinePage } from '@/features/ot/MessagingPages'
+import { OtBoardPage } from '@/features/ot/OtBoardPage'
+import { OtBookingPage } from '@/features/ot/OtBookingPage'
+import { OtMasterPage } from '@/features/ot/OtMasterPage'
+import { OtPatientsPage } from '@/features/ot/OtPatientsPage'
+import { OtReportsPage } from '@/features/ot/OtReportsPage'
+import { IpdPatientsPage } from '@/features/ipd/IpdPatientsPage'
 import { IvfCouplesPage } from '@/features/ivf/IvfCouplesPage'
 import { IvfCryoPage, IvfCyclesPage, IvfPackagesPage, IvfReportsPage } from '@/features/ivf/IvfListPages'
 import { OpticalBookingPage } from '@/features/optical/OpticalBookingPage'
@@ -144,6 +159,35 @@ export const SCREENS: Record<string, ReactNode> = {
   ivfCycles: <IvfCyclesPage />,
   ivfCryo: <IvfCryoPage />,
   ivfReports: <IvfReportsPage />,
+  ipdAdmission: <IpdAdmitPage />,
+  ipdPatients: <IpdPatientsPage />,
+  ipdOccupancy: <IpdOccupancyPage />,
+  ipdSales: <IpdSalesPage />,
+  ipdReturns: <IpdReturnsPage />,
+  ipdRoomBooking: <RoomBookingPage />,
+  ipdTracker: <DischargeTrackerPage />,
+  ipdOrders: <AdmissionOrdersPage />,
+  ipdTools: <IpdToolsPage />,
+  tickets: <TicketsPage />,
+  ticketDesk: <TicketDeskPage />,
+  transportRequests: <TransportRequestsPage />,
+  transportDesk: <TransportDeskPage />,
+  transportPayment: <TransportPaymentPage />,
+  vehicles: <VehiclesPage />,
+  mortuary: <MortuaryPage />,
+  freezers: <FreezersPage />,
+  otBooking: <OtBookingPage />,
+  otPatients: <OtPatientsPage />,
+  otBoard: <OtBoardPage />,
+  otReports: <OtReportsPage />,
+  otMaster: <OtMasterPage />,
+  cssdRequests: <CssdRequestsPage />,
+  cssdDesk: <CssdDeskPage />,
+  cssdSets: <CssdSetsPage />,
+  circulars: <CircularsPage />,
+  landline: <LandlinePage />,
+  ipdReports: <IpdReportsPage />,
+  ipdIndents: <IpdIndentsPage />,
   ivfPackages: <IvfPackagesPage />,
   surgeryPackages: <SurgeryPackagesPage />,
   radResults: <RadResultsPage />,

@@ -66,6 +66,54 @@
     "action": "view"
   },
   {
+    "code": "cssd.desk.edit",
+    "module": "cssd",
+    "screen": "desk",
+    "action": "edit"
+  },
+  {
+    "code": "cssd.desk.view",
+    "module": "cssd",
+    "screen": "desk",
+    "action": "view"
+  },
+  {
+    "code": "cssd.requests.cancel",
+    "module": "cssd",
+    "screen": "requests",
+    "action": "cancel"
+  },
+  {
+    "code": "cssd.requests.create",
+    "module": "cssd",
+    "screen": "requests",
+    "action": "create"
+  },
+  {
+    "code": "cssd.requests.view",
+    "module": "cssd",
+    "screen": "requests",
+    "action": "view"
+  },
+  {
+    "code": "cssd.sets.create",
+    "module": "cssd",
+    "screen": "sets",
+    "action": "create"
+  },
+  {
+    "code": "cssd.sets.edit",
+    "module": "cssd",
+    "screen": "sets",
+    "action": "edit"
+  },
+  {
+    "code": "cssd.sets.view",
+    "module": "cssd",
+    "screen": "sets",
+    "action": "view"
+  },
+  {
     "code": "eye.counselling.create",
     "module": "eye",
     "screen": "counselling",
@@ -165,6 +213,246 @@
     "code": "home.dashboard.view",
     "module": "home",
     "screen": "dashboard",
+    "action": "view"
+  },
+  {
+    "code": "ipd.admission.cancel",
+    "module": "ipd",
+    "screen": "admission",
+    "action": "cancel"
+  },
+  {
+    "code": "ipd.admission.create",
+    "module": "ipd",
+    "screen": "admission",
+    "action": "create"
+  },
+  {
+    "code": "ipd.admission.edit",
+    "module": "ipd",
+    "screen": "admission",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.admission.view",
+    "module": "ipd",
+    "screen": "admission",
+    "action": "view"
+  },
+  {
+    "code": "ipd.billing.create",
+    "module": "ipd",
+    "screen": "billing",
+    "action": "create"
+  },
+  {
+    "code": "ipd.billing.view",
+    "module": "ipd",
+    "screen": "billing",
+    "action": "view"
+  },
+  {
+    "code": "ipd.diagnosis.edit",
+    "module": "ipd",
+    "screen": "diagnosis",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.diagnosis.view",
+    "module": "ipd",
+    "screen": "diagnosis",
+    "action": "view"
+  },
+  {
+    "code": "ipd.discharge.create",
+    "module": "ipd",
+    "screen": "discharge",
+    "action": "create"
+  },
+  {
+    "code": "ipd.discharge.print",
+    "module": "ipd",
+    "screen": "discharge",
+    "action": "print"
+  },
+  {
+    "code": "ipd.discharge.view",
+    "module": "ipd",
+    "screen": "discharge",
+    "action": "view"
+  },
+  {
+    "code": "ipd.doctorNotes.edit",
+    "module": "ipd",
+    "screen": "doctorNotes",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.doctorNotes.view",
+    "module": "ipd",
+    "screen": "doctorNotes",
+    "action": "view"
+  },
+  {
+    "code": "ipd.indents.edit",
+    "module": "ipd",
+    "screen": "indents",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.indents.view",
+    "module": "ipd",
+    "screen": "indents",
+    "action": "view"
+  },
+  {
+    "code": "ipd.investigations.create",
+    "module": "ipd",
+    "screen": "investigations",
+    "action": "create"
+  },
+  {
+    "code": "ipd.investigations.view",
+    "module": "ipd",
+    "screen": "investigations",
+    "action": "view"
+  },
+  {
+    "code": "ipd.medication.approve",
+    "module": "ipd",
+    "screen": "medication",
+    "action": "approve"
+  },
+  {
+    "code": "ipd.medication.create",
+    "module": "ipd",
+    "screen": "medication",
+    "action": "create"
+  },
+  {
+    "code": "ipd.medication.view",
+    "module": "ipd",
+    "screen": "medication",
+    "action": "view"
+  },
+  {
+    "code": "ipd.nursing.edit",
+    "module": "ipd",
+    "screen": "nursing",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.nursing.view",
+    "module": "ipd",
+    "screen": "nursing",
+    "action": "view"
+  },
+  {
+    "code": "ipd.occupancy.view",
+    "module": "ipd",
+    "screen": "occupancy",
+    "action": "view"
+  },
+  {
+    "code": "ipd.patients.print",
+    "module": "ipd",
+    "screen": "patients",
+    "action": "print"
+  },
+  {
+    "code": "ipd.patients.view",
+    "module": "ipd",
+    "screen": "patients",
+    "action": "view"
+  },
+  {
+    "code": "ipd.reports.print",
+    "module": "ipd",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "ipd.reports.view",
+    "module": "ipd",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "ipd.returns.approve",
+    "module": "ipd",
+    "screen": "returns",
+    "action": "approve"
+  },
+  {
+    "code": "ipd.returns.create",
+    "module": "ipd",
+    "screen": "returns",
+    "action": "create"
+  },
+  {
+    "code": "ipd.returns.view",
+    "module": "ipd",
+    "screen": "returns",
+    "action": "view"
+  },
+  {
+    "code": "ipd.roomBooking.cancel",
+    "module": "ipd",
+    "screen": "roomBooking",
+    "action": "cancel"
+  },
+  {
+    "code": "ipd.roomBooking.create",
+    "module": "ipd",
+    "screen": "roomBooking",
+    "action": "create"
+  },
+  {
+    "code": "ipd.roomBooking.view",
+    "module": "ipd",
+    "screen": "roomBooking",
+    "action": "view"
+  },
+  {
+    "code": "ipd.services.cancel",
+    "module": "ipd",
+    "screen": "services",
+    "action": "cancel"
+  },
+  {
+    "code": "ipd.services.create",
+    "module": "ipd",
+    "screen": "services",
+    "action": "create"
+  },
+  {
+    "code": "ipd.services.view",
+    "module": "ipd",
+    "screen": "services",
+    "action": "view"
+  },
+  {
+    "code": "ipd.tools.edit",
+    "module": "ipd",
+    "screen": "tools",
+    "action": "edit"
+  },
+  {
+    "code": "ipd.tools.view",
+    "module": "ipd",
+    "screen": "tools",
+    "action": "view"
+  },
+  {
+    "code": "ipd.visitPass.create",
+    "module": "ipd",
+    "screen": "visitPass",
+    "action": "create"
+  },
+  {
+    "code": "ipd.visitPass.view",
+    "module": "ipd",
+    "screen": "visitPass",
     "action": "view"
   },
   {
@@ -750,6 +1038,78 @@
     "action": "view"
   },
   {
+    "code": "messaging.circulars.create",
+    "module": "messaging",
+    "screen": "circulars",
+    "action": "create"
+  },
+  {
+    "code": "messaging.circulars.view",
+    "module": "messaging",
+    "screen": "circulars",
+    "action": "view"
+  },
+  {
+    "code": "messaging.landline.edit",
+    "module": "messaging",
+    "screen": "landline",
+    "action": "edit"
+  },
+  {
+    "code": "messaging.landline.view",
+    "module": "messaging",
+    "screen": "landline",
+    "action": "view"
+  },
+  {
+    "code": "mortuary.charges.cancel",
+    "module": "mortuary",
+    "screen": "charges",
+    "action": "cancel"
+  },
+  {
+    "code": "mortuary.charges.create",
+    "module": "mortuary",
+    "screen": "charges",
+    "action": "create"
+  },
+  {
+    "code": "mortuary.charges.view",
+    "module": "mortuary",
+    "screen": "charges",
+    "action": "view"
+  },
+  {
+    "code": "mortuary.corpses.create",
+    "module": "mortuary",
+    "screen": "corpses",
+    "action": "create"
+  },
+  {
+    "code": "mortuary.corpses.edit",
+    "module": "mortuary",
+    "screen": "corpses",
+    "action": "edit"
+  },
+  {
+    "code": "mortuary.corpses.view",
+    "module": "mortuary",
+    "screen": "corpses",
+    "action": "view"
+  },
+  {
+    "code": "mortuary.freezers.edit",
+    "module": "mortuary",
+    "screen": "freezers",
+    "action": "edit"
+  },
+  {
+    "code": "mortuary.freezers.view",
+    "module": "mortuary",
+    "screen": "freezers",
+    "action": "view"
+  },
+  {
     "code": "opd.advance.approve",
     "module": "opd",
     "screen": "advance",
@@ -1203,6 +1563,138 @@
     "code": "optical.stockTake.view",
     "module": "optical",
     "screen": "stockTake",
+    "action": "view"
+  },
+  {
+    "code": "ot.anaesthesia.edit",
+    "module": "ot",
+    "screen": "anaesthesia",
+    "action": "edit"
+  },
+  {
+    "code": "ot.anaesthesia.view",
+    "module": "ot",
+    "screen": "anaesthesia",
+    "action": "view"
+  },
+  {
+    "code": "ot.board.view",
+    "module": "ot",
+    "screen": "board",
+    "action": "view"
+  },
+  {
+    "code": "ot.booking.approve",
+    "module": "ot",
+    "screen": "booking",
+    "action": "approve"
+  },
+  {
+    "code": "ot.booking.cancel",
+    "module": "ot",
+    "screen": "booking",
+    "action": "cancel"
+  },
+  {
+    "code": "ot.booking.create",
+    "module": "ot",
+    "screen": "booking",
+    "action": "create"
+  },
+  {
+    "code": "ot.booking.edit",
+    "module": "ot",
+    "screen": "booking",
+    "action": "edit"
+  },
+  {
+    "code": "ot.booking.print",
+    "module": "ot",
+    "screen": "booking",
+    "action": "print"
+  },
+  {
+    "code": "ot.booking.view",
+    "module": "ot",
+    "screen": "booking",
+    "action": "view"
+  },
+  {
+    "code": "ot.flowsheet.edit",
+    "module": "ot",
+    "screen": "flowsheet",
+    "action": "edit"
+  },
+  {
+    "code": "ot.flowsheet.view",
+    "module": "ot",
+    "screen": "flowsheet",
+    "action": "view"
+  },
+  {
+    "code": "ot.issue.create",
+    "module": "ot",
+    "screen": "issue",
+    "action": "create"
+  },
+  {
+    "code": "ot.issue.view",
+    "module": "ot",
+    "screen": "issue",
+    "action": "view"
+  },
+  {
+    "code": "ot.master.edit",
+    "module": "ot",
+    "screen": "master",
+    "action": "edit"
+  },
+  {
+    "code": "ot.master.view",
+    "module": "ot",
+    "screen": "master",
+    "action": "view"
+  },
+  {
+    "code": "ot.notes.edit",
+    "module": "ot",
+    "screen": "notes",
+    "action": "edit"
+  },
+  {
+    "code": "ot.notes.print",
+    "module": "ot",
+    "screen": "notes",
+    "action": "print"
+  },
+  {
+    "code": "ot.notes.view",
+    "module": "ot",
+    "screen": "notes",
+    "action": "view"
+  },
+  {
+    "code": "ot.patients.edit",
+    "module": "ot",
+    "screen": "patients",
+    "action": "edit"
+  },
+  {
+    "code": "ot.patients.view",
+    "module": "ot",
+    "screen": "patients",
+    "action": "view"
+  },
+  {
+    "code": "ot.reports.print",
+    "module": "ot",
+    "screen": "reports",
+    "action": "print"
+  },
+  {
+    "code": "ot.reports.view",
+    "module": "ot",
+    "screen": "reports",
     "action": "view"
   },
   {
@@ -1677,6 +2169,84 @@
     "code": "reports.waitingTime.view",
     "module": "reports",
     "screen": "waitingTime",
+    "action": "view"
+  },
+  {
+    "code": "ticketing.desk.edit",
+    "module": "ticketing",
+    "screen": "desk",
+    "action": "edit"
+  },
+  {
+    "code": "ticketing.desk.view",
+    "module": "ticketing",
+    "screen": "desk",
+    "action": "view"
+  },
+  {
+    "code": "ticketing.tickets.create",
+    "module": "ticketing",
+    "screen": "tickets",
+    "action": "create"
+  },
+  {
+    "code": "ticketing.tickets.view",
+    "module": "ticketing",
+    "screen": "tickets",
+    "action": "view"
+  },
+  {
+    "code": "transport.desk.edit",
+    "module": "transport",
+    "screen": "desk",
+    "action": "edit"
+  },
+  {
+    "code": "transport.desk.view",
+    "module": "transport",
+    "screen": "desk",
+    "action": "view"
+  },
+  {
+    "code": "transport.payment.create",
+    "module": "transport",
+    "screen": "payment",
+    "action": "create"
+  },
+  {
+    "code": "transport.payment.view",
+    "module": "transport",
+    "screen": "payment",
+    "action": "view"
+  },
+  {
+    "code": "transport.requests.cancel",
+    "module": "transport",
+    "screen": "requests",
+    "action": "cancel"
+  },
+  {
+    "code": "transport.requests.create",
+    "module": "transport",
+    "screen": "requests",
+    "action": "create"
+  },
+  {
+    "code": "transport.requests.view",
+    "module": "transport",
+    "screen": "requests",
+    "action": "view"
+  },
+  {
+    "code": "transport.vehicles.edit",
+    "module": "transport",
+    "screen": "vehicles",
+    "action": "edit"
+  },
+  {
+    "code": "transport.vehicles.view",
+    "module": "transport",
+    "screen": "vehicles",
     "action": "view"
   }
 ]

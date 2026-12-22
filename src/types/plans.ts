@@ -90,6 +90,9 @@ export const FEATURE_PREFIXES: Record<string, string[]> = {
   radiology: ['radiology.', 'masters.radTests.'],
   eye: ['eye.', 'masters.surgeryPackages.', 'optical.'],
   ivf: ['ivf.', 'masters.ivfPackages.'],
+  ipd: ['ipd.'],
+  ot: ['ot.', 'cssd.'],
+  hospitalServices: ['transport.', 'mortuary.'],
   advancedReports: [
     'reports.mdDashboard.',
     'reports.doctorRevenue.',

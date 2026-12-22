@@ -252,7 +252,7 @@ export function DocumentsSection({
             size="xs"
             label="Type"
             data={Object.entries(PATIENT_DOC_KIND_LABELS)
-              .filter(([k]) => k !== 'photo')
+              .filter(([k]) => k !== 'photo' && k !== 'otImage')
               .map(([value, label]) => ({ value, label }))}
             value={kind}
             onChange={(v) => setKind((v as PatientDocument['kind']) ?? 'other')}

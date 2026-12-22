@@ -1,5 +1,17 @@
 import {
+  IconTicket,
+  IconCar,
+  IconBus,
+  IconFridge,
+  IconProgressCheck,
+  IconListCheck,
+  IconCalendarDue,
+  IconHeadset,
+  IconClockEdit,
+  IconCross,
   IconEye,
+  IconBedFlat,
+  IconLayoutGrid,
   IconBabyCarriage,
   IconSnowflake,
   IconDna2,
@@ -69,6 +81,15 @@ import {
   IconDoorEnter,
   IconFileDescription,
   IconTemplate,
+  IconCalendarPlus,
+  IconUserCheck,
+  IconSettingsCog,
+  IconChartPie,
+  IconTool,
+  IconSpray,
+  IconMessage,
+  IconPhone,
+  IconReceipt,
   type Icon,
 } from '@tabler/icons-react'
 import type { Permission } from '@/auth/permissions'
@@ -146,6 +167,8 @@ export const MENU: MenuGroup[] = [
     items: [
       { key: 'pharmacyIssue', label: 'Patient issue', path: '/pharmacy/issue', icon: IconPrescription, permission: 'pharmacy.issue.create', step: 8, description: 'Pharmacy counter: sell to a registered patient (from their prescription) or a walk-in, batch by batch.' },
       { key: 'pharmacySales', label: 'View sales', path: '/pharmacy/sales', icon: IconReceiptRupee, permission: 'pharmacy.issue.view', step: 8, description: 'Pharmacy bills by date: print the invoice, take a balance or cancel.' },
+      { key: 'ipdIndents', label: 'IPD indents', path: '/pharmacy/ipd-indents', icon: IconPill, permission: 'ipd.indents.view', step: 8, description: 'Ward medication orders approved by the nurse in-charge: issue them (earliest expiry first) to the patient’s IPD bill.' },
+      { key: 'ipdReturns', label: 'IPD returns', path: '/pharmacy/ipd-returns', icon: IconArrowBackUp, permission: 'ipd.returns.view', anyOf: ['ipd.returns.approve'], step: 9, description: 'Unused medicines sent back by the ward or OT: accept (stock back into the batch, bill credited) or reject.' },
       { key: 'pharmacyReturns', label: 'Returns', path: '/pharmacy/returns', icon: IconArrowBackUp, permission: 'pharmacy.returns.view', anyOf: ['pharmacy.returns.create'], step: 8, description: 'Take items back against a bill or receipt; stock goes back and the money is refunded.' },
       { key: 'purchaseRequests', label: 'Purchase request', path: '/pharmacy/purchase-requests', icon: IconShoppingCart, permission: 'pharmacy.purchaseRequests.view', anyOf: ['pharmacy.purchaseRequests.create', 'pharmacy.purchaseApproval.view'], step: 8, description: 'Ask for items to be bought; HOD then Admin / Purchase approve (many at once); view with status.' },
       { key: 'purchaseOrders', label: 'Purchase order', path: '/pharmacy/purchase-orders', icon: IconFileInvoice, permission: 'pharmacy.purchaseOrders.view', anyOf: ['pharmacy.purchaseOrders.create'], step: 8, description: 'Order from a supplier, from approved requests or directly; approve and print.' },
@@ -206,6 +229,79 @@ export const MENU: MenuGroup[] = [
       { key: 'opticalReports', label: 'Optical reports', path: '/optical/reports', icon: IconClipboardData, permission: 'optical.reports.view', step: 9, description: 'Stock, bin card, issues, adjustments, refraction, CBM margin, order tracking, recommended patients.' },
     ],
   },
+  // Nursing ward / IPD (22-Dec): admission → nursing frame → discharge; OT, occupancy, reports.
+  {
+    key: 'ipd',
+    label: 'IPD / nursing ward',
+    items: [
+      { key: 'ipdAdmission', label: 'Patient admission', path: '/ipd/admission', icon: IconBedFlat, permission: 'ipd.admission.create', step: 9, description: 'Admit a registered patient: attending doctor, payer, ward and bed; issues the IPD No.' },
+      { key: 'ipdPatients', label: 'IPD patients', path: '/ipd/patients', icon: IconBuildingHospital, permission: 'ipd.patients.view', step: 9, description: 'Patients on the ward: open the nursing frame for vitals, notes, services, medicines, lab, OT, billing and discharge.' },
+      { key: 'ipdOccupancy', label: 'Ward occupancy', path: '/ipd/occupancy', icon: IconLayoutGrid, permission: 'ipd.occupancy.view', step: 9, description: 'Every bed, ward by ward: free, occupied or discharge advised.' },
+      { key: 'ipdSales', label: 'IPD sales', path: '/ipd/sales', icon: IconReceipt, permission: 'ipd.billing.view', anyOf: ['ipd.indents.view', 'ot.issue.view'], step: 9, description: 'Medicines charged to admitted patients, from ward indents and OT issues.' },
+      { key: 'ipdReports', label: 'IPD reports', path: '/ipd/reports', icon: IconChartBar, permission: 'ipd.reports.view', step: 9, description: 'Admitted patients, occupancy, discharges, ward status, panel-wise, bills not finalized, item cancel, bill register, dues.' },
+      // Billing manual (22-Dec).
+      { key: 'ipdRoomBooking', label: 'Advance room booking', path: '/ipd/room-booking', icon: IconCalendarDue, permission: 'ipd.roomBooking.view', anyOf: ['ipd.roomBooking.create'], step: 9, description: 'Book a ward or bed for a planned admission; print the slip; admit from the booking.' },
+      { key: 'ipdTracker', label: 'Discharge tracker', path: '/ipd/discharge-tracker', icon: IconProgressCheck, permission: 'ipd.discharge.view', anyOf: ['ipd.billing.view'], step: 9, description: 'Each advised discharge: pharmacy clearance, bill generated and paid, discharged, and the time taken.' },
+      { key: 'ipdOrders', label: 'Admission orders', path: '/ipd/admission-orders', icon: IconListCheck, permission: 'ipd.patients.view', anyOf: ['ipd.admission.view'], step: 9, description: 'Admissions in a period with the investigations, medication orders, services and surgeries ordered.' },
+      { key: 'ipdTools', label: 'IPD tools', path: '/ipd/tools', icon: IconClockEdit, permission: 'ipd.tools.view', anyOf: ['ipd.tools.edit'], step: 9, description: 'Correct an admission’s admit / discharge date and time or discharge type, with the reason.' },
+    ],
+  },
+  // Billing manual (22-Dec): ticketing, transport, mortuary.
+  {
+    key: 'ticketing',
+    label: 'Ticketing',
+    items: [
+      { key: 'tickets', label: 'My tickets', path: '/tickets', icon: IconTicket, permission: 'ticketing.tickets.view', anyOf: ['ticketing.tickets.create'], step: 9, description: 'Raise a request to another department (IT, maintenance, biomedical…) and follow it to closure.' },
+      { key: 'ticketDesk', label: 'Ticket desk', path: '/tickets/desk', icon: IconHeadset, permission: 'ticketing.desk.view', anyOf: ['ticketing.desk.edit'], step: 9, description: 'Tickets sent to your department: assign, process with the down time, forward.' },
+    ],
+  },
+  {
+    key: 'transport',
+    label: 'Transport',
+    items: [
+      { key: 'transportRequests', label: 'Transport requests', path: '/transport/requests', icon: IconAmbulance, permission: 'transport.requests.view', anyOf: ['transport.requests.create'], step: 9, description: 'Ask for a vehicle or an ambulance for a department or a patient.' },
+      { key: 'transportDesk', label: 'Transport desk', path: '/transport/desk', icon: IconBus, permission: 'transport.desk.view', anyOf: ['transport.desk.edit'], step: 9, description: 'Send a vehicle out and record the trip (KM, place) when it is back.' },
+      { key: 'transportPayment', label: 'Transport payment', path: '/transport/payment', icon: IconReceiptRupee, permission: 'transport.payment.view', anyOf: ['transport.payment.create'], step: 9, description: 'Bill completed patient trips: base fare + KM × rate, to the IPD bill or a bill.' },
+      { key: 'vehicles', label: 'Vehicles', path: '/transport/vehicles', icon: IconCar, permission: 'transport.vehicles.view', anyOf: ['transport.vehicles.edit'], step: 9, description: 'Vehicles and ambulances, drivers, base fare and rate per KM.' },
+    ],
+  },
+  {
+    key: 'mortuary',
+    label: 'Mortuary',
+    items: [
+      { key: 'mortuary', label: 'Mortuary', path: '/mortuary', icon: IconCross, permission: 'mortuary.corpses.view', anyOf: ['mortuary.charges.view'], step: 9, description: 'Receive hospital deaths and outside bodies, freezer and post-mortem, services, settlement and release.' },
+      { key: 'freezers', label: 'Freezers', path: '/mortuary/freezers', icon: IconFridge, permission: 'mortuary.freezers.view', anyOf: ['mortuary.freezers.edit'], step: 9, description: 'Freezers, how many bodies each holds and the rate per day.' },
+    ],
+  },
+  {
+    key: 'ot',
+    label: 'Operation theatre',
+    items: [
+      { key: 'otBooking', label: 'OT booking', path: '/ot/booking', icon: IconCalendarPlus, permission: 'ot.booking.view', anyOf: ['ot.booking.create'], step: 9, description: 'Book a surgery in a free OT slot; the OT manager approves, reschedules or cancels.' },
+      { key: 'otPatients', label: 'OT patient search', path: '/ot/patients', icon: IconUserCheck, permission: 'ot.patients.view', anyOf: ['ot.flowsheet.view', 'ot.anaesthesia.view', 'ot.notes.view'], step: 9, description: 'Confirmed bookings: receive the patient (map the IPD admission) and open the OT file.' },
+      { key: 'otBoard', label: 'OT status display', path: '/ot/board', icon: IconDeviceTv, permission: 'ot.board.view', step: 9, description: 'Full-screen surgery progress for relatives outside the theatre (initials only).', fullScreen: true },
+      { key: 'otReports', label: 'OT reports', path: '/ot/reports', icon: IconChartPie, permission: 'ot.reports.view', step: 9, description: 'Surgical OT report, OT schedule (operation list), cancelled bookings, surgeon-wise surgeries.' },
+      { key: 'otMaster', label: 'OT master', path: '/ot/master', icon: IconSettingsCog, permission: 'ot.master.view', anyOf: ['ot.master.edit'], step: 9, description: 'Operation theatres and slot length, surgeons\u2019 kept slots, procedure templates.' },
+    ],
+  },
+  {
+    key: 'cssd',
+    label: 'CSSD',
+    items: [
+      { key: 'cssdRequests', label: 'CSSD request / return', path: '/cssd/requests', icon: IconTool, permission: 'cssd.requests.view', anyOf: ['cssd.requests.create'], step: 9, description: 'The OT asks for instrument sets, counts what was used on the patient and sends them back.' },
+      { key: 'cssdDesk', label: 'CSSD desk', path: '/cssd/desk', icon: IconSpray, permission: 'cssd.desk.view', anyOf: ['cssd.desk.edit'], step: 9, description: 'Issue sterile sets, receive them back with the count, record sterilisation.' },
+      { key: 'cssdSets', label: 'CSSD sets', path: '/cssd/sets', icon: IconPackages, permission: 'cssd.sets.view', anyOf: ['cssd.sets.edit'], step: 9, description: 'Instrument sets: what one copy holds and how many copies the CSSD keeps.' },
+    ],
+  },
+  {
+    key: 'messaging',
+    label: 'Messages',
+    items: [
+      { key: 'circulars', label: 'Circulars', path: '/messages', icon: IconMessage, permission: 'messaging.circulars.view', anyOf: ['messaging.circulars.create'], step: 9, description: 'Messages to users and departments; your inbox, read and unread.' },
+      { key: 'landline', label: 'Landline directory', path: '/landline', icon: IconPhone, permission: 'messaging.landline.view', anyOf: ['messaging.landline.edit'], step: 9, description: 'Internal numbers and extensions, department by department.' },
+    ],
+  },
+
   // IVF (21-Dec): couple → package (IVF No., bill) → cycle → embryology lab → transfer / freezing → outcome.
   {
     key: 'ivf',

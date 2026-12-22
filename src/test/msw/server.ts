@@ -24,6 +24,7 @@ import { labHandlers } from './handlers/lab.js'
 import { radiologyHandlers } from './handlers/radiology.js'
 import { ledgerHandlers } from './handlers/ledger.js'
 import { mastersHandlers } from './handlers/masters.js'
+import { messagingHandlers } from './handlers/messaging.js'
 import { patientsHandlers } from './handlers/patients.js'
 import { pharmacyHandlers } from './handlers/pharmacy.js'
 import { platformHandlers } from './handlers/platform.js'
@@ -60,4 +61,5 @@ export const mswServer = setupServer(
   ...auditHandlers,
   ...platformHandlers,
   ...pharmacyHandlers,
+  ...messagingHandlers,
 )

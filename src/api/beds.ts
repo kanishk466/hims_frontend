@@ -5,6 +5,8 @@ export interface Ward {
   id: string
   name: string
   casualty: boolean
+  /** IPD (22-Dec): the service charged per day for a bed in this ward. */
+  bedServiceId: string | null
   sortOrder: number
   active: boolean
   rooms: Room[]
@@ -29,7 +31,7 @@ export interface Bed {
 export function getBedTree(includeInactive = false): Promise<Ward[]> {
   return request(`/masters/beds${includeInactive ? '?includeInactive=true' : ''}`)
 }
-export function saveWard(input: { name: string; casualty: boolean }, id?: string): Promise<Ward> {
+export function saveWard(input: { name: string; casualty: boolean; bedServiceId: string | null }, id?: string): Promise<Ward> {
   return id ? request(`/masters/beds/wards/${id}`, { method: 'PATCH', body: input }) : request('/masters/beds/wards', { method: 'POST', body: input })
 }
 export function saveRoom(input: { wardId: string; name: string; roomNo: string }, id?: string): Promise<Room> {

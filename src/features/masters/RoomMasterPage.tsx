@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { addBeds, getBedTree, parseBedNos, saveRoom, saveWard, setBedMasterActive, updateBed, type Bed, type Room, type Ward } from '@/api/beds'
 import { useCan } from '@/auth/useCan'
+import { useServices } from '@/features/masters/queries'
 import { PageHeader } from '@/components/PageHeader'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 
@@ -177,12 +178,14 @@ export function RoomMasterPage() {
 }
 
 function WardModal({ ward, onClose }: { ward?: Ward; onClose: () => void }) {
-  const save = useBedsMutation((v: { name: string; casualty: boolean }) => saveWard(v, ward?.id))
+  const save = useBedsMutation((v: { name: string; casualty: boolean; bedServiceId: string | null }) => saveWard(v, ward?.id))
   const [name, setName] = useState(ward?.name ?? '')
   const [casualty, setCasualty] = useState(ward?.casualty ?? false)
+  const [bedServiceId, setBedServiceId] = useState<string | null>(ward?.bedServiceId ?? null)
+  const { data: services } = useServices()
   const submit = () =>
     save.mutate(
-      { name: name.trim(), casualty },
+      { name: name.trim(), casualty, bedServiceId: casualty ? null : bedServiceId },
       {
         onSuccess: (w) => {
           notifySaved(`Ward ${w.name} saved.`)
@@ -202,6 +205,18 @@ function WardModal({ ward, onClose }: { ward?: Ward; onClose: () => void }) {
         <Stack>
           <TextInput label="Ward name" withAsterisk value={name} onChange={(e) => setName(e.currentTarget.value)} data-autofocus placeholder="Casualty, General Ward, ICU…" />
           <Switch label="Casualty ward" description="Its beds are listed first on the Emergency screen" checked={casualty} onChange={(e) => setCasualty(e.currentTarget.checked)} />
+          {!casualty && (
+            <Select
+              label="Bed charge (per day, IPD)"
+              description="Charged on the patient's IPD bill for each day on a bed in this ward"
+              data={(services ?? []).filter((s) => s.active && s.group !== 'investigation').map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))}
+              value={bedServiceId}
+              onChange={setBedServiceId}
+              searchable
+              clearable
+              placeholder="No bed charge"
+            />
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

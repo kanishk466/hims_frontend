@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Grid, Group, Loader, Stack, Table, Text, TextInput } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, Grid, Group, Loader, Stack, Table, Text, TextInput } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconPrinter, IconSearch } from '@tabler/icons-react'
@@ -25,6 +25,9 @@ export function ReceiptReprintPage() {
   const badRange = !!from && !!to && from > to
   const searched = Object.values(debounced).some(Boolean)
   const { data: rows, isFetching } = useSearchReceipts(badRange ? {} : debounced)
+  // Billing manual (22-Dec): tick bills to print them together as one combined bill.
+  const [combined, setCombined] = useState<string[]>([])
+  const toggle = (billId: string) => setCombined((c) => (c.includes(billId) ? c.filter((x) => x !== billId) : [...c, billId]))
 
   return (
     <Stack gap="lg">
@@ -54,12 +57,23 @@ export function ReceiptReprintPage() {
           Enter at least one of UHID, bill no., receipt no., or a date to search.
         </Alert>
       )}
+      {combined.length > 0 && (
+        <Group>
+          <Button leftSection={<IconPrinter size={16} />} component="a" href={`/print/combined-bill?ids=${combined.join(',')}`} target="_blank">
+            Print combined bill ({combined.length})
+          </Button>
+          <Button variant="subtle" onClick={() => setCombined([])}>
+            Clear
+          </Button>
+        </Group>
+      )}
       {searched && isFetching && <Loader size="sm" />}
       {searched && !isFetching && (
         <Card withBorder radius="md" p={0}>
           <Table verticalSpacing={8} highlightOnHover>
             <Table.Thead>
               <Table.Tr>
+                <Table.Th>Combined</Table.Th>
                 <Table.Th>Date</Table.Th>
                 <Table.Th>Receipt no.</Table.Th>
                 <Table.Th>Kind</Table.Th>
@@ -73,7 +87,7 @@ export function ReceiptReprintPage() {
             <Table.Tbody>
               {!rows?.length && (
                 <Table.Tr>
-                  <Table.Td colSpan={8}>
+                  <Table.Td colSpan={9}>
                     <Text c="dimmed" size="sm" ta="center" py="md">
                       No receipts match.
                     </Text>
@@ -82,6 +96,7 @@ export function ReceiptReprintPage() {
               )}
               {rows?.map((r) => (
                 <Table.Tr key={r.id}>
+                  <Table.Td>{r.billId && <Checkbox checked={combined.includes(r.billId)} onChange={() => toggle(r.billId!)} aria-label={`Combine ${r.billNo ?? ''}`} />}</Table.Td>
                   <Table.Td>{formatDateTime(r.at)}</Table.Td>
                   <Table.Td ff="monospace">{r.receiptNo}</Table.Td>
                   <Table.Td>

@@ -152,7 +152,7 @@ export const patientFormSchema = patientInputSchema
 export interface PatientDocument {
   id: string
   patientId: string
-  kind: 'photo' | 'idProof' | 'report' | 'insurance' | 'consent' | 'other'
+  kind: 'photo' | 'idProof' | 'report' | 'insurance' | 'consent' | 'other' | 'otImage'
   name: string
   mimeType: string
   sizeBytes: number
@@ -169,6 +169,7 @@ export const PATIENT_DOC_KIND_LABELS: Record<PatientDocument['kind'], string> = 
   insurance: 'Insurance / panel card',
   consent: 'Consent',
   other: 'Other',
+  otImage: 'OT image',
 }
 
 export interface Patient extends Omit<PatientInput, 'confirmNotDuplicate' | 'supervisorOverride' | 'familyOf'> {
