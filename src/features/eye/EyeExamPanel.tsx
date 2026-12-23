@@ -42,6 +42,9 @@ function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string })
   const save = useSaveExam()
   const cancel = useCancelAdvice()
   const optomRx = v.workup?.data.finalGlass
+  // With no final glass from the optometrist, the auto-refraction (undilated first) can be taken instead.
+  const ar = v.workup?.data.autoRef?.undilated ?? v.workup?.data.autoRef?.dilated
+  const arRx: Partial<GlassRx> | null = ar ? { distance: { od: { ...ar.od, prism: '', va: '' }, os: { ...ar.os, prism: '', va: '' } } } : null
 
   const setFinding = (k: EyeFinding, p: Pair) => setFindings((f) => ({ ...f, [k]: p }))
   const loadNormal = () =>
@@ -49,9 +52,10 @@ function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string })
   const turnOnGlasses = (on: boolean) => {
     setGlasses(on)
     if (on && rxIsEmpty(rx) && !rxIsEmpty(optomRx)) setRx(fullRx(optomRx))
+    else if (on && rxIsEmpty(rx) && !rxIsEmpty(arRx)) setRx(fullRx(arRx))
   }
 
-  const submit = (then?: () => void) =>
+  const submit = (then?: () => void, failed?: () => void) =>
     save.mutate(
       { visitId: v.visit.id, body: { findings, ocularHistory, oneEyed, notes, glassRx: glasses ? rx : null } },
       {
@@ -60,9 +64,27 @@ function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string })
           notifySaved('Eye examination saved.')
           then?.()
         },
-        onError: (e) => showApiError(e),
+        onError: (e) => {
+          failed?.()
+          showApiError(e)
+        },
       },
     )
+  // The print tab is opened on the click itself, then pointed at the Rx once it is saved: a tab
+  // opened after the save is no longer a click, so the browser blocked it or reused this tab —
+  // and the rest of the consult (diagnosis, advice) not yet saved was lost.
+  const saveAndPrint = () => {
+    const url = `/print/glass-rx/${v.visit.id}`
+    if (!canEdit) return void window.open(url, '_blank')
+    const tab = window.open('', '_blank')
+    submit(
+      () => {
+        if (tab) tab.location.href = url
+        else window.open(url, '_blank')
+      },
+      () => tab?.close(),
+    )
+  }
 
   return (
     <Card withBorder id="section-eye" aria-label="Eye examination">
@@ -167,13 +189,13 @@ function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string })
               Take optometrist&apos;s final glass
             </Button>
           )}
+          {glasses && canEdit && rxIsEmpty(optomRx) && !rxIsEmpty(arRx) && (
+            <Button size="compact-sm" variant="subtle" onClick={() => setRx(fullRx(arRx))}>
+              Take auto-refraction
+            </Button>
+          )}
           {glasses && canPrint && (
-            <Button
-              size="compact-sm"
-              variant="light"
-              leftSection={<IconPrinter size={14} />}
-              onClick={() => (canEdit ? submit(() => window.open(`/print/glass-rx/${v.visit.id}`, '_blank')) : window.open(`/print/glass-rx/${v.visit.id}`, '_blank'))}
-            >
+            <Button size="compact-sm" variant="light" leftSection={<IconPrinter size={14} />} onClick={saveAndPrint}>
               Save and print Rx
             </Button>
           )}

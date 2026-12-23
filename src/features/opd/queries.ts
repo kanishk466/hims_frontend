@@ -88,9 +88,11 @@ export const useCancelAppointment = () => useOpdMutation(({ id, reason }: { id: 
 
 /* Visits, queue */
 export const useVisits = (q: VisitQuery, refetchInterval?: number) =>
-  useQuery({ queryKey: ['visits', q], queryFn: () => listVisits(q), refetchInterval, placeholderData: keepPreviousData })
+  // A live worklist (refetchInterval set) asks again on every visit to the screen, so a list
+  // cached a minute ago does not hide a patient who has arrived since.
+  useQuery({ queryKey: ['visits', q], queryFn: () => listVisits(q), refetchInterval, refetchOnMount: refetchInterval ? 'always' : true, placeholderData: keepPreviousData })
 export const useVisitSearch = (q: VisitSearch, refetchInterval?: number) =>
-  useQuery({ queryKey: ['visits', 'search', q], queryFn: () => searchVisits(q), refetchInterval, placeholderData: keepPreviousData })
+  useQuery({ queryKey: ['visits', 'search', q], queryFn: () => searchVisits(q), refetchInterval, refetchOnMount: refetchInterval ? 'always' : true, placeholderData: keepPreviousData })
 export const useVisit = (id: string | null | undefined) => useQuery({ queryKey: ['visit', id], queryFn: () => getVisit(id!), enabled: !!id })
 export const useCheckInPreview = (q: { patientId?: string; doctorId?: string | null; payerId: string; category?: string; visitType?: string }) =>
   useQuery({

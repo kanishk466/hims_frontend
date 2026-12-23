@@ -1,7 +1,9 @@
-import { Alert, Button, Group, Modal, PinInput, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
-import { IconAlertTriangle } from '@tabler/icons-react'
+import { Alert, Button, Group, Modal, PinInput, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core'
+import { IconAlertTriangle, IconCheck, IconPrinter } from '@tabler/icons-react'
 import { useState } from 'react'
 import { isApiError } from '@/api/client'
+import { Can } from '@/auth/Can'
+import type { Receipt } from '@/types/opd'
 import { MoneyInput } from '@/components/MoneyInput'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatINR } from '@/lib/money'
@@ -18,17 +20,20 @@ export function DepositAdvanceModal({ patientId, patientName, onClose }: { patie
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
   const needsRef = !!modes?.find((m) => m.code === mode)?.meta.needsReference
+  // After the deposit the receipt stays on screen with its print buttons, as after a bill payment.
+  const [done, setDone] = useState<Receipt | null>(null)
   const submit = () =>
     deposit.mutate(
       { patientId, input: { lines: [{ mode, amountPaise: amountPaise ?? 0, reference: reference || undefined }], note: note || undefined } },
       {
         onSuccess: (r) => {
           notifySaved(`Receipt ${r.receiptNo}: ${formatINR(r.totalPaise)} deposited to advance.`)
-          onClose()
+          setDone(r)
         },
         onError: (e) => showApiError(e),
       },
     )
+  if (done) return <ReceiptDoneModal receipt={done} title="Advance received" onClose={onClose} />
   return (
     <Modal opened onClose={onClose} title={`Deposit advance · ${patientName}`}>
       <Stack>
@@ -66,7 +71,10 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
   // BUG-034: above the clinic threshold the same person cannot approve and pay out; a
   // second person or a supervisor PIN is needed. Single-user mode allows the reason.
   const { data: settings } = useBillingSettings()
-  const needsSecond = (amountPaise ?? 0) > (settings?.refundApprovalAbovePaise ?? 0)
+  const [done, setDone] = useState<Receipt | null>(null)
+  const limitPaise = settings?.refundApprovalAbovePaise ?? 0
+  const needsSecond = (amountPaise ?? 0) > limitPaise
+  const tooMuch = (amountPaise ?? 0) > advancePaise
   const decided = (!!supUsername && supPin.length === 4) || !needsSecond || !!selfReason.trim()
   const submit = () =>
     refund.mutate(
@@ -83,7 +91,7 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
       {
         onSuccess: (r) => {
           notifySaved(`Receipt ${r.receiptNo}: ${formatINR(-r.totalPaise)} refunded from advance.`)
-          onClose()
+          setDone(r)
         },
         onError: (e) => {
           if (isApiError(e) && (e.code === 'forbidden' || e.code === 'self' || e.code === 'invalid')) {
@@ -95,13 +103,14 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
         },
       },
     )
+  if (done) return <ReceiptDoneModal receipt={done} title="Advance refunded" onClose={onClose} />
   return (
     <Modal opened onClose={onClose} title={`Refund advance · ${patientName}`}>
       <Stack>
         <Text size="sm" c="dimmed">
           {formatINR(advancePaise)} available in advance.
         </Text>
-        <MoneyInput label="Amount" value={amountPaise} onChange={setAmountPaise} />
+        <MoneyInput label="Amount" value={amountPaise} onChange={setAmountPaise} error={tooMuch ? `At most ${formatINR(advancePaise)} (the advance balance)` : undefined} />
         <Select label="Mode" data={(modes ?? []).map((m) => ({ value: m.code, label: m.label }))} value={mode} onChange={(v) => setMode(v ?? 'cash')} allowDeselect={false} />
         <Textarea label="Reason" withAsterisk value={reason} onChange={(e) => setReason(e.currentTarget.value)} />
         <Alert color="yellow" icon={<IconAlertTriangle />} p="xs">
@@ -116,7 +125,9 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
                 {approvalError
                   ? 'A supervisor can approve it.'
                   : needsSecond
-                    ? `A refund above ${formatINR(settings?.refundApprovalAbovePaise ?? 0)} needs a second person or a supervisor’s PIN.`
+                    ? limitPaise > 0
+                      ? `A refund above ${formatINR(limitPaise)} needs a second person or a supervisor’s PIN.`
+                      : 'Every advance refund needs a second person or a supervisor’s PIN.'
                     : 'An advance refund always needs approval — yours or a supervisor’s PIN.'}
               </Text>
               {!overrideOpen && (
@@ -152,9 +163,35 @@ export function RefundAdvanceModal({ patientId, patientName, advancePaise, onClo
           <Button
             onClick={submit}
             loading={refund.isPending}
-            disabled={!amountPaise || amountPaise > advancePaise || !reason.trim() || !decided}
+            disabled={!amountPaise || tooMuch || !reason.trim() || !decided}
           >
             Refund {amountPaise ? formatINR(amountPaise) : ''}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}
+
+/** The receipt just made for an advance deposit or refund, with its print buttons. */
+function ReceiptDoneModal({ receipt, title, onClose }: { receipt: Receipt; title: string; onClose: () => void }) {
+  return (
+    <Modal opened onClose={onClose} title={title} centered>
+      <Stack align="center">
+        <IconCheck size={40} color="var(--mantine-color-teal-6)" />
+        <Title order={2}>{formatINR(Math.abs(receipt.totalPaise))}</Title>
+        <Text ff="monospace">{receipt.receiptNo}</Text>
+        <Group>
+          <Can permission="opd.billing.print">
+            <Button leftSection={<IconPrinter size={16} />} component="a" href={`/print/receipt-slip/${receipt.id}?size=thermal&autoprint=1`} target="_blank" data-autofocus>
+              Print receipt (80 mm)
+            </Button>
+            <Button variant="default" component="a" href={`/print/receipt-slip/${receipt.id}?size=a5&autoprint=1`} target="_blank">
+              A5
+            </Button>
+          </Can>
+          <Button variant="subtle" onClick={onClose}>
+            Done
           </Button>
         </Group>
       </Stack>

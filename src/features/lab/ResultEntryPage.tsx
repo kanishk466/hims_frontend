@@ -109,6 +109,8 @@ function TestCard({ r }: { r: LabRequestDetail }) {
   const [trendOf, setTrendOf] = useState<LabParamDef | null>(null)
   const editable = canEnter && (r.status === 'received' || r.status === 'entered')
   const values = useMemo(() => withCalculated(r.params, typed), [r.params, typed])
+  // Approving with results left blank is allowed (not every parameter is always done), but the approver is told.
+  const blankCount = r.reportType === 'values' ? r.params.filter((p) => !p.formula && !(values[p.id] ?? '').trim()).length : 0
   const byId = new Map(r.params.map((p) => [p.id, p]))
   const amended = amendmentCounts(r.amendments)
   // 17-Dec: analyzer readings that differ from what is typed, ready to copy in.
@@ -184,6 +186,11 @@ function TestCard({ r }: { r: LabRequestDetail }) {
             )}
             {canApprove && r.status === 'entered' && (
               <>
+                {blankCount > 0 && (
+                  <Text size="xs" c="orange" fw={600} aria-label="Blank results">
+                    {blankCount} result{blankCount > 1 ? 's' : ''} blank
+                  </Text>
+                )}
                 <Button
                   color="teal"
                   leftSection={<IconCheck size={16} />}
@@ -230,129 +237,136 @@ function TestCard({ r }: { r: LabRequestDetail }) {
           </Text>
         )}
         {r.reportType === 'values' && (
-          <Table withTableBorder verticalSpacing={4} fz="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Parameter</Table.Th>
-                <Table.Th>Machine</Table.Th>
-                <Table.Th w={200}>Result</Table.Th>
-                <Table.Th miw={92}>Flag</Table.Th>
-                <Table.Th>Unit</Table.Th>
-                <Table.Th>Normal range</Table.Th>
-                <Table.Th>Previous (last 3)</Table.Th>
-                <Table.Th>Amend.</Table.Th>
-                <Table.Th w={72} />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {r.rows.map((row, i) => {
-                if (row.kind === 'header')
+          // A narrow window scrolls sideways instead of squeezing the result boxes (7800 showed as "780").
+          <Table.ScrollContainer minWidth={860} type="native">
+            <Table withTableBorder verticalSpacing={4} fz="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Parameter</Table.Th>
+                  <Table.Th>Machine</Table.Th>
+                  <Table.Th w={200} miw={140}>
+                    Result
+                  </Table.Th>
+                  <Table.Th miw={92}>Flag</Table.Th>
+                  <Table.Th>Unit</Table.Th>
+                  <Table.Th>Normal range</Table.Th>
+                  <Table.Th>Previous (last 3)</Table.Th>
+                  <Table.Th>Amend.</Table.Th>
+                  <Table.Th w={72} />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {r.rows.map((row, i) => {
+                  if (row.kind === 'header')
+                    return (
+                      <Table.Tr key={`h${i}`}>
+                        <Table.Td colSpan={9}>
+                          <Text size="sm" fw={700}>
+                            {row.name}
+                          </Text>
+                        </Table.Td>
+                      </Table.Tr>
+                    )
+                  const p = byId.get(row.parameterId!)
+                  const val = p ? (values[p.id] ?? '') : (row.value ?? '')
+                  const flag = p && !approved ? flagOf(val, p.rangeFor, p.resultType) : row.flag
                   return (
-                    <Table.Tr key={`h${i}`}>
-                      <Table.Td colSpan={9}>
-                        <Text size="sm" fw={700}>
+                    <Table.Tr key={row.parameterId ?? i} style={{ background: flag === 'LL' || flag === 'HH' ? 'var(--mantine-color-red-light)' : undefined }}>
+                      <Table.Td>
+                        <Text size="sm" fw={row.bold ? 600 : undefined}>
                           {row.name}
                         </Text>
+                        {p?.formula && (
+                          <Text size="xs" c="dimmed">
+                            Calculated
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <MachineCell p={p} onUse={editable && p && !p.formula && p.machine && p.machine.value !== val ? () => copyMachine([p]) : undefined} />
+                      </Table.Td>
+                      <Table.Td>
+                        {!editable || !p ? (
+                          <Text size="sm" fw={flag ? 700 : undefined} c={flag ? 'red' : undefined}>
+                            {val || '—'}
+                          </Text>
+                        ) : p.formula ? (
+                          <TextInput size="xs" value={val} readOnly variant="filled" aria-label={row.name} />
+                        ) : p.resultType === 'text' || p.options.length ? (
+                          <Autocomplete
+                            size="xs"
+                            aria-label={row.name}
+                            data={[...new Set(p.options.map((o) => o.value))]}
+                            value={val}
+                            onChange={(x) => set(p.id, x)}
+                            onBlur={() => expand(p)}
+                            // Enter applies the shortcut too (N → Negative), as Tab does.
+                            onKeyDown={(e) => e.key === 'Enter' && expand(p)}
+                            placeholder={
+                              p.options.length
+                                ? p.options
+                                    .map((o) => `${o.key}=${o.value}`)
+                                    .join(', ')
+                                    .slice(0, 40)
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <TextInput
+                            size="xs"
+                            inputMode="decimal"
+                            aria-label={row.name}
+                            value={val}
+                            onChange={(e) => set(p.id, e.currentTarget.value)}
+                            error={val && !Number.isFinite(Number(val)) ? 'Number' : undefined}
+                          />
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <FlagBadge flag={flag} />
+                      </Table.Td>
+                      <Table.Td>{row.unit ?? ''}</Table.Td>
+                      <Table.Td>{p?.range ?? row.range}</Table.Td>
+                      <Table.Td>
+                        {p && (
+                          <Group gap={6} wrap="nowrap">
+                            {lastValues(p).map((h, k) => (
+                              <Tooltip key={k} label={formatDay(h.date)}>
+                                <Text size="xs" c={h.flag ? 'orange' : 'dimmed'} fw={h.flag ? 600 : undefined}>
+                                  {h.value}
+                                </Text>
+                              </Tooltip>
+                            ))}
+                          </Group>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <AmendmentsCell list={row.parameterId ? amended.get(row.parameterId) : undefined} name={row.name} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap={2} wrap="nowrap" justify="flex-end">
+                          {p && p.resultType === 'numeric' && trendPoints(p, val).length > 1 && (
+                            <ActionIcon variant="subtle" aria-label={`Trend of ${row.name}`} onClick={() => setTrendOf(p)}>
+                              <IconChartLine size={16} />
+                            </ActionIcon>
+                          )}
+                          {editable && p && !p.formula ? (
+                            <CommentButton value={comments[p.id] ?? ''} onChange={(x) => (setComments((c) => ({ ...c, [p.id]: x })), setDirty(true))} name={row.name} />
+                          ) : (
+                            row.comment && (
+                              <Tooltip label={row.comment}>
+                                <IconMessage size={16} />
+                              </Tooltip>
+                            )
+                          )}
+                        </Group>
                       </Table.Td>
                     </Table.Tr>
                   )
-                const p = byId.get(row.parameterId!)
-                const val = p ? (values[p.id] ?? '') : (row.value ?? '')
-                const flag = p && !approved ? flagOf(val, p.rangeFor, p.resultType) : row.flag
-                return (
-                  <Table.Tr key={row.parameterId ?? i} style={{ background: flag === 'LL' || flag === 'HH' ? 'var(--mantine-color-red-light)' : undefined }}>
-                    <Table.Td>
-                      <Text size="sm" fw={row.bold ? 600 : undefined}>
-                        {row.name}
-                      </Text>
-                      {p?.formula && (
-                        <Text size="xs" c="dimmed">
-                          Calculated
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <MachineCell p={p} onUse={editable && p && !p.formula && p.machine && p.machine.value !== val ? () => copyMachine([p]) : undefined} />
-                    </Table.Td>
-                    <Table.Td>
-                      {!editable || !p ? (
-                        <Text size="sm" fw={flag ? 700 : undefined} c={flag ? 'red' : undefined}>
-                          {val || '—'}
-                        </Text>
-                      ) : p.formula ? (
-                        <TextInput size="xs" value={val} readOnly variant="filled" aria-label={row.name} />
-                      ) : p.resultType === 'text' || p.options.length ? (
-                        <Autocomplete
-                          size="xs"
-                          aria-label={row.name}
-                          data={[...new Set(p.options.map((o) => o.value))]}
-                          value={val}
-                          onChange={(x) => set(p.id, x)}
-                          onBlur={() => expand(p)}
-                          placeholder={
-                            p.options.length
-                              ? p.options
-                                  .map((o) => `${o.key}=${o.value}`)
-                                  .join(', ')
-                                  .slice(0, 40)
-                              : undefined
-                          }
-                        />
-                      ) : (
-                        <TextInput
-                          size="xs"
-                          inputMode="decimal"
-                          aria-label={row.name}
-                          value={val}
-                          onChange={(e) => set(p.id, e.currentTarget.value)}
-                          error={val && !Number.isFinite(Number(val)) ? 'Number' : undefined}
-                        />
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <FlagBadge flag={flag} />
-                    </Table.Td>
-                    <Table.Td>{row.unit ?? ''}</Table.Td>
-                    <Table.Td>{p?.range ?? row.range}</Table.Td>
-                    <Table.Td>
-                      {p && (
-                        <Group gap={6} wrap="nowrap">
-                          {lastValues(p).map((h, k) => (
-                            <Tooltip key={k} label={formatDay(h.date)}>
-                              <Text size="xs" c={h.flag ? 'orange' : 'dimmed'} fw={h.flag ? 600 : undefined}>
-                                {h.value}
-                              </Text>
-                            </Tooltip>
-                          ))}
-                        </Group>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <AmendmentsCell list={row.parameterId ? amended.get(row.parameterId) : undefined} name={row.name} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={2} wrap="nowrap" justify="flex-end">
-                        {p && p.resultType === 'numeric' && trendPoints(p, val).length > 1 && (
-                          <ActionIcon variant="subtle" aria-label={`Trend of ${row.name}`} onClick={() => setTrendOf(p)}>
-                            <IconChartLine size={16} />
-                          </ActionIcon>
-                        )}
-                        {editable && p && !p.formula ? (
-                          <CommentButton value={comments[p.id] ?? ''} onChange={(x) => (setComments((c) => ({ ...c, [p.id]: x })), setDirty(true))} name={row.name} />
-                        ) : (
-                          row.comment && (
-                            <Tooltip label={row.comment}>
-                              <IconMessage size={16} />
-                            </Tooltip>
-                          )
-                        )}
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                )
-              })}
-            </Table.Tbody>
-          </Table>
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
         {r.reportType === 'text' && <Textarea label="Report" autosize minRows={6} value={textReport} onChange={(e) => (setTextReport(e.currentTarget.value), setDirty(true))} readOnly={!editable} />}
         <Group align="flex-end" gap="xs">

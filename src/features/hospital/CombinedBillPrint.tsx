@@ -6,6 +6,7 @@ import { isApiError } from '@/api/client'
 import { Letterhead } from '@/features/print/Letterhead'
 import { PrintSheet } from '@/features/print/PrintLayout'
 import { useLetterhead } from '@/features/print/queries'
+import { useValueList } from '@/features/masters/queries'
 import { formatDateTime } from '@/lib/dates'
 import { amountInWords, formatINR } from '@/lib/money'
 import type { BillView } from '@/types/opd'
@@ -15,12 +16,29 @@ const cell: CSSProperties = { border: '1px solid #777', padding: '3px 6px' }
 const num: CSSProperties = { ...cell, textAlign: 'right' }
 const head: CSSProperties = { ...cell, fontWeight: 700, background: '#f1f3f5' }
 
+/** How a bill was paid, from its receipts ("UPI", "Cash + UPI", "Advance"); the payer (cash or panel) is separate. */
+function paidBy(b: BillView, label: (code: string) => string): string {
+  const modes = new Set<string>()
+  let viaReceipts = 0
+  for (const r of b.receipts ?? [])
+    for (const l of r.lines)
+      if (l.amountPaise > 0) {
+        modes.add(label(l.mode))
+        viaReceipts += l.amountPaise
+      }
+  // Money taken from the advance is not a receipt line of the bill.
+  if (b.paidPaise > viaReceipts) modes.add('Advance')
+  return [...modes].join(' + ')
+}
+
 /** Combined bill (billing manual, 22-Dec): several bills of one patient printed together, bill by bill, with one total. */
 export function CombinedBillPrint() {
   const [params] = useSearchParams()
   const ids = [...new Set((params.get('ids') ?? '').split(',').filter(Boolean))]
   const res = useQueries({ queries: ids.map((id) => ({ queryKey: ['bills', 'one', id], queryFn: () => getBill(id) })) })
   const { data: lh } = useLetterhead()
+  const { data: modes } = useValueList('paymentMode')
+  const modeLabel = (c: string) => modes?.find((m) => m.code === c)?.label ?? c
   const bills = res
     .map((r) => r.data)
     .filter((b): b is BillView => !!b)
@@ -64,7 +82,8 @@ export function CombinedBillPrint() {
                 return [
                   <tr key={`${b.id}-h`}>
                     <td style={{ ...cell, fontWeight: 700, background: '#fafafa' }} colSpan={4}>
-                      {b.billNo} · {formatDateTime(b.createdAt)} · {b.payerName}
+                      {b.billNo} · {formatDateTime(b.createdAt)} · Payer: {b.payerName}
+                      {paidBy(b, modeLabel) ? ` · Paid by ${paidBy(b, modeLabel)}` : ''}
                       {b.status === 'cancelled' ? ' · CANCELLED' : ''}
                     </td>
                   </tr>,

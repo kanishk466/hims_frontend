@@ -165,7 +165,14 @@ export function GlassRxPrint() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ height: 28 }} />
               <b>{v.visit.doctorName}</b>
+              {v.visit.doctorQualification && <div className="muted">{v.visit.doctorQualification}</div>}
               <div className="muted">{v.visit.departmentName}</div>
+              {v.visit.doctorRegistrationNo && (
+                <div className="muted">
+                  Reg. no. {v.visit.doctorRegistrationNo}
+                  {v.visit.doctorCouncil ? ` (${v.visit.doctorCouncil})` : ''}
+                </div>
+              )}
             </div>
           </div>
         </div>

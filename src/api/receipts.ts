@@ -18,6 +18,8 @@ export interface ReceiptSearchRow {
   uhid: string
   billId: string | null
   billNo: string | null
+  /** A cash refund of returned items: the credit note it pays out (older servers leave it out). */
+  returnNoteNo?: string | null
   receivedByName: string
 }
 

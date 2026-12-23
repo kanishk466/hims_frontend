@@ -132,20 +132,25 @@ function CountForm({ mine }: { mine: MyCounter }) {
   const nonCashOff = nonCashModes.some((m) => (confirmed[m.mode] ?? m.systemPaise) !== m.systemPaise)
   const needsReason = Math.abs(variance) > mine.tolerancePaise || nonCashOff
 
-  const send = () =>
+  // The handover print tab opens on the click (a tab opened after the save is blocked as a pop-up).
+  const send = () => {
+    const tab = window.open('', '_blank')
     submit.mutate(
       { notes: Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, v || 0])), coinsPaise: coins, nonCash: nonCashModes.map((m) => ({ mode: m.mode, confirmedPaise: confirmed[m.mode] ?? m.systemPaise })), reason: reason.trim() || undefined },
       {
         onSuccess: (c) => {
           notifySaved(`Handed over ${formatINR(c.cashCountedPaise)} cash. Accounts will accept it.`)
-          window.open(`/print/handover/${c.id}`, '_blank')
+          if (tab) tab.location.href = `/print/handover/${c.id}`
+          else window.open(`/print/handover/${c.id}`, '_blank')
         },
         onError: (e) => {
+          tab?.close()
           if (e && typeof e === 'object' && 'code' in e && e.code === 'reason') setReasonError('Explain the difference')
           showApiError(e)
         },
       },
     )
+  }
 
   return (
     <Card withBorder radius="md">

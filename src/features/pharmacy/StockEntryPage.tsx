@@ -1,7 +1,8 @@
-import { ActionIcon, Alert, Badge, Button, Card, Grid, Group, NumberInput, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
-import { DatePickerInput } from '@mantine/dates'
+import { ActionIcon, Alert, Anchor, Badge, Button, Card, Grid, Group, NumberInput, SegmentedControl, Select, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
+import { DatePickerInput, MonthPickerInput } from '@mantine/dates'
 import { IconCheck, IconFileImport, IconPrinter, IconTrash } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Can } from '@/auth/Can'
 import { useCan } from '@/auth/useCan'
 import { MoneyInput } from '@/components/MoneyInput'
@@ -249,6 +250,16 @@ function NewEntry({ editing, onDone }: { editing: StockEntry | null; onDone: () 
                   data={(suppliers ?? []).map((sp) => ({ value: sp.id, label: sp.name }))}
                   value={supplierId}
                   onChange={setSupplierId}
+                  description={
+                    suppliers && suppliers.length === 0 ? (
+                      <>
+                        No suppliers yet:{' '}
+                        <Anchor component={Link} to="/masters/suppliers" size="xs">
+                          add one in Masters
+                        </Anchor>
+                      </>
+                    ) : undefined
+                  }
                 />
               </Grid.Col>
             )}
@@ -349,13 +360,14 @@ function NewEntry({ editing, onDone }: { editing: StockEntry | null; onDone: () 
                       <TextInput size="xs" value={r.batchNo} onChange={(e) => set(i, { batchNo: e.currentTarget.value.toUpperCase() })} aria-label={`Batch of ${r.name}`} />
                     </Table.Td>
                     <Table.Td>
-                      <DatePickerInput
+                      {/* Expiry is printed as a month: pick the month, saved as its last day. */}
+                      <MonthPickerInput
                         size="xs"
                         clearable={r.expirable !== true}
                         placeholder={r.expirable === false ? 'Does not expire' : undefined}
-                        value={r.expiry || null}
-                        onChange={(v) => set(i, { expiry: typeof v === 'string' ? v.slice(0, 10) : '' })}
-                        minDate={todayIST()}
+                        value={r.expiry ? `${r.expiry.slice(0, 7)}-01` : null}
+                        onChange={(v) => set(i, { expiry: typeof v === 'string' && v ? endOfMonth(v) : '' })}
+                        minDate={`${todayIST().slice(0, 7)}-01`}
                         valueFormat="MMM YYYY"
                         aria-label={`Expiry of ${r.name}`}
                       />
@@ -584,4 +596,11 @@ function EntryList({ onEdit }: { onEdit: (e: StockEntry) => void }) {
       </Table>
     </Card>
   )
+}
+
+/** The last day of the month of a YYYY-MM-DD date (2028-12-01 → 2028-12-31). */
+export function endOfMonth(ymd: string): string {
+  const [y, m] = ymd.slice(0, 7).split('-').map(Number)
+  const last = new Date(Date.UTC(y!, m!, 0)).getUTCDate()
+  return `${ymd.slice(0, 7)}-${String(last).padStart(2, '0')}`
 }

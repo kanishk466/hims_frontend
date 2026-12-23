@@ -84,7 +84,8 @@ function DoctorQueue({ doctorId, rows }: { doctorId: string; rows: VisitRow[] })
             leftSection={<IconSpeakerphone size={14} />}
             onClick={() => callNext.mutate(doctorId, { onSuccess: (v) => notifySaved(v ? `Token ${v.token} called` : 'Nobody is waiting.'), onError: (e) => showApiError(e) })}
             loading={callNext.isPending}
-            disabled={!!inside}
+            disabled={!!inside || waiting.length === 0}
+            title={waiting.length === 0 ? 'Nobody is waiting' : undefined}
           >
             Call next
           </Button>

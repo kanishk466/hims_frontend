@@ -15,6 +15,7 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { matchImportOption, parseImportBool, type ImportColumn } from '@/lib/excelImport'
 import { DRUG_SCHEDULE_LABELS, DRUG_SCHEDULES, drugInputSchema, ITEM_GST_RATES, ITEM_TYPE_LABELS, ITEM_TYPES, ITEM_UNITS, type Drug, type DrugInput, type ItemType } from '@/types/masters'
 import type { ValueListItem } from '@/types/valueLists'
+import { OPTICAL_CATEGORIES } from '@/types/optical'
 import { useDrugs, useGenerics, useSaveDrug, useSetDrugActive, useValueList } from './queries'
 import { useManufacturers } from '../pharmacy/queries'
 
@@ -322,6 +323,11 @@ const blank: DrugInput = {
   isConsumable: false,
   atcCode: '',
 }
+/** Defaults for a new optical item: counted in pieces, GST 12%, no expiry, not a drug. */
+const OPTICAL_DEFAULTS: Partial<DrugInput> = { form: '', generic: '', strength: '', schedule: 'none', unit: 'Piece', purchaseUnit: 'Piece', packSize: 1, hsnCode: '9003', gstPercent: 12, isExpirable: false, stockType: 'nonConsumable' }
+/** HSN of each optical category: frames 9003, lenses 9001, sunglasses 9004. */
+type OpticalCategory = (typeof OPTICAL_CATEGORIES)[number]
+const OPTICAL_HSN: Record<OpticalCategory, string> = { Frame: '9003', Lens: '9001', Sunglass: '9004', 'Contact lens': '9001', Accessory: '9003' }
 const TEXT_FIELDS = ['manufacturer', 'drugClass', 'code', 'hsnCode', 'barcode', 'rackName', 'shelfName', 'purchaseUnit', 'atcCode'] as const
 /** Store Item Master (13-Dec): yes/no flags. */
 const FLAGS = [
@@ -344,9 +350,16 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
   const e = formState.errors
   const type = useWatch({ control, name: 'itemType' }) ?? 'medicine'
   const isMedicine = type === 'medicine'
+  const isOptical = type === 'optical'
+  // A new optical item starts with optical defaults, not a medicine's (strip of 10 tablets, HSN 3004, expiry).
+  useEffect(() => {
+    if (!opened || drug || !isOptical) return
+    for (const [k, v] of Object.entries(OPTICAL_DEFAULTS)) setValue(k as keyof DrugInput, v as never)
+  }, [opened, drug, isOptical, setValue])
 
-  const onSubmit = handleSubmit((input) =>
-    save.mutate(
+  const onSubmit = handleSubmit((input) => {
+    if (input.itemType === 'optical' && !input.form) return setError('form', { message: 'Choose the category' })
+    return save.mutate(
       { id: drug?.id, input },
       {
         onSuccess: (d) => {
@@ -355,8 +368,8 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
         },
         onError: (err) => showApiError(err, setError),
       },
-    ),
-  )
+    )
+  })
 
   return (
     <Modal opened={opened} onClose={onClose} title={drug ? `Edit ${drug.brand}` : 'Add item'} size="xl">
@@ -376,9 +389,9 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
           />
           <Grid gap="sm">
             <Grid.Col span={{ base: 12, sm: 6 }}>
-              <TextInput label={isMedicine ? 'Brand name' : 'Item name'} placeholder={isMedicine ? 'e.g. Dolo 650' : 'e.g. Surgical gloves'} withAsterisk data-autofocus {...register('brand')} error={e.brand?.message} />
+              <TextInput label={isMedicine ? 'Brand name' : 'Item name'} placeholder={isMedicine ? 'e.g. Dolo 650' : isOptical ? 'e.g. Titan full rim frame' : 'e.g. Surgical gloves'} withAsterisk data-autofocus {...register('brand')} error={e.brand?.message} />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 6 }}>
+            <Grid.Col span={{ base: 12, sm: 6 }} display={isOptical ? 'none' : undefined}>
               <Controller
                 control={control}
                 name="generic"
@@ -387,7 +400,7 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
                 )}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 4 }}>
+            <Grid.Col span={{ base: 6, sm: 4 }} display={isOptical ? 'none' : undefined}>
               <TextInput label="Strength" placeholder="500 mg" withAsterisk={isMedicine} {...register('strength')} error={e.strength?.message} />
             </Grid.Col>
             <Grid.Col span={{ base: 6, sm: 4 }}>
@@ -395,11 +408,26 @@ function DrugFormModal({ opened, onClose, drug }: { opened: boolean; onClose: ()
                 control={control}
                 name="form"
                 render={({ field, fieldState }) => (
-                  <Select label="Form" withAsterisk={isMedicine} clearable={!isMedicine} searchable data={(forms ?? []).map((f) => ({ value: f.code, label: f.label }))} allowDeselect={false} value={field.value} onChange={(v) => field.onChange(v ?? '')} error={fieldState.error?.message} />
+                  <Select
+                    label={isOptical ? 'Category' : 'Form'}
+                    description={isOptical ? 'Optical booking lists items by this' : undefined}
+                    withAsterisk={isMedicine || isOptical}
+                    clearable={!isMedicine}
+                    searchable
+                    // Optical items are grouped as Frame / Lens / Sunglass…, not by dosage form.
+                    data={isOptical ? OPTICAL_CATEGORIES.map((c) => ({ value: c, label: c })) : (forms ?? []).map((f) => ({ value: f.code, label: f.label }))}
+                    allowDeselect={false}
+                    value={field.value || null}
+                    onChange={(v) => {
+                      field.onChange(v ?? '')
+                      if (isOptical && v && !drug) setValue('hsnCode', OPTICAL_HSN[v as OpticalCategory] ?? '9003')
+                    }}
+                    error={fieldState.error?.message}
+                  />
                 )}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 4 }}>
+            <Grid.Col span={{ base: 12, sm: 4 }} display={isOptical ? 'none' : undefined}>
               <Controller
                 control={control}
                 name="schedule"

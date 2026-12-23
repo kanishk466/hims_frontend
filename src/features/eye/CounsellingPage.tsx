@@ -308,7 +308,9 @@ function EstimateModal({ opened, onClose, a, payer }: { opened: boolean; onClose
   const gross = lines.reduce((s, l) => s + (Number(l.rupees) || 0), 0)
   const net = Math.max(0, gross - (Number(discount) || 0))
   const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
-  const submit = () =>
+  // The print tab opens on the click (a tab opened after the save is blocked as a pop-up).
+  const submit = () => {
+    const tab = window.open('', '_blank')
     create.mutate(
       {
         adviceId: a.id,
@@ -324,11 +326,16 @@ function EstimateModal({ opened, onClose, a, payer }: { opened: boolean; onClose
         onSuccess: (e) => {
           notifySaved(`Estimate ${e.estimateNo} made.`)
           onClose()
-          window.open(`/print/eye-estimate/${e.id}`, '_blank')
+          if (tab) tab.location.href = `/print/eye-estimate/${e.id}`
+          else window.open(`/print/eye-estimate/${e.id}`, '_blank')
         },
-        onError: (e) => showApiError(e),
+        onError: (e) => {
+          tab?.close()
+          showApiError(e)
+        },
       },
     )
+  }
   return (
     <Modal opened={opened} onClose={onClose} title={`Estimate — ${a.surgeryName}`} size="lg">
       <Text size="sm" c="dimmed" mb="xs">

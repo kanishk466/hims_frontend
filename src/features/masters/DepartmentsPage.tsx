@@ -106,7 +106,19 @@ export function DepartmentsPage() {
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm">{d.type === 'clinical' ? 'Clinical' : d.type === 'pharmacy' ? 'Pharmacy store' : 'Non-clinical'}</Text>
+                    <Group gap={6} wrap="nowrap">
+                      <Text size="sm">{d.type === 'clinical' ? 'Clinical' : d.type === 'pharmacy' ? 'Pharmacy store' : 'Non-clinical'}</Text>
+                      {d.casualty && (
+                        <Badge size="xs" color="red" variant="light">
+                          Casualty
+                        </Badge>
+                      )}
+                      {d.specialty === 'eye' && (
+                        <Badge size="xs" color="blue" variant="light">
+                          Eye
+                        </Badge>
+                      )}
+                    </Group>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm">{doctorCount(d.id)}</Text>

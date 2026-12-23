@@ -204,7 +204,19 @@ export interface AdviceRow extends SurgeryAdvice {
 }
 
 export interface EyeVisit {
-  visit: { id: string; visitNo: string; date: string; token: string; status: string; doctorId: string; doctorName: string; departmentName: string }
+  visit: {
+    id: string
+    visitNo: string
+    date: string
+    token: string
+    status: string
+    doctorId: string
+    doctorName: string
+    departmentName: string
+    doctorQualification?: string
+    doctorRegistrationNo?: string
+    doctorCouncil?: string
+  }
   patient: EyePatient & { allergies: string[]; chronicConditions: string[] }
   workup: EyeWorkup | null
   previousWorkup: (EyeWorkup & { visitDate: string }) | null

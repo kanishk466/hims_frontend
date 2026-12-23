@@ -54,142 +54,146 @@ export function RxEditor({ value, onChange, allergies, readOnly }: Props) {
   return (
     <Stack gap="xs">
       {value.length > 0 && (
-        <Table verticalSpacing={4} horizontalSpacing={6} withRowBorders>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Drug</Table.Th>
-              <Table.Th w={90}>Dose</Table.Th>
-              <Table.Th w={150}>How often</Table.Th>
-              <Table.Th w={130}>When</Table.Th>
-              <Table.Th w={140}>For</Table.Th>
-              <Table.Th w={70}>Qty / refill</Table.Th>
-              <Table.Th w={30} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {value.map((it, i) => {
-              const bad = alerts.some((a) => a.drugId === it.drugId && a.kind === 'allergy')
-              return (
-                <Table.Tr key={`${it.drugId}-${i}`} bg={bad ? 'var(--mantine-color-red-light)' : undefined}>
-                  <Table.Td>
-                    <Text size="sm" fw={600}>
-                      {it.brand}{' '}
-                      <Text span size="xs" c="dimmed" fw={400}>
-                        {it.strength}
+        // In a narrow window the table scrolls sideways instead of squeezing the selects until
+        // the chosen frequency (BD, TDS…) no longer shows.
+        <Table.ScrollContainer minWidth={720} type="native">
+          <Table verticalSpacing={4} horizontalSpacing={6} withRowBorders>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Drug</Table.Th>
+                <Table.Th w={90}>Dose</Table.Th>
+                <Table.Th w={150}>How often</Table.Th>
+                <Table.Th w={130}>When</Table.Th>
+                <Table.Th w={140}>For</Table.Th>
+                <Table.Th w={70}>Qty / refill</Table.Th>
+                <Table.Th w={30} />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {value.map((it, i) => {
+                const bad = alerts.some((a) => a.drugId === it.drugId && a.kind === 'allergy')
+                return (
+                  <Table.Tr key={`${it.drugId}-${i}`} bg={bad ? 'var(--mantine-color-red-light)' : undefined}>
+                    <Table.Td>
+                      <Text size="sm" fw={600}>
+                        {it.brand}{' '}
+                        <Text span size="xs" c="dimmed" fw={400}>
+                          {it.strength}
+                        </Text>
                       </Text>
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      {it.generic}
-                    </Text>
-                    <TextInput
-                      size="xs"
-                      mt={4}
-                      variant="unstyled"
-                      placeholder="+ instruction (e.g. only if fever)"
-                      aria-label={`Instruction for ${it.brand}`}
-                      value={it.instructions ?? ''}
-                      readOnly={readOnly}
-                      onChange={(e) => update(i, { instructions: e.currentTarget.value })}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    <TextInput size="xs" aria-label={`Dose of ${it.brand}`} value={it.dose} readOnly={readOnly} onChange={(e) => update(i, { dose: e.currentTarget.value })} />
-                  </Table.Td>
-                  <Table.Td>
-                    <Select
-                      size="xs"
-                      aria-label={`Frequency of ${it.brand}`}
-                      data={opts(freq)}
-                      value={it.frequency}
-                      readOnly={readOnly}
-                      allowDeselect={false}
-                      onChange={(v) => v && update(i, { frequency: v })}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    <Select
-                      size="xs"
-                      aria-label={`Timing of ${it.brand}`}
-                      data={opts(timing)}
-                      value={it.timing || null}
-                      readOnly={readOnly}
-                      clearable
-                      onChange={(v) => update(i, { timing: v ?? '' })}
-                    />
-                    <Select
-                      size="xs"
-                      mt={4}
-                      aria-label={`Route of ${it.brand}`}
-                      data={opts(routes)}
-                      value={it.route}
-                      readOnly={readOnly}
-                      allowDeselect={false}
-                      onChange={(v) => v && update(i, { route: v })}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap={4} wrap="nowrap">
-                      <NumberInput
+                      <Text size="xs" c="dimmed">
+                        {it.generic}
+                      </Text>
+                      <TextInput
                         size="xs"
-                        w={52}
-                        min={1}
-                        max={365}
-                        hideControls
-                        aria-label={`Duration of ${it.brand}`}
-                        value={it.duration}
+                        mt={4}
+                        variant="unstyled"
+                        placeholder="+ instruction (e.g. only if fever)"
+                        aria-label={`Instruction for ${it.brand}`}
+                        value={it.instructions ?? ''}
                         readOnly={readOnly}
-                        onChange={(v) => update(i, { duration: Number(v) || 1 })}
+                        onChange={(e) => update(i, { instructions: e.currentTarget.value })}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      <TextInput size="xs" aria-label={`Dose of ${it.brand}`} value={it.dose} readOnly={readOnly} onChange={(e) => update(i, { dose: e.currentTarget.value })} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Select
+                        size="xs"
+                        aria-label={`Frequency of ${it.brand}`}
+                        data={opts(freq)}
+                        value={it.frequency}
+                        readOnly={readOnly}
+                        allowDeselect={false}
+                        onChange={(v) => v && update(i, { frequency: v })}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      <Select
+                        size="xs"
+                        aria-label={`Timing of ${it.brand}`}
+                        data={opts(timing)}
+                        value={it.timing || null}
+                        readOnly={readOnly}
+                        clearable
+                        onChange={(v) => update(i, { timing: v ?? '' })}
                       />
                       <Select
                         size="xs"
-                        w={78}
-                        aria-label={`Duration unit of ${it.brand}`}
-                        data={[
-                          { value: 'D', label: 'days' },
-                          { value: 'W', label: 'wks' },
-                          { value: 'M', label: 'mths' },
-                        ]}
-                        value={it.durationUnit}
+                        mt={4}
+                        aria-label={`Route of ${it.brand}`}
+                        data={opts(routes)}
+                        value={it.route}
                         readOnly={readOnly}
                         allowDeselect={false}
-                        onChange={(v) =>
-                          v &&
-                          update(i, {
-                            durationUnit: v as RxItem['durationUnit'],
-                          })
-                        }
+                        onChange={(v) => v && update(i, { route: v })}
                       />
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{it.qty ?? '–'}</Text>
-                    <NumberInput
-                      size="xs"
-                      mt={4}
-                      w={60}
-                      min={0}
-                      max={12}
-                      hideControls
-                      placeholder="Refill"
-                      aria-label={`Refill months for ${it.brand}`}
-                      title="Refill (months)"
-                      value={it.refillMonths ?? ''}
-                      readOnly={readOnly}
-                      onChange={(v) => update(i, { refillMonths: v === '' || Number(v) === 0 ? undefined : Number(v) })}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    {!readOnly && (
-                      <ActionIcon variant="subtle" color="gray" aria-label={`Remove ${it.brand}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
-                        <IconX size={16} />
-                      </ActionIcon>
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              )
-            })}
-          </Table.Tbody>
-        </Table>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} wrap="nowrap">
+                        <NumberInput
+                          size="xs"
+                          w={52}
+                          min={1}
+                          max={365}
+                          hideControls
+                          aria-label={`Duration of ${it.brand}`}
+                          value={it.duration}
+                          readOnly={readOnly}
+                          onChange={(v) => update(i, { duration: Number(v) || 1 })}
+                        />
+                        <Select
+                          size="xs"
+                          w={78}
+                          aria-label={`Duration unit of ${it.brand}`}
+                          data={[
+                            { value: 'D', label: 'days' },
+                            { value: 'W', label: 'wks' },
+                            { value: 'M', label: 'mths' },
+                          ]}
+                          value={it.durationUnit}
+                          readOnly={readOnly}
+                          allowDeselect={false}
+                          onChange={(v) =>
+                            v &&
+                            update(i, {
+                              durationUnit: v as RxItem['durationUnit'],
+                            })
+                          }
+                        />
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{it.qty ?? '–'}</Text>
+                      <NumberInput
+                        size="xs"
+                        mt={4}
+                        w={60}
+                        min={0}
+                        max={12}
+                        hideControls
+                        placeholder="Refill"
+                        aria-label={`Refill months for ${it.brand}`}
+                        title="Refill (months)"
+                        value={it.refillMonths ?? ''}
+                        readOnly={readOnly}
+                        onChange={(v) => update(i, { refillMonths: v === '' || Number(v) === 0 ? undefined : Number(v) })}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      {!readOnly && (
+                        <ActionIcon variant="subtle" color="gray" aria-label={`Remove ${it.brand}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                          <IconX size={16} />
+                        </ActionIcon>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                )
+              })}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       )}
       {alerts.length > 0 && (
         <Alert color={alerts.some((a) => a.kind === 'allergy') ? 'red' : 'orange'} variant="light" p="xs" icon={<IconAlertTriangle size={16} />}>

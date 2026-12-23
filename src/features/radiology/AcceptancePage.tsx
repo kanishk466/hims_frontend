@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Badge, Button, Card, Checkbox, Group, Menu, Modal, SegmentedControl, Select, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconBell, IconBellOff, IconDots, IconDoorEnter, IconDoorExit, IconEyeOff, IconFileText, IconRotateClockwise, IconX } from '@tabler/icons-react'
@@ -18,6 +19,8 @@ const LEGEND: RadStatus[] = ['new', 'called', 'absent', 'in', 'done', 'rejected'
 const rowBg = (s: RadStatus) => (s === 'cancelled' ? undefined : `var(--mantine-color-${RAD_STATUS[s].color}-light)`)
 
 /** Radiology (15-Dec): Radiology acceptance — call the patient, mark absent, take in (accession no.), out, or reject. */
+const STICKY_ACTIONS: CSSProperties = { position: 'sticky', right: 0, background: 'var(--mantine-color-body)', boxShadow: '-6px 0 6px -6px rgba(0,0,0,0.3)' }
+
 export function AcceptancePage() {
   const navigate = useNavigate()
   const [mode, setMode] = useState<'waiting' | 'accepted' | 'rejected'>('waiting')
@@ -103,7 +106,8 @@ export function AcceptancePage() {
                 <Table.Th>Status</Table.Th>
                 <Table.Th>{mode === 'rejected' ? 'Reason' : 'Technician'}</Table.Th>
                 <Table.Th>Portable</Table.Th>
-                <Table.Th />
+                {/* The actions stay in view when a narrow window scrolls the table sideways. */}
+                <Table.Th style={STICKY_ACTIONS} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -157,7 +161,7 @@ export function AcceptancePage() {
                       onChange={(e) => go(r, r.status as 'new', { portable: e.currentTarget.checked })}
                     />
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td style={STICKY_ACTIONS}>
                     <Group gap={4} wrap="nowrap" justify="flex-end">
                       {canMove && (r.status === 'new' || r.status === 'absent') && (
                         <Button size="compact-sm" variant="light" leftSection={<IconBell size={14} />} onClick={() => go(r, 'called')}>

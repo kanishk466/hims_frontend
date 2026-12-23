@@ -8,9 +8,15 @@ interface MoneyInputProps extends Omit<NumberInputProps, 'value' | 'onChange' | 
 }
 
 /** Rupee input that stores integer paise. Shows ₹ and Indian digit grouping (1,25,000). */
-export function MoneyInput({ value, onChange, ...rest }: MoneyInputProps) {
+export function MoneyInput({ value, onChange, onFocus, ...rest }: MoneyInputProps) {
   return (
     <NumberInput
+      // A pre-filled amount (a default fee, the balance) is selected on focus, so typing replaces
+      // it instead of being added after it (500 then "800" became ₹5,00,800).
+      onFocus={(e) => {
+        e.currentTarget.select()
+        onFocus?.(e)
+      }}
       prefix="₹ "
       thousandSeparator=","
       thousandsGroupStyle="lakh"

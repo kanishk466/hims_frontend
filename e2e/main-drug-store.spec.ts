@@ -125,11 +125,9 @@ test.describe('main drug store', () => {
     await expect(page.getByLabel('Quantity of Crocin 500 mg', { exact: true })).toHaveValue('80')
     await page.getByLabel('Batch of Crocin 500 mg').fill('CR-PO1')
     await page.getByLabel('Expiry of Crocin 500 mg').click()
-    for (let i = 0; i < 14; i++) await page.locator('[data-direction="next"]').first().click()
-    await page
-      .getByRole('button', { name: /^15 \w+ \d{4}$/ })
-      .first()
-      .click()
+    // Expiry is a month picker: next year, June (saved as 30 June).
+    await page.locator('[data-direction="next"]').first().click()
+    await page.getByRole('button', { name: /^Jun$/ }).first().click()
     await page.getByLabel('MRP of Crocin 500 mg').fill('2.50')
     await page.getByLabel('Invoice no.').fill(`INV-${Date.now().toString().slice(-6)}`)
     await page.screenshot({ path: `${SHOTS}/5-grn-by-po.png`, fullPage: true })

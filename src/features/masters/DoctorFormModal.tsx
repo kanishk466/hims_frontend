@@ -93,7 +93,9 @@ export function DoctorFormModal({ opened, onClose, doctor }: Props) {
                     label="Department"
                     withAsterisk
                     searchable
-                    data={(departments ?? []).map((d) => ({ value: d.id, label: d.name }))}
+                    // Type a few letters and Enter picks the first match; a pharmacy store has no doctors.
+                    selectFirstOptionOnChange
+                    data={(departments ?? []).filter((d) => d.type !== 'pharmacy' || d.id === field.value).map((d) => ({ value: d.id, label: d.name }))}
                     nothingFoundMessage="Add the department first"
                     error={fieldState.error?.message}
                     value={field.value || null}

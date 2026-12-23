@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Badge, Button, Card, Grid, Group, Modal, NumberInput
 import { DatePickerInput } from '@mantine/dates'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconCheck, IconEdit, IconEyeglass, IconPlus, IconPrinter, IconSearch, IconTrash, IconUser } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isApiError, request } from '@/api/client'
@@ -94,12 +94,16 @@ export function OpticalBookingPage() {
           ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
         }
       : null
-  const [debounced] = useDebouncedValue(input ? { ...input, depositPaise: 0 } : null, 250)
+  // Only what changes the price is priced: the deposit, delivery date and remarks do not, so
+  // typing them no longer blanks the total. While a new price loads the last one stays on screen.
+  const priced = input ? (({ depositPaise: _d, expectedDate: _e, remarks: _r, ...rest }) => ({ ...rest, depositPaise: 0 }))(input) : null
+  const [debounced] = useDebouncedValue(priced, 250)
   const preview = useQuery({
     queryKey: ['optical', 'preview', debounced],
     queryFn: () => request<BillPreview>('/optical/orders/preview', { method: 'POST', body: debounced }),
     enabled: !!debounced,
     retry: false,
+    placeholderData: keepPreviousData,
   })
   const p = preview.data
   const net = p?.patientNetPaise ?? 0
@@ -317,7 +321,7 @@ export function OpticalBookingPage() {
                   <Button
                     size="md"
                     leftSection={<IconCheck size={18} />}
-                    disabled={!input || !p || deposit > net || (discountPercent > 0 && !discountReason)}
+                    disabled={!input || !p || preview.isPlaceholderData || deposit > net || (discountPercent > 0 && !discountReason)}
                     loading={create.isPending}
                     onClick={save}
                   >

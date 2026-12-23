@@ -444,6 +444,7 @@ function EmergencyForm({
     name: ['isMlc', 'payerId', 'panelType', 'panelCardNo', 'panelPolicyNo', 'panelCardName', 'panelCardExpiry'],
   })
   const e = formState.errors
+  const gender = useWatch({ control, name: 'gender' })
   useEffect(() => reset(blank(defaultDoctorId)), [defaultDoctorId, reset])
 
   const submit = handleSubmit((input) =>
@@ -475,6 +476,8 @@ function EmergencyForm({
                     fullWidth
                     value={f.value ?? ''}
                     onChange={f.onChange}
+                    // Until a gender is chosen none looks picked (the highlight sat on "Not known").
+                    styles={f.value ? undefined : { indicator: { display: 'none' } }}
                     data={[
                       { value: 'M', label: 'Male' },
                       { value: 'F', label: 'Female' },
@@ -510,7 +513,7 @@ function EmergencyForm({
             />
           </Grid.Col>
           <Grid.Col span={{ base: 6, md: 3, lg: 3 }}>
-            <TextInput label="Name, if known" placeholder="Leave empty: “Unknown male”" {...field('name')} />
+            <TextInput label="Name, if known" placeholder={`Leave empty: “Unknown ${gender === 'M' ? 'male' : gender === 'F' ? 'female' : 'person'}”`} {...field('name')} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6, lg: 3 }}>
             <Controller

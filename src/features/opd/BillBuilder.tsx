@@ -91,6 +91,7 @@ export function BillBuilder({ target, onCreated }: { target: BillTarget; onCreat
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [deptFilter, setDeptFilter] = useState<string | null>(null)
   const [searchBy, setSearchBy] = useState<'name' | 'code'>('name')
+  const [serviceSearch, setServiceSearch] = useState('')
   // Cash handed over, for change/return.
   const [tendered, setTendered] = useState<number | undefined>(undefined)
 
@@ -330,7 +331,14 @@ export function BillBuilder({ target, onCreated }: { target: BillTarget; onCreat
               searchable
               data={serviceOptions}
               value={null}
-              onChange={(id) => id && setLines((l) => [...l, { serviceId: id, qty: 1 }])}
+              // The typed text is cleared once a service is added, ready for the next one.
+              searchValue={serviceSearch}
+              onSearchChange={setServiceSearch}
+              onChange={(id) => {
+                if (!id) return
+                setLines((l) => [...l, { serviceId: id, qty: 1 }])
+                setServiceSearch('')
+              }}
               aria-label="Add a service"
               nothingFoundMessage="No service matches these filters"
             />

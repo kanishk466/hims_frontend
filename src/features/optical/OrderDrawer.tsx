@@ -1,8 +1,11 @@
 import { Alert, Badge, Button, Card, Drawer, Group, Modal, NumberInput, PinInput, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, Textarea, TextInput, Timeline } from '@mantine/core'
 import { IconArrowBackUp, IconCheck, IconGift, IconPrinter, IconTruckDelivery, IconX } from '@tabler/icons-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useCan } from '@/auth/useCan'
 import { rxSummary } from '@/features/eye/eyeLib'
+import { PaymentModal } from '@/features/opd/BillingPage'
+import { useBill } from '@/features/opd/queries'
 import { useStock } from '@/features/pharmacy/queries'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, formatDay } from '@/lib/dates'
@@ -60,7 +63,7 @@ function OrderBody({ o }: { o: OpticalOrder }) {
         <Money label="Bill" value={o.netPaise} hint={o.billNo} />
         <Money label="Paid" value={o.paidPaise} />
         <Money label="Balance" value={o.balancePaise} color={o.balancePaise > 0 ? 'red' : 'teal'} />
-        <Money label="Deposit asked" value={o.depositPaise} hint={o.payerName} />
+        <Money label="Deposit asked" value={o.depositPaise} hint={`Payer: ${o.payerName}`} />
       </SimpleGrid>
       {o.status === 'pending' && <Alert color="yellow">Waiting for the deposit at the cashier (bill {o.billNo}). The order is confirmed once it is paid.</Alert>}
       <Card withBorder radius="md" p="sm">
@@ -188,6 +191,10 @@ function Money({ label, value, hint, color }: { label: string; value: number; hi
 function NextStep({ o, onFree }: { o: OpticalOrder; onFree: () => void }) {
   const set = useSetOpticalStatus()
   const [note, setNote] = useState('')
+  const canCollect = useCan('opd.billing.create')
+  const qc = useQueryClient()
+  const [paying, setPaying] = useState(false)
+  const { data: bill } = useBill(paying ? o.billId : null)
   const at = (OPTICAL_STAGES as readonly string[]).indexOf(o.status)
   const later = OPTICAL_NEXT.filter((s) => (OPTICAL_STAGES as readonly string[]).indexOf(s) > at)
   const usual = later.find((s) => !OPTICAL_OPTIONAL.includes(s)) ?? later[0]
@@ -232,9 +239,27 @@ function NextStep({ o, onFree }: { o: OpticalOrder; onFree: () => void }) {
           </Button>
         </Group>
         {target === 'delivered' && o.balancePaise > 0 && (
-          <Text size="sm" c="red">
-            {formatINR(o.balancePaise)} is still due on bill {o.billNo}: the patient pays it at the cashier before delivery.
-          </Text>
+          <Group gap="xs" wrap="nowrap" align="center">
+            <Text size="sm" c="red">
+              {formatINR(o.balancePaise)} is still due on bill {o.billNo}: the patient pays it before delivery.
+            </Text>
+            {/* The balance can be taken right here, as the deposit is on the booking screen. */}
+            {canCollect && o.billId && (
+              <Button size="xs" variant="light" onClick={() => setPaying(true)}>
+                Take payment
+              </Button>
+            )}
+          </Group>
+        )}
+        {paying && bill && (
+          <PaymentModal
+            bill={bill}
+            upiId=""
+            onClose={() => {
+              setPaying(false)
+              void qc.invalidateQueries({ queryKey: ['optical'] })
+            }}
+          />
         )}
         {o.status === 'readyForDelivery' && (
           <Group>

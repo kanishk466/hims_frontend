@@ -64,7 +64,7 @@ export function BillingPage() {
         title="Billing counter"
         meta={
           <>
-            Collected today: <b>{formatINR(total)}</b>
+            Collected today: <b>{bills ? formatINR(total) : '…'}</b>
             {Object.entries(bills?.collectedByMode ?? {}).map(([m, a]) => ` · ${modeLabel(m)} ${formatINR(a)}`)}
           </>
         }
@@ -363,7 +363,12 @@ function VisitList({ selected, onSelect }: { selected: string | null; onSelect: 
                 </Group>
               </UnstyledButton>
             ))}
-        {tab !== 'bills' && rows.length === 0 && (
+        {(tab === 'bills' ? !bills : !visits) && (
+          <Text c="dimmed" ta="center" py="lg" size="sm">
+            Loading…
+          </Text>
+        )}
+        {tab !== 'bills' && visits && rows.length === 0 && (
           <Text c="dimmed" ta="center" py="lg" size="sm">
             Nothing to bill.
           </Text>
@@ -404,7 +409,14 @@ function BillingPanel({ visitId, payBillId }: { visitId: string; payBillId: stri
   const [sending, setSending] = useState<BillView | null>(null)
   const [crediting, setCrediting] = useState<BillView | null>(null)
   const [debiting, setDebiting] = useState<BillView | null>(null)
-  if (!ctx) return null
+  if (!ctx)
+    return (
+      <Card withBorder radius="md" py="lg">
+        <Text c="dimmed" ta="center" size="sm">
+          Loading the visit's bills…
+        </Text>
+      </Card>
+    )
 
   return (
     <Stack>
@@ -656,6 +668,12 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
           <IconCheck size={40} color="var(--mantine-color-teal-6)" />
           <Title order={2}>{formatINR('receiptNo' in result ? result.totalPaise : due)}</Title>
           {'receiptNo' in result ? <Text ff="monospace">{result.receiptNo}</Text> : <Text c="dimmed">Paid entirely from advance</Text>}
+          {/* Part paid from the advance is not on the receipt: say so, so the total adds up. */}
+          {'receiptNo' in result && (fromAdvance ?? 0) > 0 && (
+            <Text size="sm" c="dimmed" aria-label="Paid from advance">
+              + {formatINR(fromAdvance ?? 0)} from advance · total {formatINR(result.totalPaise + (fromAdvance ?? 0))}
+            </Text>
+          )}
           <Group>
             <Can permission="opd.billing.print">
               <Button

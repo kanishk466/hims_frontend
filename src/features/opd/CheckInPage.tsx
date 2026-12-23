@@ -117,7 +117,14 @@ export function CheckInPage() {
         </Grid.Col>
         <Grid.Col style={pane} span={{ base: 12, md: 7 }}>
           {patient ? (
-            <CheckInForm key={`${patient.id}:${appointmentId ?? ''}`} patient={patient} appointmentId={appointmentId} doctorFromLink={params.get('doctor')} onDone={setDone} />
+            <CheckInForm key={`${patient.id}:${appointmentId ?? ''}`} patient={patient} appointmentId={appointmentId} doctorFromLink={params.get('doctor')}
+              onDone={(v) => {
+                // The form behind the token dialog is cleared for the next patient straight away,
+                // instead of showing this patient again under "Already checked in today".
+                setDone(v)
+                setParams(withTab(new URLSearchParams()))
+              }}
+            />
           ) : (
             <Card withBorder radius="md" py="xl">
               <Text c="dimmed" ta="center">

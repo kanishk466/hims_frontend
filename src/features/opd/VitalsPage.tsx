@@ -55,7 +55,12 @@ export function VitalsPage() {
               {found?.truncated ? '+, narrow the filters' : ''})
             </Text>
             <Stack gap={0}>
-              {open.length === 0 && (
+              {!found && (
+                <Text c="dimmed" ta="center" py="lg" size="sm">
+                  Loading…
+                </Text>
+              )}
+              {found && open.length === 0 && (
                 <Text c="dimmed" ta="center" py="lg" size="sm">
                   {filters.vitals === 'pending' && filters.from === todayIST() && filters.to === todayIST() ? 'No patients waiting.' : 'No patients match these filters.'}
                 </Text>

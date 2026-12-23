@@ -2,13 +2,17 @@ import { Alert, Button, Card, Grid, Group, Select, SegmentedControl, Stack, Text
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { admit } from '@/api/ipd'
+import { isApiError } from '@/api/client'
+import { listVisits } from '@/api/visits'
 import { getPatient } from '@/api/patients'
 import { BookingNote } from '@/features/hospital/IpdDeskPages'
 import { useRoomBooking } from '@/features/hospital/queries'
 import { PageHeader } from '@/components/PageHeader'
 import { PatientBadge } from '@/features/opd/PatientBadge'
 import { PatientPicker } from '@/features/opd/PatientPicker'
+import { notifications } from '@mantine/notifications'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
+import { todayIST } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { ADMISSION_TYPE_LABELS, type AdmissionType, type BedOption } from '@/types/ipd'
 import type { PatientBrief } from '@/types/opd'
@@ -89,12 +93,31 @@ export function IpdAdmitPage() {
       live = false
     }
   }, [bookedPatientId])
+  // Errors the server sent per field, shown on those fields (the toast alone named none).
+  const [errs, setErrs] = useState<Record<string, string>>({})
+  const mobileError = f.attMobile && f.attMobile.length !== 10 ? 'Enter a 10-digit mobile number' : (errs['attendant.mobile'] ?? errs.attendant)
+  // A patient still in casualty today is admitted as an emergency unless the desk changes it.
+  const [typeFor, setTypeFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!patient || typeFor === patient.id || usable) return
+    let live = true
+    void listVisits({ date: todayIST(), status: 'open', q: patient.uhid })
+      .then((rows) => {
+        if (!live) return
+        setTypeFor(patient.id)
+        if (rows.some((v) => v.patient.id === patient.id && v.emergency)) setF((x) => ({ ...x, admissionType: 'emergency' }))
+      })
+      .catch(() => live && setTypeFor(patient.id))
+    return () => {
+      live = false
+    }
+  }, [patient, typeFor, usable])
   const { data: past } = usePatientAdmissions(patient?.id)
   const open = past?.find((a) => a.status === 'admitted' || a.status === 'dischargeAdvised')
   const m = useIpdMutation(admit)
   const nav = useNavigate()
   const panel = ctx?.panels.find((p) => p.id === f.payerId)
-  const ok = patient && f.doctorId && f.bedId && f.reason.trim().length >= 3 && !open && (!panel?.priorApproval || f.panelApprovalNo.trim())
+  const ok = patient && f.doctorId && f.bedId && f.reason.trim().length >= 3 && !open && (!panel?.priorApproval || f.panelApprovalNo.trim()) && !(f.attMobile && f.attMobile.length !== 10)
   const submit = () =>
     m.mutate(
       {
@@ -104,7 +127,8 @@ export function IpdAdmitPage() {
         ...(f.panelApprovalNo.trim() ? { panelApprovalNo: f.panelApprovalNo.trim() } : {}),
         admissionType: f.admissionType,
         bedId: f.bedId!,
-        admittedAt: f.admittedAt,
+        // Left blank, the server takes the time of saving.
+        ...(f.admittedAt ? { admittedAt: f.admittedAt } : {}),
         referredBy: f.referredBy,
         reason: f.reason.trim(),
         provisionalDiagnosis: f.provisionalDiagnosis,
@@ -116,9 +140,17 @@ export function IpdAdmitPage() {
           notifySaved(`${a.patient.name} admitted: IPD No. ${a.ipdNo}, ${a.bed?.label ?? ''}.`)
           nav(`/ipd/patients/${a.id}`)
         },
-        onError: (e) => showApiError(e),
+        onError: (e) => {
+          if (isApiError(e) && e.fieldErrors && Object.keys(e.fieldErrors).length) {
+            setErrs(e.fieldErrors)
+            notifications.show({ color: 'red', title: 'Could not save', message: Object.values(e.fieldErrors).join(' · ') })
+            return
+          }
+          showApiError(e)
+        },
       },
     )
+  const clearErr = (k: string) => errs[k] && setErrs(({ [k]: _drop, ...rest }) => rest)
   return (
     <Stack gap="lg">
       <PageHeader title="Patient admission" />
@@ -151,7 +183,8 @@ export function IpdAdmitPage() {
               withAsterisk
               data={(ctx?.doctors ?? []).map((d) => ({ value: d.id, label: `${d.name}${d.departmentName ? ` (${d.departmentName})` : ''}` }))}
               value={f.doctorId}
-              onChange={(v) => setF({ ...f, doctorId: v })}
+              onChange={(v) => (setF({ ...f, doctorId: v }), clearErr('doctorId'))}
+              error={errs.doctorId}
               searchable
             />
           </Grid.Col>
@@ -178,7 +211,14 @@ export function IpdAdmitPage() {
             <IpdBedSelect beds={ctx?.beds ?? []} value={f.bedId} onChange={(v) => setF({ ...f, bedId: v })} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 3 }}>
-            <TextInput type="datetime-local" label="Admitted at" value={f.admittedAt} onChange={(e) => setF({ ...f, admittedAt: e.currentTarget.value })} />
+            <TextInput
+              type="datetime-local"
+              label="Admitted at"
+              description="Blank = now"
+              value={f.admittedAt}
+              onChange={(e) => (setF({ ...f, admittedAt: e.currentTarget.value }), clearErr('admittedAt'))}
+              error={errs.admittedAt}
+            />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 3 }}>
             <Text size="sm" fw={500} mb={4}>
@@ -193,7 +233,15 @@ export function IpdAdmitPage() {
             />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6 }}>
-            <Textarea label="Reason for admission" withAsterisk autosize minRows={2} value={f.reason} onChange={(e) => setF({ ...f, reason: e.currentTarget.value })} />
+            <Textarea
+              label="Reason for admission"
+              withAsterisk
+              autosize
+              minRows={2}
+              value={f.reason}
+              onChange={(e) => (setF({ ...f, reason: e.currentTarget.value }), clearErr('reason'))}
+              error={errs.reason}
+            />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 6 }}>
             <Textarea label="Provisional diagnosis" autosize minRows={2} value={f.provisionalDiagnosis} onChange={(e) => setF({ ...f, provisionalDiagnosis: e.currentTarget.value })} />
@@ -208,7 +256,12 @@ export function IpdAdmitPage() {
             <TextInput label="Relation" value={f.attRelation} onChange={(e) => setF({ ...f, attRelation: e.currentTarget.value })} />
           </Grid.Col>
           <Grid.Col span={{ base: 12, md: 3 }}>
-            <TextInput label="Attendant mobile" value={f.attMobile} onChange={(e) => setF({ ...f, attMobile: e.currentTarget.value.replace(/\D/g, '').slice(0, 10) })} />
+            <TextInput
+              label="Attendant mobile"
+              value={f.attMobile}
+              onChange={(e) => (setF({ ...f, attMobile: e.currentTarget.value.replace(/\D/g, '').slice(0, 10) }), clearErr('attendant.mobile'))}
+              error={mobileError}
+            />
           </Grid.Col>
         </Grid>
         <Group justify="flex-end" mt="md">

@@ -70,6 +70,7 @@ export function ReceiptReprintPage() {
       {searched && isFetching && <Loader size="sm" />}
       {searched && !isFetching && (
         <Card withBorder radius="md" p={0}>
+          <Table.ScrollContainer minWidth={900} type="native">
           <Table verticalSpacing={8} highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -100,14 +101,14 @@ export function ReceiptReprintPage() {
                   <Table.Td>{formatDateTime(r.at)}</Table.Td>
                   <Table.Td ff="monospace">{r.receiptNo}</Table.Td>
                   <Table.Td>
-                    <Badge size="sm" variant="light" color={KIND_COLOR[r.kind]}>
-                      {KIND_LABEL[r.kind]}
+                    <Badge size="sm" variant="light" color={KIND_COLOR[r.kind]} style={{ flexShrink: 0 }} styles={{ label: { overflow: 'visible' } }}>
+                      {r.returnNoteNo ? 'Return refund' : KIND_LABEL[r.kind]}
                     </Badge>
                   </Table.Td>
                   <Table.Td>
                     {r.patientName} <Text span c="dimmed" size="xs">({r.uhid})</Text>
                   </Table.Td>
-                  <Table.Td ff="monospace">{r.billNo ?? '—'}</Table.Td>
+                  <Table.Td ff="monospace">{r.billNo ?? r.returnNoteNo ?? '—'}</Table.Td>
                   <Table.Td className="num">{r.totalPaise < 0 ? `− ${formatINR(-r.totalPaise)}` : formatINR(r.totalPaise)}</Table.Td>
                   <Table.Td>{r.receivedByName}</Table.Td>
                   <Table.Td>
@@ -124,6 +125,7 @@ export function ReceiptReprintPage() {
               ))}
             </Table.Tbody>
           </Table>
+          </Table.ScrollContainer>
         </Card>
       )}
     </Stack>

@@ -41,8 +41,9 @@ test.describe('pharmacy', () => {
     await page.getByRole('option', { name: /Pan 40 mg/ }).first().click()
     await page.getByLabel('Batch of Pan 40 mg').fill('PN9001')
     await page.getByLabel('Expiry of Pan 40 mg').click()
-    for (let i = 0; i < 14; i++) await page.locator('[data-direction="next"]').first().click()
-    await page.getByRole('button', { name: /^15 \w+ \d{4}$/ }).first().click()
+    // Expiry is a month picker: next year, June (saved as 30 June).
+    await page.locator('[data-direction="next"]').first().click()
+    await page.getByRole('button', { name: /^Jun$/ }).first().click()
     await page.getByLabel('Quantity of Pan 40 mg', { exact: true }).fill('100')
     await page.getByLabel('Cost of Pan 40 mg', { exact: true }).fill('6.5')
     await page.getByLabel('MRP of Pan 40 mg', { exact: true }).fill('11.5')

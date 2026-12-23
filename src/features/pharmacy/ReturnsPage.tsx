@@ -105,7 +105,10 @@ function NewReturn() {
                 </Text>
               </Stack>
               <Text>
-                Bill {formatINR(data.bill.patientNetPaise)} · paid {formatINR(data.bill.paidPaise)}
+                {/* After a return the paid amount drops by the refund: show the return next to it so it does not read as money due. */}
+                Bill {formatINR(data.bill.patientNetPaise)}
+                {(data.bill.adjustmentPaise ?? 0) < 0 ? ` · returned ${formatINR(-(data.bill.adjustmentPaise ?? 0))}` : ''} · paid {formatINR(data.bill.paidPaise)}
+                {` · balance ${formatINR(Math.max(0, data.bill.patientNetPaise + (data.bill.adjustmentPaise ?? 0) - data.bill.paidPaise))}`}
               </Text>
             </Group>
             <Table fz="sm" verticalSpacing={6}>
