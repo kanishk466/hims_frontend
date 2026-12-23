@@ -163,6 +163,18 @@ export const PERMISSION_CATALOGUE = [
       { key: 'tools', label: 'Tools: correct admit / discharge date and discharge type', actions: ['view', 'edit'] },
     ],
   },
+  // Credit control (23-Dec).
+  {
+    module: 'credit',
+    label: 'Credit control',
+    platformOnly: false,
+    screens: [
+      { key: 'invoices', label: 'Panel invoices: generate (docket), print, cancel', actions: ['view', 'create', 'cancel', 'print'] },
+      { key: 'settlement', label: 'Invoice settlement and bulk settlement', actions: ['view', 'create'] },
+      { key: 'advance', label: 'Panel advance (approve = clear / bounce a cheque)', actions: ['view', 'create', 'approve'] },
+      { key: 'reports', label: 'Settled detail and panel receivables', actions: ['view'] },
+    ],
+  },
   // Billing manual (22-Dec): ticketing between departments, transport, mortuary.
   {
     module: 'ticketing',

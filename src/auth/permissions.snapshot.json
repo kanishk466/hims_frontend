@@ -66,6 +66,66 @@
     "action": "view"
   },
   {
+    "code": "credit.advance.approve",
+    "module": "credit",
+    "screen": "advance",
+    "action": "approve"
+  },
+  {
+    "code": "credit.advance.create",
+    "module": "credit",
+    "screen": "advance",
+    "action": "create"
+  },
+  {
+    "code": "credit.advance.view",
+    "module": "credit",
+    "screen": "advance",
+    "action": "view"
+  },
+  {
+    "code": "credit.invoices.cancel",
+    "module": "credit",
+    "screen": "invoices",
+    "action": "cancel"
+  },
+  {
+    "code": "credit.invoices.create",
+    "module": "credit",
+    "screen": "invoices",
+    "action": "create"
+  },
+  {
+    "code": "credit.invoices.print",
+    "module": "credit",
+    "screen": "invoices",
+    "action": "print"
+  },
+  {
+    "code": "credit.invoices.view",
+    "module": "credit",
+    "screen": "invoices",
+    "action": "view"
+  },
+  {
+    "code": "credit.reports.view",
+    "module": "credit",
+    "screen": "reports",
+    "action": "view"
+  },
+  {
+    "code": "credit.settlement.create",
+    "module": "credit",
+    "screen": "settlement",
+    "action": "create"
+  },
+  {
+    "code": "credit.settlement.view",
+    "module": "credit",
+    "screen": "settlement",
+    "action": "view"
+  },
+  {
     "code": "cssd.desk.edit",
     "module": "cssd",
     "screen": "desk",

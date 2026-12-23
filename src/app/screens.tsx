@@ -1,4 +1,5 @@
 import { CounsellingPage } from '@/features/eye/CounsellingPage'
+import { BulkSettlementPage, GenerateInvoicePage, InvoicesPage, PanelAdvancePage, ReceivablesPage, SettlementsPage } from '@/features/credit/CreditPages'
 import { AdmissionOrdersPage, DischargeTrackerPage, IpdToolsPage, RoomBookingPage } from '@/features/hospital/IpdDeskPages'
 import { FreezersPage, MortuaryPage } from '@/features/hospital/MortuaryPages'
 import { TicketDeskPage, TicketsPage } from '@/features/hospital/TicketingPages'
@@ -164,6 +165,12 @@ export const SCREENS: Record<string, ReactNode> = {
   ipdOccupancy: <IpdOccupancyPage />,
   ipdSales: <IpdSalesPage />,
   ipdReturns: <IpdReturnsPage />,
+  creditGenerate: <GenerateInvoicePage />,
+  creditInvoices: <InvoicesPage />,
+  creditBulk: <BulkSettlementPage />,
+  creditSettled: <SettlementsPage />,
+  creditAdvance: <PanelAdvancePage />,
+  creditReceivables: <ReceivablesPage />,
   ipdRoomBooking: <RoomBookingPage />,
   ipdTracker: <DischargeTrackerPage />,
   ipdOrders: <AdmissionOrdersPage />,

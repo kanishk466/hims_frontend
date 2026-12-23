@@ -33,6 +33,7 @@ const PERSONA_COLOR: Record<DemoPersona, string> = {
   cssdTechnician: 'gray',
   transportDesk: 'yellow',
   mortuaryAttendant: 'dark',
+  creditControl: 'lime',
 }
 
 export function DemoLoginPage() {

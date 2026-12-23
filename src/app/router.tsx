@@ -4,6 +4,8 @@ import { IpdAdmissionPrint, IpdBillPrint, IpdDischargePrint, IpdReportPrint } fr
 import { OtCasePage } from '@/features/ot/OtCasePage'
 import { OtNotePrint, OtReportPrint } from '@/features/ot/OtPrints'
 import { CombinedBillPrint } from '@/features/hospital/CombinedBillPrint'
+import { InvoiceDetailPage } from '@/features/credit/CreditPages'
+import { PanelInvoicePrint } from '@/features/credit/PanelInvoicePrint'
 import { RoomBookingSlip, VisitPassPrint } from '@/features/hospital/IpdDeskPages'
 import { CorpsePage } from '@/features/hospital/MortuaryPages'
 import { IvfCouplePage } from '@/features/ivf/IvfCouplePage'
@@ -94,6 +96,7 @@ const detailRoutes: RouteObject[] = [
     ],
     <IpdPatientPage />,
   ),
+  guarded('/credit/invoices/:id', ['credit.invoices.view', 'credit.settlement.view', 'credit.reports.view'], <InvoiceDetailPage />),
   guarded('/mortuary/:id', ['mortuary.corpses.view', 'mortuary.charges.view'], <CorpsePage />),
   guarded('/ot/cases/:id', ['ot.patients.view', 'ot.flowsheet.view', 'ot.anaesthesia.view', 'ot.notes.view'], <OtCasePage />),
   guarded('/ivf/couples/:id', ['ivf.couples.view', 'ivf.cycles.view', 'ivf.enrolment.view', 'ivf.consents.view'], <IvfCouplePage />),
@@ -158,6 +161,7 @@ const printRoutes: RouteObject[] = [
   guarded('/print/ipd-discharge/:id', ['ipd.discharge.print', 'ipd.patients.print'], <IpdDischargePrint />),
   guarded('/print/room-booking/:id', ['ipd.roomBooking.view', 'ipd.roomBooking.create'], <RoomBookingSlip />),
   guarded('/print/visit-pass/:id', ['ipd.visitPass.view', 'ipd.visitPass.create'], <VisitPassPrint />),
+  guarded('/print/panel-invoice/:id', 'credit.invoices.print', <PanelInvoicePrint />),
   guarded('/print/combined-bill', 'opd.billing.print', <CombinedBillPrint />),
   guarded('/print/ot-note/:id', ['ot.notes.print', 'ot.booking.print'], <OtNotePrint />),
   guarded('/print/ot-report/:key', 'ot.reports.print', <OtReportPrint />),

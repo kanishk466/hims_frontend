@@ -1,4 +1,8 @@
 import {
+  IconReportMoney,
+  IconCoins,
+  IconStack2,
+  IconBuildingBank,
   IconTicket,
   IconCar,
   IconBus,
@@ -244,6 +248,19 @@ export const MENU: MenuGroup[] = [
       { key: 'ipdTracker', label: 'Discharge tracker', path: '/ipd/discharge-tracker', icon: IconProgressCheck, permission: 'ipd.discharge.view', anyOf: ['ipd.billing.view'], step: 9, description: 'Each advised discharge: pharmacy clearance, bill generated and paid, discharged, and the time taken.' },
       { key: 'ipdOrders', label: 'Admission orders', path: '/ipd/admission-orders', icon: IconListCheck, permission: 'ipd.patients.view', anyOf: ['ipd.admission.view'], step: 9, description: 'Admissions in a period with the investigations, medication orders, services and surgeries ordered.' },
       { key: 'ipdTools', label: 'IPD tools', path: '/ipd/tools', icon: IconClockEdit, permission: 'ipd.tools.view', anyOf: ['ipd.tools.edit'], step: 9, description: 'Correct an admission’s admit / discharge date and time or discharge type, with the reason.' },
+    ],
+  },
+  // Credit control (23-Dec).
+  {
+    key: 'credit',
+    label: 'Credit control',
+    items: [
+      { key: 'creditGenerate', label: 'Generate invoice', path: '/credit/generate', icon: IconFileInvoice, permission: 'credit.invoices.create', step: 9, description: 'Pick a panel’s uninvoiced bills of one type and send them under a docket number.' },
+      { key: 'creditInvoices', label: 'Panel invoices', path: '/credit/invoices', icon: IconReportMoney, permission: 'credit.invoices.view', anyOf: ['credit.settlement.view'], step: 9, description: 'Every panel invoice: print it, settle it bill-wise (TDS, write-off, deduction) or cancel it.' },
+      { key: 'creditBulk', label: 'Invoice bulk settlement', path: '/credit/bulk', icon: IconStack2, permission: 'credit.settlement.create', step: 9, description: 'One payment from a panel spread over several of its invoices.' },
+      { key: 'creditSettled', label: 'Invoice settled detail', path: '/credit/settlements', icon: IconChecklist, permission: 'credit.settlement.view', anyOf: ['credit.reports.view'], step: 9, description: 'Settlements in a period with received, TDS, write-off and deduction.' },
+      { key: 'creditAdvance', label: 'Panel advance', path: '/credit/advance', icon: IconCoins, permission: 'credit.advance.view', anyOf: ['credit.advance.create'], step: 9, description: 'Advance from a panel or panel group; cheques count only once cleared.' },
+      { key: 'creditReceivables', label: 'Panel receivables', path: '/credit/receivables', icon: IconBuildingBank, permission: 'credit.reports.view', step: 9, description: 'What each panel owes, by age (0–30, 31–60, 61–90, 90+ days), and its advance.' },
     ],
   },
   // Billing manual (22-Dec): ticketing, transport, mortuary.
