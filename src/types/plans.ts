@@ -94,6 +94,7 @@ export const FEATURE_PREFIXES: Record<string, string[]> = {
   ot: ['ot.', 'cssd.'],
   hospitalServices: ['transport.', 'mortuary.'],
   creditControl: ['credit.'],
+  revenueGuard: ['revenue.'],
   advancedReports: [
     'reports.mdDashboard.',
     'reports.doctorRevenue.',

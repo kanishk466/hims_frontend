@@ -1,4 +1,5 @@
 import { CounsellingPage } from '@/features/eye/CounsellingPage'
+import { RevenueGuardPage } from '@/features/revenue/RevenueGuardPage'
 import { BulkSettlementPage, GenerateInvoicePage, InvoicesPage, PanelAdvancePage, ReceivablesPage, SettlementsPage } from '@/features/credit/CreditPages'
 import { AdmissionOrdersPage, DischargeTrackerPage, IpdToolsPage, RoomBookingPage } from '@/features/hospital/IpdDeskPages'
 import { FreezersPage, MortuaryPage } from '@/features/hospital/MortuaryPages'
@@ -91,6 +92,7 @@ import { MicroMasterPage } from '@/features/lab/MicroMasterPage'
  */
 export const SCREENS: Record<string, ReactNode> = {
   dashboard: <DashboardPage />,
+  revenueGuard: <RevenueGuardPage />,
   clinics: <ClinicsPage />,
   plans: <PlansPage />,
   setup: <SetupWizardPage />,

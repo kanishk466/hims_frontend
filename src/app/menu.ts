@@ -1,4 +1,5 @@
 import {
+  IconShieldCheck,
   IconReportMoney,
   IconCoins,
   IconStack2,
@@ -132,6 +133,8 @@ export const MENU: MenuGroup[] = [
     label: 'Home',
     items: [
       { key: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: IconLayoutDashboard, permission: 'home.dashboard.view', step: 1, description: 'Today at a glance and your access.' },
+      // Revenue guard (23-Dec).
+      { key: 'revenueGuard', label: 'Revenue guard', path: '/revenue-guard', icon: IconShieldCheck, permission: 'revenue.guard.view', step: 9, description: 'Work done but not billed, bills not collected, and discounts / refunds to review: with a Fix button for each.' },
     ],
   },
   {

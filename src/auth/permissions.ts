@@ -175,6 +175,13 @@ export const PERMISSION_CATALOGUE = [
       { key: 'reports', label: 'Settled detail and panel receivables', actions: ['view'] },
     ],
   },
+  // Revenue guard (23-Dec).
+  {
+    module: 'revenue',
+    label: 'Revenue guard',
+    platformOnly: false,
+    screens: [{ key: 'guard', label: 'Revenue guard (edit = mark OK, turn rules off)', actions: ['view', 'edit'] }],
+  },
   // Billing manual (22-Dec): ticketing between departments, transport, mortuary.
   {
     module: 'ticketing',

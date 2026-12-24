@@ -2232,6 +2232,18 @@
     "action": "view"
   },
   {
+    "code": "revenue.guard.edit",
+    "module": "revenue",
+    "screen": "guard",
+    "action": "edit"
+  },
+  {
+    "code": "revenue.guard.view",
+    "module": "revenue",
+    "screen": "guard",
+    "action": "view"
+  },
+  {
     "code": "ticketing.desk.edit",
     "module": "ticketing",
     "screen": "desk",
