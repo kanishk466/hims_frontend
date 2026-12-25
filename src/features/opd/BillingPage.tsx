@@ -708,7 +708,7 @@ export function PaymentModal({ bill, upiId, onClose, printPath }: { bill: BillVi
         </Group>
         {!!advance?.advancePaise && (
           <Group align="flex-end">
-            <MoneyInput label={`From advance (₹${(advance.advancePaise / 100).toFixed(2)} available)`} value={fromAdvance} onChange={(v) => setFromAdvance(v ?? 0)} w={220} />
+            <MoneyInput label={`From advance (${formatINR(advance.advancePaise)} available)`} value={fromAdvance} onChange={(v) => setFromAdvance(v ?? 0)} w={220} />
             {!!fromAdvance && fromAdvance > advance.advancePaise && (
               <Text size="sm" c="red">
                 Only {formatINR(advance.advancePaise)} is available.

@@ -182,6 +182,18 @@ export const PERMISSION_CATALOGUE = [
     platformOnly: false,
     screens: [{ key: 'guard', label: 'Revenue guard (edit = mark OK, turn rules off)', actions: ['view', 'edit'] }],
   },
+  // DPDP (24-Dec).
+  {
+    module: 'privacy',
+    label: 'Privacy (DPDP)',
+    platformOnly: false,
+    screens: [
+      { key: 'consents', label: 'Patient consents', actions: ['view', 'edit'] },
+      { key: 'requests', label: 'Privacy requests', actions: ['view', 'create', 'edit'] },
+      { key: 'breaches', label: 'Data breaches', actions: ['view', 'create', 'edit'] },
+      { key: 'notices', label: 'Consent notices', actions: ['view', 'edit'] },
+    ],
+  },
   // Billing manual (22-Dec): ticketing between departments, transport, mortuary.
   {
     module: 'ticketing',

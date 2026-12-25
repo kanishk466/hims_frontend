@@ -1980,6 +1980,66 @@
     "action": "view"
   },
   {
+    "code": "privacy.breaches.create",
+    "module": "privacy",
+    "screen": "breaches",
+    "action": "create"
+  },
+  {
+    "code": "privacy.breaches.edit",
+    "module": "privacy",
+    "screen": "breaches",
+    "action": "edit"
+  },
+  {
+    "code": "privacy.breaches.view",
+    "module": "privacy",
+    "screen": "breaches",
+    "action": "view"
+  },
+  {
+    "code": "privacy.consents.edit",
+    "module": "privacy",
+    "screen": "consents",
+    "action": "edit"
+  },
+  {
+    "code": "privacy.consents.view",
+    "module": "privacy",
+    "screen": "consents",
+    "action": "view"
+  },
+  {
+    "code": "privacy.notices.edit",
+    "module": "privacy",
+    "screen": "notices",
+    "action": "edit"
+  },
+  {
+    "code": "privacy.notices.view",
+    "module": "privacy",
+    "screen": "notices",
+    "action": "view"
+  },
+  {
+    "code": "privacy.requests.create",
+    "module": "privacy",
+    "screen": "requests",
+    "action": "create"
+  },
+  {
+    "code": "privacy.requests.edit",
+    "module": "privacy",
+    "screen": "requests",
+    "action": "edit"
+  },
+  {
+    "code": "privacy.requests.view",
+    "module": "privacy",
+    "screen": "requests",
+    "action": "view"
+  },
+  {
     "code": "radiology.acceptance.cancel",
     "module": "radiology",
     "screen": "acceptance",

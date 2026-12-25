@@ -105,7 +105,8 @@ export function OpticalBookingPage() {
     retry: false,
     placeholderData: keepPreviousData,
   })
-  const p = preview.data
+  // With no order (just booked, or cleared) the last price must not linger on screen.
+  const p = input ? preview.data : undefined
   const net = p?.patientNetPaise ?? 0
   const deposit = depositPaise ?? 0
 

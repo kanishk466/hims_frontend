@@ -6,6 +6,7 @@ import { useCan } from '@/auth/useCan'
 import { rxSummary } from '@/features/eye/eyeLib'
 import { PaymentModal } from '@/features/opd/BillingPage'
 import { useBill } from '@/features/opd/queries'
+import { useValueList } from '@/features/masters/queries'
 import { useStock } from '@/features/pharmacy/queries'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime, formatDay } from '@/lib/dates'
@@ -65,7 +66,15 @@ function OrderBody({ o }: { o: OpticalOrder }) {
         <Money label="Balance" value={o.balancePaise} color={o.balancePaise > 0 ? 'red' : 'teal'} />
         <Money label="Deposit asked" value={o.depositPaise} hint={`Payer: ${o.payerName}`} />
       </SimpleGrid>
-      {o.status === 'pending' && <Alert color="yellow">Waiting for the deposit at the cashier (bill {o.billNo}). The order is confirmed once it is paid.</Alert>}
+      {o.status === 'pending' && (
+        <Alert color="yellow">
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <span>Waiting for the deposit at the cashier (bill {o.billNo}). The order is confirmed once it is paid.</span>
+            {/* 24-Dec: the deposit can be taken right here too. */}
+            <TakePayment o={o} />
+          </Group>
+        </Alert>
+      )}
       <Card withBorder radius="md" p="sm">
         <Table fz="sm" verticalSpacing={4} aria-label="Ordered items">
           <Table.Thead>
@@ -187,14 +196,38 @@ function Money({ label, value, hint, color }: { label: string; value: number; hi
   )
 }
 
-/** Move the order on: the usual next stage first, any later one possible; free items at "Ready". */
-function NextStep({ o, onFree }: { o: OpticalOrder; onFree: () => void }) {
-  const set = useSetOpticalStatus()
-  const [note, setNote] = useState('')
+/** Take what is due on the order's bill (deposit or balance) without leaving the drawer. */
+function TakePayment({ o }: { o: OpticalOrder }) {
   const canCollect = useCan('opd.billing.create')
   const qc = useQueryClient()
   const [paying, setPaying] = useState(false)
   const { data: bill } = useBill(paying ? o.billId : null)
+  // Loaded up front so the payment modes are there when the dialog opens.
+  useValueList('paymentMode')
+  if (!canCollect || !o.billId || o.balancePaise <= 0) return null
+  return (
+    <>
+      <Button size="xs" variant="light" style={{ flexShrink: 0 }} onClick={() => setPaying(true)}>
+        Take payment
+      </Button>
+      {paying && bill && (
+        <PaymentModal
+          bill={bill}
+          upiId=""
+          onClose={() => {
+            setPaying(false)
+            void qc.invalidateQueries({ queryKey: ['optical'] })
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** Move the order on: the usual next stage first, any later one possible; free items at "Ready". */
+function NextStep({ o, onFree }: { o: OpticalOrder; onFree: () => void }) {
+  const set = useSetOpticalStatus()
+  const [note, setNote] = useState('')
   const at = (OPTICAL_STAGES as readonly string[]).indexOf(o.status)
   const later = OPTICAL_NEXT.filter((s) => (OPTICAL_STAGES as readonly string[]).indexOf(s) > at)
   const usual = later.find((s) => !OPTICAL_OPTIONAL.includes(s)) ?? later[0]
@@ -244,22 +277,8 @@ function NextStep({ o, onFree }: { o: OpticalOrder; onFree: () => void }) {
               {formatINR(o.balancePaise)} is still due on bill {o.billNo}: the patient pays it before delivery.
             </Text>
             {/* The balance can be taken right here, as the deposit is on the booking screen. */}
-            {canCollect && o.billId && (
-              <Button size="xs" variant="light" onClick={() => setPaying(true)}>
-                Take payment
-              </Button>
-            )}
+            <TakePayment o={o} />
           </Group>
-        )}
-        {paying && bill && (
-          <PaymentModal
-            bill={bill}
-            upiId=""
-            onClose={() => {
-              setPaying(false)
-              void qc.invalidateQueries({ queryKey: ['optical'] })
-            }}
-          />
         )}
         {o.status === 'readyForDelivery' && (
           <Group>

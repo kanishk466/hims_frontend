@@ -1,4 +1,5 @@
 import { EyeEstimatePrint, GlassRxPrint } from '@/features/eye/EyePrints'
+import { ConsentPrint } from '@/features/privacy/ConsentPrint'
 import { IpdPatientPage } from '@/features/ipd/IpdPatientPage'
 import { IpdAdmissionPrint, IpdBillPrint, IpdDischargePrint, IpdReportPrint } from '@/features/ipd/IpdPrints'
 import { OtCasePage } from '@/features/ot/OtCasePage'
@@ -150,6 +151,7 @@ const printRoutes: RouteObject[] = [
   guarded('/print/note/:noteId', 'opd.billing.print', <NotePrint />),
   guarded('/print/form/:responseId', 'opd.forms.print', <FormPrintPage />),
   guarded('/print/rx/:visitId', 'opd.prescription.print', <RxPrint />),
+  guarded('/print/consent/:patientId', 'privacy.consents.view', <ConsentPrint />),
   guarded('/print/glass-rx/:visitId', ['eye.glassRx.print', 'eye.glassRx.view', 'optical.prescriptions.print', 'optical.orders.view'], <GlassRxPrint />),
   guarded('/print/optical-order/:id', ['optical.orders.print', 'optical.orders.view'], <OpticalOrderPrint />),
   guarded('/print/optical-report/:key', 'optical.reports.print', <OpticalReportPrint />),
