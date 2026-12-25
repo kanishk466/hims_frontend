@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import type { EyeVisit } from '@/types/eye'
@@ -65,6 +65,28 @@ describe('Eye (20-Dec)', () => {
     const body = saveExam.mock.calls[0]![0].body
     expect(body.findings.lens).toEqual({ od: 'Clear', os: 'Nuclear sclerosis 2' })
     expect(body.glassRx.distance.od.axis).toBe('90')
+  })
+
+  it('Save and print Rx saves the consult too, and opens the Rx in the app when the new tab is blocked (25-Dec)', async () => {
+    saveExam.mockReset()
+    saveExam.mockImplementation((_vars, opts) => opts.onSuccess({ updatedAt: '2026-12-25T11:00:00Z' }))
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const saveConsult = vi.fn()
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/opd/workbench/v1']}>
+        <Routes>
+          <Route path="/opd/workbench/v1" element={<EyeExamPanel visitId="v1" onSaveConsult={saveConsult} />} />
+          <Route path="/print/glass-rx/:visitId" element={<p>Rx print page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: /Spectacle prescription/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save and print Rx' }))
+    expect(saveConsult).toHaveBeenCalledTimes(1)
+    expect(saveExam).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Rx print page')).toBeInTheDocument()
+    open.mockRestore()
   })
 
   it('Rx helpers', () => {

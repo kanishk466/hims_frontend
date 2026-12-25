@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Card, Checkbox, Collapse, Group, Loader, Modal, SegmentedControl, Select, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { IconChevronDown, IconDeviceFloppy, IconEye, IconPlus, IconPrinter, IconWand, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCan } from '@/auth/useCan'
 import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/dates'
@@ -19,14 +19,22 @@ const STATUS_COLOR: Record<string, string> = { advised: 'blue', counselled: 'tea
  * visits of an eye department: the optometrist's findings, the eye examination of each structure,
  * the spectacle prescription and surgery advice.
  */
-export function EyeExamPanel({ visitId, diagnosisHint }: { visitId: string; diagnosisHint?: string }) {
+type PanelProps = {
+  visitId: string
+  diagnosisHint?: string
+  /** Saves the rest of the consultation (diagnosis, advice) before the Rx print takes the doctor away. */
+  onSaveConsult?: () => void
+}
+
+export function EyeExamPanel({ visitId, diagnosisHint, onSaveConsult }: PanelProps) {
   const { data, isLoading, error } = useEyeVisit(visitId)
   if (isLoading) return <Loader size="sm" />
   if (error || !data) return <Alert color="red">Could not load the eye examination.</Alert>
-  return <ExamForm key={data.exam?.id ?? 'new'} v={data} diagnosisHint={diagnosisHint} />
+  return <ExamForm key={data.exam?.id ?? 'new'} v={data} diagnosisHint={diagnosisHint} onSaveConsult={onSaveConsult} />
 }
 
-function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string }) {
+function ExamForm({ v, diagnosisHint, onSaveConsult }: { v: EyeVisit; diagnosisHint?: string; onSaveConsult?: () => void }) {
+  const navigate = useNavigate()
   const canEdit = useCan(['eye.exam.create', 'eye.exam.edit'])
   const canPrint = useCan('eye.glassRx.print')
   const canAdvise = useCan('eye.exam.create')
@@ -73,14 +81,17 @@ function ExamForm({ v, diagnosisHint }: { v: EyeVisit; diagnosisHint?: string })
   // The print tab is opened on the click itself, then pointed at the Rx once it is saved: a tab
   // opened after the save is no longer a click, so the browser blocked it or reused this tab —
   // and the rest of the consult (diagnosis, advice) not yet saved was lost.
+  // The consultation draft is saved as well, and if the browser blocked the new tab the Rx opens
+  // inside the app (never a reload of this tab), so nothing typed in the consult is lost.
   const saveAndPrint = () => {
     const url = `/print/glass-rx/${v.visit.id}`
     if (!canEdit) return void window.open(url, '_blank')
+    onSaveConsult?.()
     const tab = window.open('', '_blank')
     submit(
       () => {
         if (tab) tab.location.href = url
-        else window.open(url, '_blank')
+        else navigate(url)
       },
       () => tab?.close(),
     )

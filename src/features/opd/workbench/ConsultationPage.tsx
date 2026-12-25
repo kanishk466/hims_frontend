@@ -396,7 +396,7 @@ function ConsultationView({ c }: { c: Consultation }) {
               <ExamSystemicPanel visitId={c.visit.id} vitals={c.vitals} />
             </Section>
 
-            {isEyeVisit && <EyeExamPanel visitId={c.visit.id} diagnosisHint={note.diagnoses.map((d) => `${d.name} (${d.code})`).join(', ')} />}
+            {isEyeVisit && <EyeExamPanel visitId={c.visit.id} diagnosisHint={note.diagnoses.map((d) => `${d.name} (${d.code})`).join(', ')} onSaveConsult={() => saveNow(false)} />}
 
             <Section title="Diagnosis" id="section-diagnosis">
               <DiagnosisInput
