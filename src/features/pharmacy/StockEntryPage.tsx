@@ -16,6 +16,7 @@ import { PickRequestLines } from './PurchaseOrdersPage'
 import { useCreateStockEntry, useDeleteStockEntry, usePostStockEntry, usePurchaseOrders, useStockEntries, useSuppliers, useUpdateStockEntry } from './queries'
 import { itemLabel, useStoreChoice } from './lib'
 import { DateRange, ItemSearch, StoreSelect } from './shared'
+import { endOfMonth } from './pharmacyDates'
 
 type Row = StockEntryLineInput & { name: string; unit: string; expirable?: boolean; label?: string; max?: number }
 type Kind = StockEntryKind
@@ -558,6 +559,7 @@ function EntryList({ onEdit }: { onEdit: (e: StockEntry) => void }) {
                           Post
                         </Button>
                         <ActionIcon
+                          loading={del.isPending}
                           variant="subtle"
                           color="red"
                           aria-label={`Delete draft ${e.entryNo}`}
@@ -596,11 +598,4 @@ function EntryList({ onEdit }: { onEdit: (e: StockEntry) => void }) {
       </Table>
     </Card>
   )
-}
-
-/** The last day of the month of a YYYY-MM-DD date (2028-12-01 → 2028-12-31). */
-export function endOfMonth(ymd: string): string {
-  const [y, m] = ymd.slice(0, 7).split('-').map(Number)
-  const last = new Date(Date.UTC(y!, m!, 0)).getUTCDate()
-  return `${ymd.slice(0, 7)}-${String(last).padStart(2, '0')}`
 }

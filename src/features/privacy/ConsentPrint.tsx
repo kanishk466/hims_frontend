@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { isApiError } from '@/api/client'
 import { Letterhead } from '@/features/print/Letterhead'
@@ -27,6 +28,7 @@ export function ConsentPrint() {
   const { data, error } = usePatientConsents(patientId)
   const { data: notices } = useNotices()
   const { data: lh } = useLetterhead()
+  const [printedAt] = useState(() => new Date().toISOString())
   const p = data?.patient
   return (
     <PrintSheet title={p ? `Consent form · ${p.name}` : 'Consent form'} size="a4" sizes={['a4']} ready={!!(data && notices && lh)} error={isApiError(error) ? error.message : undefined}>
@@ -51,7 +53,7 @@ export function ConsentPrint() {
                 <td className="muted">Mobile</td>
                 <td>{p.mobile}</td>
                 <td className="muted">Date</td>
-                <td>{formatDay(new Date().toISOString())}</td>
+                <td>{formatDay(printedAt)}</td>
               </tr>
             </tbody>
           </table>

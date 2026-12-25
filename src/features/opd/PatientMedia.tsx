@@ -11,6 +11,7 @@ import { compressImage, useDocumentBlob, useObjectUrl } from './patientMedia.lib
 import { showApiError } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/dates'
 import { PATIENT_DOC_KIND_LABELS, type PatientDocument } from '@/types/opd'
+import { openBlobInNewTab } from '@/lib/openTab'
 
 const MAX_DOC_BYTES = 2 * 1024 * 1024
 const DOC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -232,10 +233,7 @@ export function DocumentsSection({
   const view = async (doc: PatientDocument) => {
     if (!patientId) return
     try {
-      const blob = await patientDocumentBlob(patientId, doc.id)
-      const url = URL.createObjectURL(blob)
-      window.open(url, '_blank', 'noopener')
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      await openBlobInNewTab(() => patientDocumentBlob(patientId, doc.id))
     } catch (e) {
       showApiError(e)
     }

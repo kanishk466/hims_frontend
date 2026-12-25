@@ -3,6 +3,7 @@
  * notes, prescription, orders and bills all hang off one visit.
  */
 import { z } from 'zod'
+import { todayIST } from '@/lib/dates'
 import { mobileSchema, optionalEmail, optionalMobile, optionalPattern, optionalText } from '@/lib/validators'
 import { supervisorPinSchema } from './auth'
 import type { IsoDateTime, Paise } from './common'
@@ -131,7 +132,7 @@ const samePanelOnce = (ids: (string | null | undefined)[]) => {
 /** Rules across fields, shared by the API input and the registration form. */
 const patientRules = <S extends z.ZodType<PatientShape>>(schema: S) =>
   schema
-    .refine((p) => p.dob <= new Date().toISOString().slice(0, 10), { path: ['dob'], message: 'Date of birth cannot be in the future' })
+    .refine((p) => p.dob <= todayIST(), { path: ['dob'], message: 'Date of birth cannot be in the future' })
     .refine((p) => !p.isInternational || !!p.passportNo, { path: ['passportNo'], message: 'Enter the passport number' })
     .refine((p) => !p.isInternational || !!p.country, { path: ['country'], message: 'Choose the country' })
     .refine((p) => !p.panelCardNo || !!p.panelId, { path: ['panelId'], message: 'Choose the panel for this card number' })

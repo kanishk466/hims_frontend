@@ -126,7 +126,7 @@ function LeaveTab() {
                 <Table.Td>
                   {canCancel && l.to >= today && (
                     <Tooltip label="Cancel this entry">
-                      <ActionIcon variant="subtle" color="red" aria-label={`Cancel leave: ${l.reason}`} onClick={() => cancel.mutate(l.id, { onSuccess: () => notifySaved('Leave cancelled.'), onError: (e) => showApiError(e) })}>
+                      <ActionIcon loading={cancel.isPending} variant="subtle" color="red" aria-label={`Cancel leave: ${l.reason}`} onClick={() => cancel.mutate(l.id, { onSuccess: () => notifySaved('Leave cancelled.'), onError: (e) => showApiError(e) })}>
                         <IconX size={16} />
                       </ActionIcon>
                     </Tooltip>

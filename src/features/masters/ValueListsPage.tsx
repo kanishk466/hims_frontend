@@ -177,6 +177,7 @@ function ListEditor({ type }: { type: ValueListType }) {
                     )}
                     {item.active && canCancel && !item.locked && (
                       <ActionIcon
+                        loading={setActive.isPending}
                         variant="subtle"
                         color="red"
                         aria-label={`Deactivate ${item.label}`}
@@ -187,6 +188,7 @@ function ListEditor({ type }: { type: ValueListType }) {
                     )}
                     {!item.active && canEdit && (
                       <ActionIcon
+                        loading={setActive.isPending}
                         variant="subtle"
                         color="teal"
                         aria-label={`Reactivate ${item.label}`}

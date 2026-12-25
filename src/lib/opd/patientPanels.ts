@@ -1,3 +1,4 @@
+import { todayIST } from '@/lib/dates'
 import type { PatientPanel } from '@/types/opd'
 
 interface WithPanels {
@@ -25,7 +26,7 @@ export const patientPanelCard = (p: WithPanels | null | undefined, panelId: stri
 export function patientPanelNote(p: WithPanels | null | undefined, panelId: string | null | undefined): string | undefined {
   const c = patientPanelCard(p, panelId)
   if (!c) return undefined
-  const expired = c.cardExpiry && c.cardExpiry < new Date().toISOString().slice(0, 10)
+  const expired = c.cardExpiry && c.cardExpiry < todayIST()
   return `${c.isDefault ? 'The patient’s default panel' : 'One of the patient’s panels'}${c.cardNo ? ` · card ${c.cardNo}` : ''}${expired ? ' · card expired' : ''}`
 }
 

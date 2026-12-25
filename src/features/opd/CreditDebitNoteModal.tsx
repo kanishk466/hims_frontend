@@ -66,7 +66,7 @@ export function CreditNoteModal({ bill, onClose }: { bill: BillView; onClose: ()
       },
       {
         onSuccess: (n) => {
-          notifySaved(`${n.noteNo}: ₹${(n.patientPaise / 100).toFixed(2)} credit note${n.status === 'pending' ? ', awaiting approval' : ' approved'}.`)
+          notifySaved(`${n.noteNo}: ${formatINR(n.patientPaise)} credit note${n.status === 'pending' ? ', awaiting approval' : ' approved'}.`)
           setResult(n)
         },
         onError: (e) => showApiError(e),
@@ -120,7 +120,7 @@ export function CreditNoteModal({ bill, onClose }: { bill: BillView; onClose: ()
             </Table.Tbody>
           </Table>
         ) : (
-          <MoneyInput label={`Discount amount (₹${(remaining / 100).toFixed(2)} on the patient share)`} value={discountPaise} onChange={setDiscountPaise} />
+          <MoneyInput label={`Discount amount (${formatINR(remaining)} on the patient share)`} value={discountPaise} onChange={setDiscountPaise} />
         )}
 
         <Select label="Reason" data={(reasons ?? []).map((r) => ({ value: r.code, label: r.label }))} value={reason} onChange={setReason} clearable withAsterisk />
@@ -188,7 +188,7 @@ export function DebitNoteModal({ bill, onClose }: { bill: BillView; onClose: () 
       { billId: bill.id, input: { lines, reason: reason! } },
       {
         onSuccess: (n) => {
-          notifySaved(`${n.noteNo}: ₹${(n.patientPaise / 100).toFixed(2)} debit note added to ${bill.billNo}.`)
+          notifySaved(`${n.noteNo}: ${formatINR(n.patientPaise)} debit note added to ${bill.billNo}.`)
           setResult(n)
         },
         onError: (e) => showApiError(e),

@@ -7,7 +7,16 @@
     <title>Ojas1HIMS</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app renders (a sleeping server can take a while to answer); React replaces it. -->
+    <div id="root">
+      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #868e96">
+        <div style="width: 36px; height: 36px; border: 3px solid #dee2e6; border-top-color: #12b886; border-radius: 50%; animation: boot-spin 0.9s linear infinite"></div>
+        <div style="font-size: 15px">Ojas1HIMS is starting…</div>
+      </div>
+      <style>
+        @keyframes boot-spin { to { transform: rotate(360deg) } }
+      </style>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

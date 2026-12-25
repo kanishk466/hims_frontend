@@ -218,7 +218,7 @@ export function CssdRequestsPage() {
                     </Button>
                   )}
                   {canCancel && r.status === 'requested' && (
-                    <Button size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
+                    <Button loading={cancel.isPending} size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
                       Cancel
                     </Button>
                   )}

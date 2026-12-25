@@ -113,7 +113,7 @@ export function OrdersCard({ c }: { c: Consultation }) {
           </Group>
           {o.status === 'ordered' && (
             <Can permission="opd.orders.cancel">
-              <ActionIcon variant="subtle" color="gray" aria-label={`Cancel ${o.serviceName}`} onClick={() => cancel.mutate(o.id, { onError: (e) => showApiError(e) })}>
+              <ActionIcon loading={cancel.isPending} variant="subtle" color="gray" aria-label={`Cancel ${o.serviceName}`} onClick={() => cancel.mutate(o.id, { onError: (e) => showApiError(e) })}>
                 <IconX size={16} />
               </ActionIcon>
             </Can>

@@ -158,7 +158,7 @@ export function TransportRequestsPage() {
         list={data ?? []}
         actions={(r) =>
           canCancel && r.status === 'pending' ? (
-            <Button size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
+            <Button loading={cancel.isPending} size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
               Cancel
             </Button>
           ) : null

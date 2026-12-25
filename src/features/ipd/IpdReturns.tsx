@@ -69,7 +69,7 @@ export function PatientReturns({ a }: { a: AdmissionView }) {
             <ReturnLines r={r} />
           </Stack>
           {canCreate && r.status === 'requested' && (
-            <Button size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
+            <Button loading={cancel.isPending} size="xs" variant="subtle" color="red" onClick={() => cancel.mutate(r.id, { onError: (e) => showApiError(e) })}>
               Cancel
             </Button>
           )}

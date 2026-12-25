@@ -353,7 +353,13 @@ function FilesCard({ d }: { d: RadDetail }) {
               </Group>
             </Anchor>
             {editable && (
-              <ActionIcon variant="subtle" color="red" aria-label={`Remove ${f.name}`} onClick={() => remove.mutate({ id: d.id, docId: f.id }, { onError: (e) => showApiError(e) })}>
+              <ActionIcon
+                loading={remove.isPending}
+                variant="subtle"
+                color="red"
+                aria-label={`Remove ${f.name}`}
+                onClick={() => remove.mutate({ id: d.id, docId: f.id }, { onError: (e) => showApiError(e) })}
+              >
                 <IconTrash size={14} />
               </ActionIcon>
             )}

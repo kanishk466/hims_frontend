@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import type { Finding, RevenueOverview } from '@/types/revenue'
-import { fixLink, RevenueGuardPage } from './RevenueGuardPage'
+import { RevenueGuardPage } from './RevenueGuardPage'
+import { fixLink } from './revenueLib'
 
 const mutate = vi.fn()
 const finding = (over: Partial<Finding>): Finding => ({

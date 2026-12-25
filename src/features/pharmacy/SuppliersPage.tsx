@@ -254,6 +254,7 @@ export function GenericsPage() {
                         Edit
                       </Button>
                       <Button
+                        loading={update.isPending}
                         size="compact-xs"
                         variant="subtle"
                         color={g.active ? 'red' : undefined}

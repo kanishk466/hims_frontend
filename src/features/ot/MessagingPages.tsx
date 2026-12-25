@@ -30,6 +30,7 @@ import { notifySaved, showApiError } from '@/lib/apiErrors'
 import { formatDateTime } from '@/lib/dates'
 import type { CircularRow, Landline } from '@/types/ot'
 import { useCircular, useInbox, useLandlines, useOtMutation, useRecipients, useSentCirculars, useUnreadCount } from './queries'
+import { openBlobInNewTab } from '@/lib/openTab'
 
 /** The bell in the top bar: unread circulars. */
 export function CircularBell() {
@@ -67,7 +68,7 @@ function CircularModal({ id, onClose }: { id: string; onClose: () => void }) {
               w="fit-content"
               onClick={async () => {
                 try {
-                  window.open(URL.createObjectURL(await circularAttachment(c.id)), '_blank')
+                  await openBlobInNewTab(() => circularAttachment(c.id))
                 } catch (e) {
                   showApiError(e)
                 }

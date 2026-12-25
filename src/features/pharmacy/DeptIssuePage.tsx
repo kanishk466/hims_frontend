@@ -528,6 +528,7 @@ export function ReturnRequestList({ mine = false }: { mine?: boolean }) {
                     )}
                     {mine && canCreate && (
                       <Button
+                        loading={cancel.isPending}
                         size="compact-xs"
                         variant="subtle"
                         color="red"

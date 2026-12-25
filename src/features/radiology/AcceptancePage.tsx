@@ -187,6 +187,7 @@ export function AcceptancePage() {
                       )}
                       {canReject && r.status === 'rejected' && (
                         <Button
+                          loading={reopen.isPending}
                           size="compact-sm"
                           variant="default"
                           leftSection={<IconRotateClockwise size={14} />}

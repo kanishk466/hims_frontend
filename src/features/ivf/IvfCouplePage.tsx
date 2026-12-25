@@ -14,6 +14,7 @@ import { CYCLE_STATUS_COLORS, CYCLE_TYPE_LABELS, type ConsentStatus, type Couple
 import { CoupleFormModal } from './CoupleFormModal'
 import { consentPrintPath } from './ivfLib'
 import { useCouple, useCreateCycle, useEnrol, useIvfDoctors, useIvfPackages, useUploadConsent } from './queries'
+import { openBlobInNewTab } from '@/lib/openTab'
 
 const STAGE_LABELS: Record<ConsentStatus['stage'], string> = {
   registration: 'Registration',
@@ -431,8 +432,7 @@ function Consents({ c, openCycleId }: { c: CoupleView; openCycleId?: string }) {
   const due = c.consents.filter((x) => x.due)
   const view = async (consentId: string) => {
     try {
-      const blob = await consentFile(c.id, consentId)
-      window.open(URL.createObjectURL(blob), '_blank')
+      await openBlobInNewTab(() => consentFile(c.id, consentId))
     } catch (e) {
       showApiError(e)
     }

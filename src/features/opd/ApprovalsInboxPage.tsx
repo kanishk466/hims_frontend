@@ -155,7 +155,7 @@ function DiscountDecision({ bill }: { bill: BillView }) {
           Approve
         </Button>
       )}
-      <Button
+      <Button loading={decide.isPending}
         size="xs"
         variant="default"
         onClick={() => decide.mutate({ billId: bill.id, approve: false }, { onSuccess: () => notifySaved('Discount rejected: full amount due.'), onError: (e) => showApiError(e) })}

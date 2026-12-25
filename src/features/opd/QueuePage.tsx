@@ -181,7 +181,7 @@ function QueueRow({ v }: { v: VisitRow }) {
         <Group gap={4} wrap="nowrap">
           {canEdit && (
             <Tooltip label="Call into the room">
-              <ActionIcon variant="light" onClick={() => call.mutate(v.id, ok(`Token ${v.token} called`))} aria-label={`Call token ${v.token}`}>
+              <ActionIcon loading={call.isPending} variant="light" onClick={() => call.mutate(v.id, ok(`Token ${v.token} called`))} aria-label={`Call token ${v.token}`}>
                 <IconSpeakerphone size={16} />
               </ActionIcon>
             </Tooltip>

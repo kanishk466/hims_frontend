@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, Table, TagsInput, Tabs, Text, Textarea, TextInput } from '@mantine/core'
 import { IconPlus, IconPrinter, IconShieldLock, IconX } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { breachStep, createBreach, createRequest, recordConsent, saveNotice, updateRequest, type CreateRequestBody } from '@/api/privacy'
 import { useCan } from '@/auth/useCan'
@@ -18,7 +18,6 @@ import {
   type BreachSeverity,
   type BreachStep,
   type ConsentMethod,
-  type ConsentPurpose,
   type ConsentState,
   type Notice,
   type PatientConsents,
@@ -26,17 +25,11 @@ import {
   type RequestKind,
   type RequestStatus,
 } from '@/types/privacy'
+import { consentChanges, nowLocal } from './privacyLib'
 import { useBreaches, useNotices, usePatientConsents, usePrivacyMutation, usePrivacyOverview, usePrivacyRequests } from './queries'
 
 /** A server error's field messages, to show next to the boxes. */
 const fieldErrorsOf = (e: unknown): Record<string, string> | null => (isApiError(e) && e.fieldErrors ? (e.fieldErrors as Record<string, string>) : null)
-
-/** The time in a datetime-local box: now, in the browser's (IST) clock. */
-export function nowLocal(): string {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
 
 export function StatusBadge({ c }: { c: ConsentState }) {
   if (c.renew)
@@ -82,24 +75,17 @@ function Stat({ label, value, sub, color }: { label: string; value: string; sub:
 
 // ====================================================================== consents
 
-/** The changes the form would write: purposes whose choice differs from what is on record (or need renewing). */
-export function consentChanges(consents: ConsentState[], choice: Record<string, boolean>): { purpose: ConsentPurpose; given: boolean }[] {
-  return consents
-    .filter((c) => {
-      const want = choice[c.purpose]
-      if (want === undefined) return false
-      if (want) return c.status !== 'given' || c.renew
-      return c.status === 'given'
-    })
-    .map((c) => ({ purpose: c.purpose, given: choice[c.purpose]! }))
-}
-
 function ConsentPanel({ data, onClose }: { data: PatientConsents; onClose: () => void }) {
   const canEdit = useCan('privacy.consents.edit')
   const p = data.patient
   const initial = useMemo(() => Object.fromEntries(data.consents.map((c) => [c.purpose, c.status === 'given'])), [data.consents])
   const [choice, setChoice] = useState<Record<string, boolean>>(initial)
-  useEffect(() => setChoice(initial), [initial])
+  // A fresh record from the server (after a save) resets the ticks to what is now on record.
+  const [shownFor, setShownFor] = useState(initial)
+  if (shownFor !== initial) {
+    setShownFor(initial)
+    setChoice(initial)
+  }
   const [method, setMethod] = useState<ConsentMethod>('paper')
   const [byName, setByName] = useState(p.minor ? (p.guardianName ?? '') : p.name)
   const [byRelation, setByRelation] = useState(p.minor ? (p.guardianRelation ?? '') : 'Self')

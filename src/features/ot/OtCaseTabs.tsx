@@ -9,6 +9,7 @@ import { formatINR } from '@/lib/money'
 import { CSSD_STATUS_COLORS, CSSD_STATUS_LABELS, type OperativeNote, type OtFile, type OtView, type StockItem, type TatData } from '@/types/ot'
 import { ANAESTHESIA_TYPES, otNotePrintPath, writable } from './otLib'
 import { useBookingCssd, useCssdSets, useEncounters, useFlowSheet, useIssued, useIssueLocations, useIssueStock, useOtContext, useOtFiles, useOtMutation, useOtRecords } from './queries'
+import { openBlobInNewTab } from '@/lib/openTab'
 
 // ------------------------------------------------------------------ operation notes
 
@@ -183,8 +184,7 @@ function FileThumb({ b, f }: { b: OtView; f: OtFile }) {
 
 const openFile = async (b: OtView, f: OtFile) => {
   try {
-    const blob = await otFileBlob(b.id, f.id)
-    window.open(URL.createObjectURL(blob), '_blank')
+    await openBlobInNewTab(() => otFileBlob(b.id, f.id))
   } catch (e) {
     showApiError(e)
   }
@@ -258,7 +258,7 @@ export function FilesTab({ b, images }: { b: OtView; images: boolean }) {
                   View
                 </Button>
                 {can && f.thisSurgery && (
-                  <Button size="compact-xs" variant="subtle" color="red" onClick={() => rm.mutate(f.id, { onError: (e) => showApiError(e) })}>
+                  <Button loading={rm.isPending} size="compact-xs" variant="subtle" color="red" onClick={() => rm.mutate(f.id, { onError: (e) => showApiError(e) })}>
                     Remove
                   </Button>
                 )}

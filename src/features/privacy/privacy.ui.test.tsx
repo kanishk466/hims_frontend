@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import type { ConsentState, PatientConsents } from '@/types/privacy'
-import { consentChanges, PrivacyPage } from './PrivacyPage'
+import { PrivacyPage } from './PrivacyPage'
+import { consentChanges } from './privacyLib'
 
 const mutate = vi.fn()
 const c = (purpose: ConsentState['purpose'], over: Partial<ConsentState> = {}): ConsentState => ({

@@ -81,6 +81,7 @@ export function DoctorSessions({ doctors, autoFocusFirst = false, onAdd, onEdit 
                   {canCancel && (
                     <Tooltip label="Remove session">
                       <ActionIcon
+                        loading={remove.isPending}
                         variant="subtle"
                         color="red"
                         aria-label="Remove session"

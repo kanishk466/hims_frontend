@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endOfMonth } from './StockEntryPage'
+import { endOfMonth } from './pharmacyDates'
 
 describe('endOfMonth (expiry month picker)', () => {
   it('saves a picked month as its last day', () => {

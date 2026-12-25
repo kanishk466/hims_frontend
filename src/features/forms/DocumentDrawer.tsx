@@ -62,6 +62,8 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
 
   async function onFinalize() {
     setFinalizeError(null)
+    // The print tab is opened on the click; see openInNewTab.
+    const tab = window.open('', '_blank')
     try {
       const final = await form.finalize()
       // The visit's issued list and the print view must show the finalized form (the form hook only refreshes the form itself).
@@ -69,8 +71,11 @@ function DocumentDrawerBody({ responseId, visitId, patient, doctorName }: Omit<D
       void qc.invalidateQueries({ queryKey: ['forms', 'print', final.id] })
       void qc.invalidateQueries({ queryKey: ['forms', 'history'] })
       // Same pattern as the prescription: the print view opens with the dialog already set to run.
-      window.open(`/print/form/${final.id}?autoprint=1`, '_blank')
+      const url = `/print/form/${final.id}?autoprint=1`
+      if (tab) tab.location.href = url
+      else window.open(url, '_blank')
     } catch (e) {
+      tab?.close()
       setFinalizeError(isApiError(e) ? e.message : 'The document could not be finalized.')
     }
   }
